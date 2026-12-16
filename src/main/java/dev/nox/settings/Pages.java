@@ -4,14 +4,15 @@ import dev.nox.core.AppCommand;
 import dev.nox.core.Async;
 import dev.nox.core.CommandRegistry;
 import dev.nox.core.Settings;
-import dev.nox.core.Settings.BarPosition;
-import dev.nox.core.Settings.BarStyle;
 import dev.nox.core.Settings.CursorStyle;
+import dev.nox.core.Settings.PromptStyle;
 import dev.nox.ext.AppContext;
 import dev.nox.ext.Workspace.Tone;
-import dev.nox.git.GitBar;
+import dev.nox.git.GitPrompt;
 import dev.nox.git.GitSegment;
 import dev.nox.git.GitStatus;
+import dev.nox.lsp.JavaServer;
+import dev.nox.lsp.ServerSpec;
 import dev.nox.terminal.ShellProfile;
 import dev.nox.theme.Theme;
 import dev.nox.ui.Ui;
@@ -33,7 +34,9 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
+import javafx.stage.DirectoryChooser;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -128,7 +131,7 @@ public final class Pages {
                         s -> s.terminal.fontSize, (s, v) -> s.terminal.fontSize = v),
                 f.slider("Zeilenhöhe", "", 1, 1.8, 0.05, v -> String.format("%.2f", v),
                         s -> s.terminal.lineHeight, (s, v) -> s.terminal.lineHeight = v),
-                f.choice("Cursor", "Programme wie vim können ihn selbst umstellen", List.of(CursorStyle.values()), c -> switch (c) {
+                f.segmented("Cursor", "Programme wie vim können ihn selbst umstellen", List.of(CursorStyle.values()), c -> switch (c) {
                     case BAR -> "Strich";
                     case BLOCK -> "Block";
                     case UNDERLINE -> "Unterstrich";
@@ -182,45 +185,100 @@ public final class Pages {
                 f.toggle("Vorschläge beim Tippen", "Strg+Leertaste öffnet sie jederzeit", s -> s.editor.autoComplete, (s, v) -> s.editor.autoComplete = v),
                 f.toggle("Leerzeichen am Zeilenende beim Speichern entfernen", "", s -> s.editor.trimTrailingWhitespace,
                         (s, v) -> s.editor.trimTrailingWhitespace = v));
-        f.section("Sprachen", Form.row(app.languages.all().size() - 1 + " Sprachen eingebaut",
+        List<Node> servers = new ArrayList<>();
+        servers.add(f.toggle("Sprachserver benutzen", "Fehlererkennung, Vervollständigung, Umbenennen und Code-Aktionen",
+                s -> s.lsp.enabled, (s, v) -> s.lsp.enabled = v));
+        servers.add(jdkRow(app));
+        for (ServerSpec spec : app.lsp.specs()) {
+            boolean java = spec.id().equals(JavaServer.ID);
+            boolean installed = java ? app.lsp.java().installed() : spec.command().apply(app.dirs.root()).isPresent();
+            servers.add(Form.row(spec.name(), installed ? "" : java ? "Öffne eine Java-Datei, dann bietet der Editor das Einrichten an."
+                    : "Installieren mit: " + spec.installHint(), Ui.label(installed ? "Installiert" : "Nicht installiert", installed ? "row-label" : "muted")));
+        }
+        servers.add(Form.row("Vertraute Projekte", app.prefs().lsp.trusted.isEmpty() ? "Noch keine." : String.join("\n", app.prefs().lsp.trusted),
+                Ui.button("Zurücksetzen", null, () -> {
+                    app.settings.update(s -> s.lsp.trusted.clear());
+                    app.lsp.restart();
+                })));
+        f.section("Sprachserver", servers.toArray(Node[]::new));
+        f.section("Syntax-Farben", Form.row(app.languages.all().size() - 1 + " Sprachen eingebaut",
                 "Weitere als JSON in " + app.dirs.languages() + " ablegen und neu starten.",
                 Ui.button("Ordner öffnen", "fth-folder", () -> app.workspace().openUrl(app.dirs.languages().toUri().toString()))));
         return f;
     }
 
+    private static Node jdkRow(AppContext app) {
+        Label path = Ui.label("", "row-label", "wrap");
+        Label info = Ui.label("", "muted", "small", "wrap");
+        Button reset = Ui.button("Automatisch", null, null);
+        Runnable show = () -> {
+            String custom = app.prefs().lsp.javaHome;
+            reset.setDisable(custom.isBlank());
+            path.setText("JDK für Java-Projekte: " + (custom.isBlank() ? "automatisch" : custom));
+            String used = app.lsp.java().jdk().map(p -> "Der Sprachserver läuft mit JDK " + JavaServer.versionOf(p) + " aus " + p + ".")
+                    .orElse("Kein JDK ab Version " + JavaServer.MIN_JAVA + " gefunden.");
+            int version = custom.isBlank() ? 0 : JavaServer.versionOf(Path.of(custom));
+            info.setText(version > 0 && version < JavaServer.MIN_JAVA
+                    ? "JDK " + version + " dient als Grundlage für Projekte mit Java " + version + ". " + used : used);
+        };
+        show.run();
+        Button choose = Ui.button("Ordner wählen …", null, () -> {
+            DirectoryChooser chooser = new DirectoryChooser();
+            chooser.setTitle("JDK-Ordner wählen");
+            File dir = chooser.showDialog(path.getScene().getWindow());
+            if (dir == null) return;
+            if (JavaServer.versionOf(dir.toPath()) == 0) {
+                app.workspace().toast("Das ist kein JDK. Gesucht ist der Ordner, in dem bin\\javac.exe und die Datei release liegen.", Tone.WARNING);
+                return;
+            }
+            app.settings.update(s -> s.lsp.javaHome = dir.getPath());
+            app.lsp.restart();
+            show.run();
+        });
+        reset.setOnAction(e -> {
+            app.settings.update(s -> s.lsp.javaHome = "");
+            app.lsp.restart();
+            show.run();
+        });
+        HBox row = new HBox(8, new VBox(2, path, info), Ui.spacer(), choose, reset);
+        choose.setMinWidth(Region.USE_PREF_SIZE);
+        reset.setMinWidth(Region.USE_PREF_SIZE);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("settings-row");
+        return row;
+    }
+
     // ---------------------------------------------------------------- Git
 
     public static Node git(AppContext app) {
-        Form f = new Form(app.settings, "Git", "Die Leiste erscheint, sobald du in einem Repository bist.");
-        GitBar preview = GitBar.preview(app);
-        VBox previewCard = new VBox(preview);
-        previewCard.getStyleClass().addAll("card", "git-preview");
-        Runnable unsubscribe = app.settings.onChange(s -> showSample(preview));
-        preview.sceneProperty().addListener((o, a, scene) -> {
+        Form f = new Form(app.settings, "Git", "Im Terminal stehen Branch und offene Arbeit direkt hinter dem Pfad. Gilt für PowerShell und Git Bash.");
+        HBox sample = new HBox(12);
+        sample.getStyleClass().add("prompt-sample");
+        Runnable render = () -> renderSample(app, sample);
+        Runnable unsubscribe = app.settings.onChange(s -> render.run());
+        sample.sceneProperty().addListener((o, a, scene) -> {
             if (a != null && scene == null) unsubscribe.run();
         });
-        showSample(preview);
-        f.add(new VBox(10, Ui.label("Vorschau", "section-title"), previewCard));
+        render.run();
+        f.add(sample);
 
-        f.section("Leiste",
-                f.toggle("Git-Leiste zeigen", "", s -> s.git.barEnabled, (s, v) -> s.git.barEnabled = v),
-                f.choice("Stil", "", List.of(BarStyle.values()), b -> switch (b) {
+        f.section("Prompt",
+                f.toggle("Git-Infos im Prompt", "Wirkt ab dem nächsten Befehl. Eigene Prompts in PowerShell (oh-my-posh, posh-git) bleiben unverändert.",
+                        s -> s.git.promptEnabled, (s, v) -> s.git.promptEnabled = v),
+                f.segmented("Stil", "", List.of(PromptStyle.values()), b -> switch (b) {
+                    case WORDS -> "Wörter";
+                    case COMPACT -> "Kurz";
                     case POWERLINE -> "Powerline";
-                    case PILLS -> "Kapseln";
-                    case MINIMAL -> "Schlicht";
-                }, s -> s.git.barStyle, (s, v) -> s.git.barStyle = v),
-                f.choice("Position", "", List.of(BarPosition.values()), p -> p == BarPosition.TOP ? "Oben" : "Unten",
-                        s -> s.git.barPosition, (s, v) -> s.git.barPosition = v),
-                f.toggle("Auch Nullen zeigen", "Aus: Felder verschwinden, solange es nichts zu tun gibt",
-                        s -> s.git.showEmptySegments, (s, v) -> s.git.showEmptySegments = v));
+                }, s -> s.git.promptStyle, (s, v) -> s.git.promptStyle = v),
+                f.toggle("Auch Nullen zeigen", "Aus: Es steht nur da, was offen ist", s -> s.git.showZero, (s, v) -> s.git.showZero = v));
 
         VBox segments = new VBox();
         segments.getStyleClass().addAll("card", "settings-card");
         fillSegments(app, segments);
-        f.add(new VBox(10, Ui.label("Felder und Reihenfolge", "section-title"), segments));
+        f.add(new VBox(10, Ui.label("Angaben und Reihenfolge", "section-title"), segments));
 
         f.section("Aktualisierung",
-                f.toggle("Automatisch abrufen (Fetch)", "Nur so zeigt die Leiste neue eingehende Commits. Ändert nichts an deinen Dateien.",
+                f.toggle("Automatisch abrufen (Fetch)", "Nur so erfährst du von neuen Commits auf dem Server. Ändert nichts an deinen Dateien.",
                         s -> s.git.autoFetch, (s, v) -> s.git.autoFetch = v),
                 f.slider("Abruf alle", "", 1, 60, 1, v -> (int) v + " min", s -> s.git.autoFetchMinutes, (s, v) -> s.git.autoFetchMinutes = v.intValue()),
                 f.slider("Status prüfen alle", "Zusätzlich nach jedem Befehl", 1, 30, 1, v -> (int) v + " s",
@@ -229,18 +287,35 @@ public final class Pages {
         return f;
     }
 
-    private static void showSample(GitBar bar) {
+    private static void renderSample(AppContext app, HBox box) {
         List<GitStatus.Change> changes = new ArrayList<>();
         for (int i = 0; i < 3; i++) changes.add(new GitStatus.Change("a" + i, null, '.', 'M', GitStatus.Kind.TRACKED));
         for (int i = 0; i < 2; i++) changes.add(new GitStatus.Change("b" + i, null, 'M', '.', GitStatus.Kind.TRACKED));
         changes.add(new GitStatus.Change("c", null, '?', '?', GitStatus.Kind.UNTRACKED));
-        Path root = Path.of("projekt");
-        bar.showSample(new GitStatus(root, "feature/login", false, "origin/feature/login", 2, 0, 1, "", changes), root.resolve("src"));
+        GitStatus status = new GitStatus(Path.of("projekt"), "main", false, "origin/main", 2, 1, 0, "", changes);
+        Settings.Git prefs = app.prefs().git;
+        Theme theme = app.themes.current();
+        box.getChildren().setAll(sampleText("~/projekt", theme.ansi().get(3), null));
+        if (!prefs.promptEnabled) return;
+        boolean blocks = prefs.promptStyle == PromptStyle.POWERLINE;
+        HBox parts = new HBox(blocks ? 1 : 14);
+        for (GitPrompt.Part p : GitPrompt.parts(status, app.gitSegments, prefs, false)) {
+            String tone = GitPrompt.hex(theme, p.tone());
+            parts.getChildren().add(blocks ? sampleText(" " + p.text() + " ", theme.dark() ? "#11131a" : "#ffffff", tone) : sampleText(p.text(), tone, null));
+        }
+        box.getChildren().add(parts);
+    }
+
+    private static Label sampleText(String text, String color, String background) {
+        Label l = new Label(text);
+        l.setStyle("-fx-font-family:'Cascadia Mono';-fx-font-size:13px;-fx-text-fill:" + color + ";"
+                + (background == null ? "" : "-fx-background-color:" + background + ";"));
+        return l;
     }
 
     private static void fillSegments(AppContext app, VBox box) {
         box.getChildren().clear();
-        List<GitSegment> order = GitBar.ordered(app.gitSegments, app.prefs().git.segmentOrder);
+        List<GitSegment> order = GitSegment.ordered(app.gitSegments, app.prefs().git.segmentOrder);
         for (int i = 0; i < order.size(); i++) {
             GitSegment s = order.get(i);
             int index = i;
@@ -257,8 +332,6 @@ public final class Pages {
                 if (!v) x.git.hiddenSegments.add(s.id());
             }));
             Label name = Ui.label(s.label(), "row-label");
-            name.setGraphic(Ui.icon(s.icon()));
-            name.setGraphicTextGap(12);
             HBox row = new HBox(6, name, Ui.spacer(), up, down, new Region(), on);
             row.setAlignment(Pos.CENTER_LEFT);
             row.getStyleClass().add("settings-row");
@@ -268,7 +341,7 @@ public final class Pages {
     }
 
     private static void move(AppContext app, VBox box, int index, int by) {
-        List<String> ids = new ArrayList<>(GitBar.ordered(app.gitSegments, app.prefs().git.segmentOrder).stream()
+        List<String> ids = new ArrayList<>(GitSegment.ordered(app.gitSegments, app.prefs().git.segmentOrder).stream()
                 .map(GitSegment::id).toList());
         Collections.swap(ids, index, index + by);
         app.settings.update(s -> s.git.segmentOrder = ids);
@@ -290,7 +363,8 @@ public final class Pages {
         place.getStyleClass().add("settings-row");
         f.section("Ort", place, Form.row("Wetter abschalten", "Entfernt den Ort, danach geht keine Anfrage mehr raus.",
                 Ui.button("Ort entfernen", "fth-x", () -> app.settings.update(s -> s.weather = new Settings.Weather()))));
-        f.section("Einheit", f.toggle("Fahrenheit", "Sonst Celsius", s -> s.weather.fahrenheit, (s, v) -> s.weather.fahrenheit = v));
+        f.section("Einheit", f.segmented("Temperatur", "", List.of(false, true), x -> x ? "°F" : "°C",
+                s -> s.weather.fahrenheit, (s, v) -> s.weather.fahrenheit = v));
         return f;
     }
 

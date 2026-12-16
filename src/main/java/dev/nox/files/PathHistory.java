@@ -10,12 +10,13 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Merkt sich besuchte Ordner und sortiert nach Haeufigkeit und Aktualitaet, aehnlich wie zoxide. */
-public final class DirectoryHistory {
-    private static final Logger LOG = Logger.getLogger(DirectoryHistory.class.getName());
+/** Merkt sich besuchte Ordner oder Dateien und sortiert nach Haeufigkeit und Aktualitaet, aehnlich wie zoxide. */
+public final class PathHistory {
+    private static final Logger LOG = Logger.getLogger(PathHistory.class.getName());
     private static final int MAX_ENTRIES = 400;
 
     public static final class Visit {
@@ -24,15 +25,17 @@ public final class DirectoryHistory {
     }
 
     private final Path file;
+    private final Predicate<Path> valid;
     private final Map<String, Visit> visits = new LinkedHashMap<>();
 
-    public DirectoryHistory(Path file) {
+    public PathHistory(Path file, Predicate<Path> valid) {
+        this.valid = valid;
         this.file = file;
         if (Files.exists(file)) {
             try {
                 visits.putAll(Json.MAPPER.readValue(file.toFile(), new TypeReference<Map<String, Visit>>() {}));
             } catch (IOException e) {
-                LOG.log(Level.WARNING, "Ordnerverlauf nicht lesbar", e);
+                LOG.log(Level.WARNING, "Verlauf nicht lesbar", e);
             }
         }
     }
@@ -54,21 +57,30 @@ public final class DirectoryHistory {
         try {
             Json.MAPPER.writeValue(file.toFile(), visits);
         } catch (IOException e) {
-            LOG.log(Level.WARNING, "Ordnerverlauf nicht gespeichert", e);
+            LOG.log(Level.WARNING, "Verlauf nicht gespeichert", e);
         }
     }
 
-    /** Beste Ordner zuerst; nicht mehr vorhandene fallen raus. */
+    /** Beste zuerst; nicht mehr vorhandene fallen raus. */
     public List<Path> ranked(int limit) {
+        long now = System.currentTimeMillis();
+        return sorted(limit, Comparator.comparingDouble(v -> rank(v, now)));
+    }
+
+    /** Neueste zuerst. */
+    public List<Path> latest(int limit) {
+        return sorted(limit, Comparator.comparingLong(v -> v.lastVisit));
+    }
+
+    private List<Path> sorted(int limit, Comparator<Visit> order) {
         Map<String, Visit> copy;
         synchronized (this) {
             copy = new LinkedHashMap<>(visits);
         }
-        long now = System.currentTimeMillis();
         return copy.entrySet().stream()
-                .sorted(Comparator.comparingDouble((Map.Entry<String, Visit> e) -> rank(e.getValue(), now)).reversed())
+                .sorted(Map.Entry.comparingByValue(order.reversed()))
                 .map(e -> Path.of(e.getKey()))
-                .filter(Files::isDirectory)
+                .filter(valid)
                 .limit(limit)
                 .toList();
     }

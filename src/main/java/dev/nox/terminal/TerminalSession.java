@@ -19,7 +19,9 @@ import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -53,14 +55,17 @@ public final class TerminalSession {
     private long commandStart;
     private Consumer<CommandResult> onCommandFinished = r -> {};
     private Runnable onPrompt = () -> {};
+    private Runnable onCommandStarted = () -> {};
 
-    public TerminalSession(ShellProfile profile, Path startDir, TermSize size, int scrollback,
-                           TerminalDisplay display) throws IOException {
+    public TerminalSession(ShellProfile profile, Map<String, String> extraEnv, Path startDir, TermSize size,
+                           int scrollback, TerminalDisplay display) throws IOException {
         this.profile = profile;
         Map<String, String> env = new HashMap<>(System.getenv());
         env.put("TERM", "xterm-256color");
         env.put("COLORTERM", "truecolor");
         env.put("TERM_PROGRAM", "nox");
+        addBundledJava(env);
+        env.putAll(extraEnv);
         env.putAll(profile.env());
 
         process = new PtyProcessBuilder()
@@ -81,6 +86,16 @@ public final class TerminalSession {
         starter = new TerminalStarter(terminal, connector, new TtyBasedArrayDataStream(connector),
                 new TerminalTypeAheadManager(null), executors);
         cwd.set(startDir);
+    }
+
+    /** Auf Rechnern ohne Java sollen "java" und F5 trotzdem gehen: das mitgelieferte ans Ende des PATH. */
+    private static void addBundledJava(Map<String, String> env) {
+        String exe = ShellRegistry.isWindows() ? "java.exe" : "java";
+        Path bin = Path.of(System.getProperty("java.home"), "bin");
+        if (ShellRegistry.findOnPath(exe).isPresent() || !Files.exists(bin.resolve(exe))) return;
+        // Unter Windows heisst die Variable meist "Path"; ein zweiter Eintrag "PATH" wuerde sie verdecken.
+        String key = env.keySet().stream().filter("PATH"::equalsIgnoreCase).findFirst().orElse("PATH");
+        env.merge(key, bin.toString(), (old, add) -> old + File.pathSeparator + add);
     }
 
     /** Startet das Lesen. {@code onExit} bekommt den Exit-Code auf dem JavaFX-Thread. */
@@ -147,6 +162,7 @@ public final class TerminalSession {
         if (!atPrompt) return;
         atPrompt = false;
         commandStart = System.nanoTime();
+        onCommandStarted.run();
         running.set(true);
     }
 
@@ -187,6 +203,8 @@ public final class TerminalSession {
     public ReadOnlyObjectProperty<Path> cwdProperty() { return cwd.getReadOnlyProperty(); }
     public ReadOnlyBooleanProperty runningProperty() { return running.getReadOnlyProperty(); }
     public void setOnCommandFinished(Consumer<CommandResult> handler) { onCommandFinished = handler; }
+    /** Laeuft, unmittelbar bevor ein Befehl abgeschickt wird. */
+    public void setOnCommandStarted(Runnable handler) { onCommandStarted = handler; }
     public void setOnPrompt(Runnable handler) { onPrompt = handler; }
 
     private static final class SessionExecutors implements TerminalExecutorServiceManager {

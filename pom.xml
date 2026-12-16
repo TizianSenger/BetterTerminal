@@ -13,15 +13,20 @@
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Die Skripte bauen nach "build": VS Code kompiliert laufend nach "target" und kaeme ihnen sonst in die Quere. -->
+    <build.dir>target</build.dir>
     <main.class>dev.nox.Launcher</main.class>
     <javafx.version>21.0.13</javafx.version>
     <jediterm.version>3.76</jediterm.version>
     <pty4j.version>0.14.0</pty4j.version>
     <jna.version>5.19.1</jna.version>
+    <lsp4j.version>1.0.0</lsp4j.version>
     <richtextfx.version>0.11.7</richtextfx.version>
     <ikonli.version>12.4.0</ikonli.version>
     <jackson.version>2.23.1</jackson.version>
     <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+    <commonmark.version>0.33.0</commonmark.version>
+    <pdfbox.version>3.0.8</pdfbox.version>
     <slf4j.version>2.0.17</slf4j.version>
     <junit.version>5.14.5</junit.version>
   </properties>
@@ -76,6 +81,40 @@
       <version>${richtextfx.version}</version>
     </dependency>
 
+    <!-- Sprachserver (Fehler, Vervollstaendigung, Umbenennen) -->
+    <dependency>
+      <groupId>org.eclipse.lsp4j</groupId>
+      <artifactId>org.eclipse.lsp4j</artifactId>
+      <version>${lsp4j.version}</version>
+    </dependency>
+
+    <!-- Markdown und PDF -->
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-gfm-tables</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-gfm-strikethrough</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-task-list-items</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>${pdfbox.version}</version>
+    </dependency>
+
     <!-- Icons, JSON, WebP -->
     <dependency>
       <groupId>org.kordamp.ikonli</groupId>
@@ -113,6 +152,7 @@
   </dependencies>
 
   <build>
+    <directory>${build.dir}</directory>
     <plugins>
       <plugin>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -121,6 +161,16 @@
       <plugin>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.3</version>
+      </plugin>
+      <!-- Testabdeckung nach "mvn test": target/site/jacoco/index.html -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.16</version>
+        <executions>
+          <execution><goals><goal>prepare-agent</goal></goals></execution>
+          <execution><id>report</id><phase>test</phase><goals><goal>report</goal></goals></execution>
+        </executions>
       </plugin>
       <plugin>
         <artifactId>maven-jar-plugin</artifactId>

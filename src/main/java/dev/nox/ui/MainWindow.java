@@ -3,18 +3,21 @@ package dev.nox.ui;
 import dev.nox.core.AppCommand;
 import dev.nox.core.Async;
 import dev.nox.core.CommandRegistry;
+import dev.nox.core.Fuzzy;
 import dev.nox.core.Settings;
-import dev.nox.core.Settings.BarPosition;
+import dev.nox.core.Texts;
 import dev.nox.editor.EditorTab;
+import dev.nox.editor.ProblemsPanel;
+import dev.nox.editor.WorkspaceEdits;
 import dev.nox.ext.AppContext;
 import dev.nox.ext.FileOpener;
 import dev.nox.ext.Workspace;
 import dev.nox.files.FileExplorer;
 import dev.nox.files.FileTypes;
-import dev.nox.git.GitBar;
 import dev.nox.git.GitPanel;
 import dev.nox.home.HomeTab;
 import dev.nox.settings.SettingsTab;
+import dev.nox.terminal.RunResult;
 import dev.nox.terminal.ShellProfile;
 import dev.nox.terminal.TerminalTab;
 import javafx.application.HostServices;
@@ -46,6 +49,9 @@ import java.util.function.Function;
 
 /** Das Hauptfenster: Seitenleisten, Tabs, Git-Leiste, Palette und Hinweise. */
 public final class MainWindow extends StackPane implements Workspace {
+    /** So viel Breite soll dem Inhalt neben den Seitenleisten mindestens bleiben. */
+    private static final double MIN_CONTENT = 420;
+
     private final AppContext app;
     private final HostServices host;
     private final ObservableList<NoxTab> tabs = FXCollections.observableArrayList();
@@ -58,9 +64,15 @@ public final class MainWindow extends StackPane implements Workspace {
     private final CommandPalette palette = new CommandPalette();
     private final FileExplorer explorer;
     private final GitPanel gitPanel;
-    private final GitBar gitBar;
     private final SlidePanel explorerHolder;
     private final SlidePanel gitHolder;
+    private final ProblemsPanel problems;
+    private final SlidePanel problemsHolder;
+    private final HBox middle;
+    private final Button explorerButton;
+    private final Button gitButton;
+    /** Zuletzt geoeffnete Seitenleiste; die andere weicht zuerst, wenn es eng wird. */
+    private boolean gitOpenedLast;
     private final QuickOpen quickOpen;
     private TerminalTab lastTerminal;
 
@@ -71,25 +83,29 @@ public final class MainWindow extends StackPane implements Workspace {
 
         explorer = new FileExplorer(app);
         gitPanel = new GitPanel(app);
-        gitBar = new GitBar(app);
         quickOpen = new QuickOpen(app, gitPanel);
         Settings.Files f = app.prefs().files;
-        explorerHolder = new SlidePanel(explorer, true, f.explorerWidth,
+        explorerHolder = new SlidePanel(explorer, SlidePanel.Edge.LEFT, 180, f.explorerWidth,
                 w -> app.settings.updateQuietly(s -> s.files.explorerWidth = w));
-        gitHolder = new SlidePanel(gitPanel, false, f.gitPanelWidth,
+        gitHolder = new SlidePanel(gitPanel, SlidePanel.Edge.RIGHT, 230, f.gitPanelWidth,
                 w -> app.settings.updateQuietly(s -> s.files.gitPanelWidth = w));
-        explorerHolder.setOpen(f.explorerVisible, false);
-        gitHolder.setOpen(f.gitPanelVisible, false);
+        problems = new ProblemsPanel(app, () -> app.commands.run("problems.toggle"));
+        problemsHolder = new SlidePanel(problems,
+                SlidePanel.Edge.BOTTOM, 90, f.problemsHeight, h -> app.settings.updateQuietly(s -> s.files.problemsHeight = h));
+        explorerButton = Ui.iconButton("fth-folder", "Explorer", () -> app.commands.run("explorer.toggle"));
+        gitButton = Ui.iconButton("fth-git-branch", "Git", () -> app.commands.run("git.panel"));
 
         TabStrip strip = new TabStrip(tabs, active, this::closeTab,
                 Ui.iconButton("fth-plus", "Neues Terminal", () -> openTerminal(null, null)), shellMenuButton());
         stage.setMinSize(0, 0);
         VBox.setVgrow(stage, Priority.ALWAYS);
-        placeGitBar();
+        center.getChildren().addAll(stage, problemsHolder);
 
-        HBox middle = new HBox(explorerHolder, center, gitHolder);
+        middle = new HBox(explorerHolder, center, gitHolder);
         HBox.setHgrow(center, Priority.ALWAYS);
         center.setMinWidth(0);
+        middle.widthProperty().addListener((o, a, b) -> arrangePanels(false));
+        center.heightProperty().addListener((o, a, b) -> problemsHolder.setLimit(Math.max(90, b.doubleValue() * 0.6)));
         BorderPane root = new BorderPane(middle);
         root.setTop(strip);
         root.setLeft(rail());
@@ -98,17 +114,78 @@ public final class MainWindow extends StackPane implements Workspace {
 
         active.addListener((o, before, now) -> switchTab(before, now));
         app.settings.onChange(s -> {
-            explorerHolder.setOpen(s.files.explorerVisible, true);
-            gitHolder.setOpen(s.files.gitPanelVisible, true);
-            placeGitBar();
+            arrangePanels(true);
         });
+        app.lsp.setEditor(edit -> new WorkspaceEdits(app).apply(edit).ok());
+        watchIncomingCommits();
+        app.lastRun.addListener((o, before, run) -> showRun(run));
         registerCommands();
         addEventFilter(KeyEvent.KEY_PRESSED, this::onShortcut);
     }
 
-    private void placeGitBar() {
-        List<Node> wanted = app.prefs().git.barPosition == BarPosition.TOP ? List.of(gitBar, stage) : List.of(stage, gitBar);
-        if (!center.getChildren().equals(wanted)) center.getChildren().setAll(wanted);
+    /**
+     * Haelt den Inhalt benutzbar: Wird das Fenster schmal, werden die Seitenleisten erst schmaler und
+     * verschwinden dann, die zuletzt geoeffnete zuletzt. Wird es wieder breit, kommen sie zurueck.
+     */
+    private void arrangePanels(boolean animate) {
+        Settings.Files f = app.prefs().files;
+        double width = middle.getWidth();
+        boolean left = f.explorerVisible;
+        boolean right = f.gitPanelVisible;
+        if (width > 0) {
+            double room = width - MIN_CONTENT;
+            if (left && right && room < explorerHolder.min() + gitHolder.min()) {
+                if (gitOpenedLast) left = false;
+                else right = false;
+            }
+            if (left && room < explorerHolder.min()) left = false;
+            if (right && room < gitHolder.min()) right = false;
+            double both = left && right ? room / 2 : room;
+            explorerHolder.setLimit(Math.max(explorerHolder.min(), right ? Math.max(both, room - gitHolder.size()) : room));
+            gitHolder.setLimit(Math.max(gitHolder.min(), left ? Math.max(gitHolder.min(), room - explorerHolder.size()) : room));
+        }
+        explorerHolder.setOpen(left, animate);
+        gitHolder.setOpen(right, animate);
+        mark(explorerButton, left);
+        mark(gitButton, right);
+    }
+
+    private static void mark(Button b, boolean on) {
+        b.getStyleClass().remove("on");
+        if (on) b.getStyleClass().add("on");
+    }
+
+    private void toggleExplorer() {
+        gitOpenedLast = false;
+        app.settings.update(s -> s.files.explorerVisible = !explorerHolder.isOpen());
+    }
+
+    private void toggleGit() {
+        gitOpenedLast = true;
+        app.settings.update(s -> s.files.gitPanelVisible = !gitHolder.isOpen());
+    }
+
+    /** Der Prompt zeigt den Stand vom letzten Befehl. Neue Commits vom Server sollen trotzdem auffallen. */
+    private void watchIncomingCommits() {
+        app.git.statusProperty().addListener((o, before, now) -> {
+            if (before == null || now == null || !before.root().equals(now.root()) || !before.upstream().equals(now.upstream())) return;
+            int fresh = now.incomingCommits() - before.incomingCommits();
+            if (fresh > 0) toast(fresh + (fresh == 1 ? " neuer Commit" : " neue Commits") + " auf " + now.upstream(), Tone.INFO);
+        });
+    }
+
+    private void showRun(RunResult run) {
+        if (run.locations().isEmpty()) return;
+        problems.showLastRun();
+        if (run.fromEditor()) problemsHolder.setOpen(true, true);
+        else if (!problemsHolder.isOpen()) {
+            toast(Texts.count(run.locations().size(), "Fehlerstelle", "Fehlerstellen") + " in der Ausgabe gefunden. Anzeigen mit Strg+Umschalt+M.", Tone.INFO);
+        }
+    }
+
+    private void code(String command) {
+        if (active.get() instanceof EditorTab e) e.command(command);
+        else toast("Dafür muss eine Datei im Editor offen sein.", Tone.INFO);
     }
 
     private Node rail() {
@@ -116,8 +193,8 @@ public final class MainWindow extends StackPane implements Workspace {
         VBox.setVgrow(gap, Priority.ALWAYS);
         VBox rail = new VBox(4,
                 Ui.iconButton("fth-home", "Startseite", () -> app.commands.run("home.open")),
-                Ui.iconButton("fth-folder", "Explorer", () -> app.commands.run("explorer.toggle")),
-                Ui.iconButton("fth-git-branch", "Git", () -> app.commands.run("git.panel")),
+                explorerButton,
+                gitButton,
                 Ui.iconButton("fth-search", "Datei suchen", () -> app.commands.run("file.find")),
                 gap,
                 Ui.iconButton("fth-command", "Befehle", () -> app.commands.run("palette.commands")),
@@ -161,9 +238,9 @@ public final class MainWindow extends StackPane implements Workspace {
         add("home.open", "Startseite", "fth-home", "Ctrl+Shift+H", () -> openTab(new HomeTab(app)));
         add("settings.open", "Einstellungen", "fth-settings", "Ctrl+Comma", () -> openTab(new SettingsTab(app)));
         add("explorer.toggle", "Explorer ein/aus", "fth-sidebar", "Ctrl+Shift+E",
-                () -> app.settings.update(s -> s.files.explorerVisible = !s.files.explorerVisible));
+                this::toggleExplorer);
         add("git.panel", "Git-Panel ein/aus", "fth-git-branch", "Ctrl+Shift+G",
-                () -> app.settings.update(s -> s.files.gitPanelVisible = !s.files.gitPanelVisible));
+                this::toggleGit);
         add("git.branch", "Git: Branch wechseln", "fth-git-merge", "Ctrl+Shift+B", () -> {
             if (app.git.status() == null) toast("Hier ist kein Git-Repository.", Tone.INFO);
             else openPalette("Branch wählen", quickOpen.branches(app.git.status()));
@@ -171,6 +248,17 @@ public final class MainWindow extends StackPane implements Workspace {
         add("git.fetch", "Git: Abrufen (Fetch)", "fth-refresh-cw", "", gitPanel::fetch);
         add("git.pull", "Git: Holen (Pull)", "fth-download", "", gitPanel::pull);
         add("git.push", "Git: Hochladen (Push)", "fth-upload", "", gitPanel::push);
+        add("problems.toggle", "Probleme ein/aus", "fth-alert-triangle", "Ctrl+Shift+M",
+                () -> problemsHolder.setOpen(!problemsHolder.isOpen(), true));
+        add("code.actions", "Code: Korrekturen und Umbauten (Alt+Enter)", "fth-tool", "", () -> code("actions"));
+        add("code.rename", "Code: Umbenennen (F2)", "fth-edit-2", "", () -> code("rename"));
+        add("code.definition", "Code: Zur Definition (F12)", "fth-corner-down-right", "", () -> code("definition"));
+        add("code.references", "Code: Verwendungen suchen (Umschalt+F12)", "fth-list", "", () -> code("references"));
+        add("code.symbols", "Code: Zu Symbol springen", "fth-hash", "Ctrl+Shift+S", () -> code("symbols"));
+        add("code.format", "Code: Formatieren (Umschalt+Alt+F)", "fth-align-left", "", () -> code("format"));
+        add("code.imports", "Code: Imports ordnen (Umschalt+Alt+O)", "fth-package", "", () -> code("imports"));
+        add("code.next", "Code: Nächstes Problem (F8)", "fth-chevrons-down", "", () -> code("next"));
+        add("code.restart", "Code: Sprachserver neu starten", "fth-refresh-cw", "", () -> app.lsp.restart());
         add("font.bigger", "Schrift größer", "fth-zoom-in", "Ctrl+Plus", () -> zoom(1));
         add("font.smaller", "Schrift kleiner", "fth-zoom-out", "Ctrl+Minus", () -> zoom(-1));
         add("font.reset", "Schriftgröße zurücksetzen", "fth-type", "Ctrl+0", () -> zoom(0));
@@ -290,7 +378,6 @@ public final class MainWindow extends StackPane implements Workspace {
     private void setDirectory(Path dir) {
         directory.set(dir);
         app.git.setDirectory(dir);
-        gitBar.setDirectory(dir);
         // Beim Wechsel in eine Datei bleibt der Baum stehen, sonst verliert man beim Lesen die Uebersicht.
         if (active.get() instanceof TerminalTab && app.prefs().files.followTerminal) explorer.show(dir);
     }
@@ -348,6 +435,7 @@ public final class MainWindow extends StackPane implements Workspace {
             tab = opener.open().apply(app, file);
         }
         if (tab == null) return;
+        app.recentFiles.visit(file);
         openTab(tab);
         if (line > 0 && tab instanceof EditorTab e) e.goToLine(line);
     }
@@ -410,6 +498,11 @@ public final class MainWindow extends StackPane implements Workspace {
     @Override
     public Optional<String> prompt(String title, String message, String initial) {
         return Dialogs.prompt(getScene(), title, message, initial);
+    }
+
+    @Override
+    public void choose(String title, List<PaletteItem> items) {
+        openPalette(title, q -> Fuzzy.filter(q, items, i -> i.title() + " " + i.subtitle(), 200));
     }
 
     @Override

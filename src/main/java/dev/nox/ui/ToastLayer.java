@@ -1,5 +1,6 @@
 package dev.nox.ui;
 
+import dev.nox.core.Texts;
 import dev.nox.ext.Workspace.Tone;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Pos;
@@ -43,6 +44,6 @@ final class ToastLayer extends VBox {
 
     private static String shorten(String s) {
         if (s == null || s.isBlank()) return "Unbekannter Fehler";
-        return s.length() > 500 ? s.substring(0, 500) + " …" : s;
+        return Texts.shorten(s, 500);
     }
 }

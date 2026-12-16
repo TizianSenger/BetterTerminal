@@ -2,9 +2,9 @@ package dev.nox.viewer;
 
 import dev.nox.core.Async;
 import dev.nox.files.FileTypes;
+import dev.nox.ui.Images;
 import dev.nox.ui.NoxTab;
 import dev.nox.ui.Ui;
-import javafx.embed.swing.SwingFXUtils;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -16,10 +16,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.shape.Rectangle;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -104,7 +100,7 @@ public final class ImageTab extends NoxTab {
         file = f;
         titleProperty().set(f.getFileName().toString());
         tooltipProperty().set(f.toString());
-        Async.run(() -> read(f), img -> {
+        Async.run(() -> Images.read(f), img -> {
             if (!f.equals(file)) return;
             view.setImage(img);
             angle = 0;
@@ -115,19 +111,6 @@ public final class ImageTab extends NoxTab {
             view.setImage(null);
             info.setText("Bild kann nicht gelesen werden: " + f.getFileName());
         });
-    }
-
-    private static Image read(Path f) throws IOException {
-        if (FileTypes.extension(f).equals("webp")) {
-            BufferedImage b = ImageIO.read(f.toFile());
-            if (b == null) throw new IOException("Unbekanntes Bildformat");
-            return SwingFXUtils.toFXImage(b, null);
-        }
-        try (InputStream in = Files.newInputStream(f)) {
-            Image i = new Image(in);
-            if (i.isError()) throw new IOException(i.getException());
-            return i;
-        }
     }
 
     private void keepFitted() {

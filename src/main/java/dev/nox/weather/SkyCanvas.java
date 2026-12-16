@@ -51,8 +51,6 @@ public final class SkyCanvas extends Region {
         }
         getChildren().add(canvas);
         Rectangle clip = new Rectangle();
-        clip.setArcWidth(36);
-        clip.setArcHeight(36);
         clip.widthProperty().bind(widthProperty());
         clip.heightProperty().bind(heightProperty());
         setClip(clip);

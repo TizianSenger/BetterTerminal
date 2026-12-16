@@ -10,6 +10,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -50,7 +52,7 @@ public final class Form extends VBox {
     public static Node row(String label, String hint, Node control) {
         VBox text = new VBox(2, Ui.label(label, "row-label"));
         if (!hint.isEmpty()) text.getChildren().add(Ui.label(hint, "muted", "small", "wrap"));
-        text.setMinWidth(160);
+        text.setMinWidth(130);
         text.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(text, Priority.ALWAYS);
         // Felder duerfen in schmalen Fenstern schrumpfen, Knoepfe und Schalter nicht.
@@ -91,6 +93,31 @@ public final class Form extends VBox {
         box.setAlignment(Pos.CENTER_RIGHT);
         value.setMinWidth(Label.USE_PREF_SIZE);
         box.setMinWidth(150);
+        return row(label, hint, box);
+    }
+
+    /** Wenige Moeglichkeiten nebeneinander, alle auf einen Blick. Fuer mehr als vier ist {@link #choice} besser. */
+    public <T> Node segmented(String label, String hint, List<T> options, Function<T, String> name,
+                              Function<Settings, T> get, BiConsumer<Settings, T> set) {
+        HBox box = new HBox();
+        box.getStyleClass().add("segmented");
+        box.setMaxHeight(Region.USE_PREF_SIZE);
+        ToggleGroup group = new ToggleGroup();
+        for (T option : options) {
+            ToggleButton b = new ToggleButton(name.apply(option));
+            b.setToggleGroup(group);
+            b.setMinWidth(Region.USE_PREF_SIZE);
+            b.setAccessibleText(label + ": " + name.apply(option));
+            b.setSelected(option.equals(get.apply(store.get())));
+            b.selectedProperty().addListener((o, a, on) -> {
+                if (on) store.update(s -> set.accept(s, option));
+            });
+            box.getChildren().add(b);
+        }
+        // Eine Auswahl gibt es immer: Der Klick auf das aktive Feld darf es nicht abwaehlen.
+        group.selectedToggleProperty().addListener((o, a, b) -> {
+            if (b == null && a != null) a.setSelected(true);
+        });
         return row(label, hint, box);
     }
 

@@ -1,9 +1,9 @@
 package dev.nox;
 
 import dev.nox.core.AppDirs;
+import dev.nox.core.Http;
 import dev.nox.core.Settings;
 import dev.nox.ext.AppContext;
-import dev.nox.ext.BuiltinExtension;
 import dev.nox.ext.NoxExtension;
 import dev.nox.terminal.ConsoleSignals;
 import dev.nox.theme.NativeWindow;
@@ -14,6 +14,7 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 
@@ -31,6 +32,10 @@ public class NoxApp extends Application {
     @Override
     public void start(Stage stage) {
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> LOG.log(Level.SEVERE, "Unerwarteter Fehler in " + t.getName(), e));
+        Http.useSystemProxy();
+        for (String style : new String[]{"Regular", "Bold", "Italic", "BoldItalic"}) {
+            Font.loadFont(NoxApp.class.getResourceAsStream("/dev/nox/fonts/CascadiaMono-" + style + ".ttf"), 14);
+        }
         app = new AppContext(AppDirs.standard());
         Ui.setAnimations(app.prefs().appearance.animations);
         app.settings.onChange(s -> Ui.setAnimations(s.appearance.animations));
@@ -39,6 +44,7 @@ public class NoxApp extends Application {
         new BuiltinExtension().register(app);
         loadExtensions();
 
+        app.prompt.start();
         window = new MainWindow(app, getHostServices());
         Settings.Window prefs = app.prefs().window;
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
@@ -54,8 +60,8 @@ public class NoxApp extends Application {
         for (int size : new int[]{32, 256}) {
             stage.getIcons().add(new Image(NoxApp.class.getResourceAsStream("/dev/nox/icon/nox-" + size + ".png")));
         }
-        stage.setMinWidth(720);
-        stage.setMinHeight(460);
+        stage.setMinWidth(480);
+        stage.setMinHeight(360);
         stage.setScene(scene);
         stage.setMaximized(prefs.maximized);
         stage.focusedProperty().addListener((o, a, focused) -> app.git.setWindowFocused(focused));
@@ -92,11 +98,14 @@ public class NoxApp extends Application {
     public void stop() {
         app.git.stop();
         app.history.save();
+        app.recentFiles.save();
         window.shutdown();
+        app.lsp.shutdown();
+        app.prompt.stop();
         // Eine haengende Hintergrundaufgabe (z. B. ein Netzlaufwerk) soll das Beenden nicht blockieren.
         Thread.ofPlatform().daemon().start(() -> {
             try {
-                Thread.sleep(1500);
+                Thread.sleep(3000);
             } catch (InterruptedException ignored) {
                 // dann eben sofort
             }

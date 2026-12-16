@@ -1,5 +1,7 @@
 package dev.nox.terminal;
 
+import dev.nox.core.Texts;
+import dev.nox.core.Async;
 import dev.nox.core.Settings;
 import dev.nox.ext.AppContext;
 import dev.nox.ext.Workspace.Tone;
@@ -26,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -50,6 +53,8 @@ public final class TerminalTab extends NoxTab {
     private Function<ShellProfile, String> firstCommand;
     private Consumer<Path> onDirectory = p -> {};
     private Runnable onPrompt = () -> {};
+    private long commandMark;
+    private boolean fromEditor;
     private boolean started;
     private boolean visible;
 
@@ -70,7 +75,7 @@ public final class TerminalTab extends NoxTab {
         view.setOnLink(this::openLink);
         view.setOnMenu(this::showMenu);
         view.setConfirmPaste(text -> app.workspace().confirm("Mehrere Zeilen einfügen",
-                "Der Text hat mehrere Zeilen. Jede Zeile kann sofort als Befehl ausgeführt werden.\n\n" + preview(text),
+                "Der Text hat mehrere Zeilen. Jede Zeile kann sofort als Befehl ausgeführt werden.\n\n" + Texts.shorten(text.strip(), 400),
                 "Trotzdem einfügen"));
         view.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (e.getCode() == KeyCode.F && e.isControlDown() && e.isShiftDown()) {
@@ -91,11 +96,6 @@ public final class TerminalTab extends NoxTab {
         view.titleProperty().addListener((o, a, t) -> {
             if (!profile.integrated() && !t.isBlank()) titleProperty().set(t);
         });
-    }
-
-    private static String preview(String text) {
-        String s = text.strip();
-        return s.length() > 400 ? s.substring(0, 400) + " …" : s;
     }
 
     @Override
@@ -130,9 +130,10 @@ public final class TerminalTab extends NoxTab {
     private void startShell() {
         try {
             Path dir = Files.isDirectory(startDirectory) ? startDirectory : Path.of(System.getProperty("user.home"));
-            TerminalSession session = view.open(profile, dir);
+            TerminalSession session = view.open(profile, app.prompt.environment(), dir);
             session.cwdProperty().addListener((o, a, p) -> directoryChanged(p));
             session.runningProperty().addListener((o, a, r) -> busyProperty().set(r));
+            session.setOnCommandStarted(() -> commandMark = view.mark());
             session.setOnCommandFinished(this::commandFinished);
             session.setOnPrompt(() -> {
                 runFirstCommand();
@@ -153,13 +154,14 @@ public final class TerminalTab extends NoxTab {
 
     private void directoryChanged(Path dir) {
         if (profile.integrated()) {
-            titleProperty().set(dir.getFileName() == null ? dir.toString() : dir.getFileName().toString());
+            titleProperty().set(Texts.name(dir));
         }
         tooltipProperty().set(profile.name() + "\n" + dir);
         onDirectory.accept(dir);
     }
 
     private void commandFinished(TerminalSession.CommandResult r) {
+        collectErrors(r);
         int limit = app.prefs().terminal.notifyAfterSeconds;
         boolean away = !visible || root.getScene() == null || !root.getScene().getWindow().isFocused();
         if (limit <= 0 || !away || r.duration().toSeconds() < limit) return;
@@ -167,6 +169,21 @@ public final class TerminalTab extends NoxTab {
                 ? r.duration().toMinutes() + " min " + r.duration().toSecondsPart() + " s" : r.duration().toSeconds() + " s";
         app.workspace().toast(titleProperty().get() + ": Befehl " + (r.exitCode() == 0 ? "fertig" : "fehlgeschlagen")
                 + " nach " + time, r.exitCode() == 0 ? Tone.SUCCESS : Tone.WARNING);
+    }
+
+    /** Fehlerstellen aus der Ausgabe fuer die Liste "Letzter Lauf". cmd kennt keinen Exit-Code, dort zaehlt nur der Fund. */
+    private void collectErrors(TerminalSession.CommandResult r) {
+        boolean editor = fromEditor;
+        fromEditor = false;
+        boolean unknown = profile.kind() == ShellProfile.Kind.CMD;
+        if (r.exitCode() == 0 && !unknown && !editor) return;
+        List<String> output = view.linesSince(commandMark, 5000);
+        Path dir = view.session().cwdProperty().get();
+        Async.run(() -> r.exitCode() == 0 && !unknown ? List.<OutputLocations.Location>of() : OutputLocations.find(output, dir), found -> {
+            if (found.isEmpty() && !editor) return;
+            String command = output.isEmpty() ? "" : output.get(0).replaceFirst("^.*?[>$] ", "").strip();
+            app.lastRun.set(new RunResult(Texts.shorten(command, 120), r.exitCode(), r.duration(), editor, found));
+        });
     }
 
     private void exited(int code) {
@@ -178,6 +195,7 @@ public final class TerminalTab extends NoxTab {
 
     /** Fuehrt den Befehl aus, sobald die Shell zum ersten Mal bereit ist. */
     public void runWhenReady(Function<ShellProfile, String> command) {
+        fromEditor = true;
         firstCommand = command;
     }
 
@@ -189,6 +207,7 @@ public final class TerminalTab extends NoxTab {
     }
 
     public boolean run(Function<ShellProfile, String> command) {
+        fromEditor = true;
         return view.session() != null && view.session().runCommand(command.apply(profile));
     }
 
@@ -227,7 +246,7 @@ public final class TerminalTab extends NoxTab {
     // ---------------------------------------------------------------- Links und Menue
 
     /** URL im Browser, vorhandene Datei (auch mit ":Zeile") im Editor. */
-    private void openLink(String token) {
+    private void openLink(String token, String line) {
         if (token.matches("(?i)https?://\\S+")) {
             app.workspace().openUrl(token);
             return;
@@ -236,9 +255,15 @@ public final class TerminalTab extends NoxTab {
         if (!m.matches() || view.session() == null) return;
         try {
             Path p = view.session().cwdProperty().get().resolve(m.group(1)).normalize();
-            if (Files.isDirectory(p)) app.workspace().navigateTo(p);
-            else if (Files.isRegularFile(p)) {
+            if (Files.isDirectory(p)) {
+                app.workspace().navigateTo(p);
+            } else if (Files.isRegularFile(p)) {
                 app.workspace().openFile(p, m.group(2) == null ? 0 : Integer.parseInt(m.group(2)));
+            } else if (token.contains(".")) {
+                // z. B. "App.java:55" aus einem Stacktrace: Die Datei liegt irgendwo im Projekt
+                Path dir = view.session().cwdProperty().get();
+                Async.run(() -> OutputLocations.find(line, dir),
+                        found -> found.ifPresent(l -> app.workspace().openFile(l.file(), l.line())));
             }
         } catch (InvalidPathException | NumberFormatException ignored) {
             // kein Pfad
@@ -246,22 +271,16 @@ public final class TerminalTab extends NoxTab {
     }
 
     private void showMenu(MouseEvent e) {
-        MenuItem copy = item("Kopieren", "fth-copy", view::copySelection);
+        MenuItem copy = Ui.menuItem("Kopieren", "fth-copy", view::copySelection);
         copy.setDisable(!view.hasSelection());
         ContextMenu menu = new ContextMenu(copy,
-                item("Einfügen", "fth-clipboard", view::paste),
-                item("Alles auswählen", "fth-maximize-2", view::selectAll),
+                Ui.menuItem("Einfügen", "fth-clipboard", view::paste),
+                Ui.menuItem("Alles auswählen", "fth-maximize-2", view::selectAll),
                 new SeparatorMenuItem(),
-                item("Suchen …", "fth-search", this::openSearch),
-                item("Neues Terminal hier", "fth-plus",
+                Ui.menuItem("Suchen …", "fth-search", this::openSearch),
+                Ui.menuItem("Neues Terminal hier", "fth-plus",
                         () -> app.workspace().openTerminal(profile, directory().orElse(startDirectory))));
         menu.show(view, e.getScreenX(), e.getScreenY());
-    }
-
-    private static MenuItem item(String text, String icon, Runnable action) {
-        MenuItem i = new MenuItem(text, Ui.icon(icon));
-        i.setOnAction(e -> action.run());
-        return i;
     }
 
     // ---------------------------------------------------------------- Suche

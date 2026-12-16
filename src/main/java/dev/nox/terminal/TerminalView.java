@@ -5,7 +5,6 @@ import com.jediterm.core.input.MouseEvent.Type;
 import com.jediterm.core.input.MouseWheelEvent;
 import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.CursorShape;
-import com.jediterm.terminal.TerminalColor;
 import com.jediterm.terminal.TerminalDisplay;
 import com.jediterm.terminal.TextStyle;
 import com.jediterm.terminal.emulator.mouse.MouseButtonCodes;
@@ -21,6 +20,7 @@ import com.jediterm.terminal.util.CharUtils;
 import dev.nox.core.Settings;
 import dev.nox.core.Settings.CursorStyle;
 import dev.nox.theme.Theme;
+import dev.nox.ui.Ui;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -36,7 +36,6 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -45,21 +44,17 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontPosture;
 import javafx.scene.text.FontSmoothingType;
-import javafx.scene.text.FontWeight;
-import javafx.scene.text.Text;
 import javafx.util.Duration;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -70,7 +65,7 @@ import java.util.function.Predicate;
  * bleiben, waehrend unten neue Ausgabe dazukommt. Gezeichnet wird nur bei Aenderungen.
  */
 public final class TerminalView extends Region {
-    private static final double PAD = 10;
+    private static final double PAD = TerminalPainter.PAD;
     private static final double MIN_FRAME_MS = 12;
 
     /** Treffer der Suche; kann ueber einen Zeilenumbruch gehen. */
@@ -93,6 +88,8 @@ public final class TerminalView extends Region {
     private final Canvas canvas = new Canvas();
     private final Rectangle cursorNode = new Rectangle();
     private final ScrollBar scrollBar = new ScrollBar();
+    private final TerminalPainter painter = new TerminalPainter(() ->
+            getScene() == null || getScene().getWindow() == null ? 1 : getScene().getWindow().getOutputScaleX());
     private final Display display = new Display();
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("");
 
@@ -100,23 +97,8 @@ public final class TerminalView extends Region {
     private Theme theme;
     private Settings settings;
 
-    // Schriftmasse
-    private Font regular;
-    private Font bold;
-    private Font italic;
-    private Font boldItalic;
-    private double cellW = 8;
-    private double cellH = 16;
-    private double ascent = 12;
     private int cols;
     private int rows;
-
-    // Farben
-    private Color fg = Color.WHITE;
-    private Color bg = Color.BLACK;
-    private Color selectionColor = Color.GRAY;
-    private final Color[] ansi = new Color[16];
-    private final Map<Integer, Color> rgbCache = new HashMap<>();
 
     // Ansicht
     private int scrollOffset;
@@ -138,7 +120,7 @@ public final class TerminalView extends Region {
     private final Timeline blink = new Timeline();
     private Timeline glide;
 
-    private Consumer<String> onLink = s -> {};
+    private BiConsumer<String, String> onLink = (token, line) -> {};
     private Predicate<String> confirmPaste = s -> true;
     private Runnable onBell = () -> {};
     private Consumer<MouseEvent> onMenu = e -> {};
@@ -184,23 +166,7 @@ public final class TerminalView extends Region {
     public void apply(Settings s, Theme t) {
         settings = s;
         theme = t;
-        fg = Color.web(t.text());
-        bg = Color.web(t.bg());
-        selectionColor = Color.web(t.selection());
-        for (int i = 0; i < 16; i++) ansi[i] = Color.web(t.ansi().get(i));
-
-        String family = s.terminal.fontFamily;
-        double size = s.terminal.fontSize;
-        regular = Font.font(family, size);
-        bold = Font.font(family, FontWeight.BOLD, size);
-        italic = Font.font(family, FontPosture.ITALIC, size);
-        boldItalic = Font.font(family, FontWeight.BOLD, FontPosture.ITALIC, size);
-        Text probe = new Text("M".repeat(100));
-        probe.setFont(regular);
-        cellW = probe.getLayoutBounds().getWidth() / 100;
-        double natural = probe.getLayoutBounds().getHeight();
-        cellH = Math.max(1, Math.round(natural * s.terminal.lineHeight));
-        ascent = Math.round(probe.getBaselineOffset() + (cellH - natural) / 2);
+        painter.apply(s, t);
         cursorNode.setFill(Color.web(t.cursor()));
         restartBlink();
         requestLayout();
@@ -208,9 +174,9 @@ public final class TerminalView extends Region {
     }
 
     /** Startet die Shell. Erst aufrufen, wenn das Element eine Groesse hat. */
-    public TerminalSession open(ShellProfile profile, Path dir) throws IOException {
+    public TerminalSession open(ShellProfile profile, Map<String, String> env, Path dir) throws IOException {
         computeGrid();
-        session = new TerminalSession(profile, dir, new TermSize(cols, rows), settings.terminal.scrollback, display);
+        session = new TerminalSession(profile, env, dir, new TermSize(cols, rows), settings.terminal.scrollback, display);
         TerminalTextBuffer buffer = session.buffer();
         buffer.addModelListener(this::requestPaint);
         buffer.addChangesListener(new TextBufferChangesListener() {
@@ -224,8 +190,8 @@ public final class TerminalView extends Region {
     }
 
     private void computeGrid() {
-        cols = Math.max(10, (int) ((getWidth() - 2 * PAD) / cellW));
-        rows = Math.max(3, (int) ((getHeight() - 2 * PAD) / cellH));
+        cols = Math.max(10, (int) ((getWidth() - 2 * PAD) / painter.cellWidth()));
+        rows = Math.max(3, (int) ((getHeight() - 2 * PAD) / painter.cellHeight()));
     }
 
     @Override
@@ -272,7 +238,7 @@ public final class TerminalView extends Region {
         lastPaint = System.nanoTime();
         if (getScene() == null || canvas.getWidth() <= 0) return;
         GraphicsContext g = canvas.getGraphicsContext2D();
-        g.setFill(bg);
+        g.setFill(painter.background());
         g.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
         if (session == null) return;
 
@@ -306,25 +272,15 @@ public final class TerminalView extends Region {
         scrollOffset = Math.max(0, Math.min(scrollOffset, buffer.getHistoryLinesCount()));
     }
 
-    private double snap(double v) {
-        double scale = getScene() == null || getScene().getWindow() == null
-                ? 1 : getScene().getWindow().getOutputScaleX();
-        return Math.round(v * scale) / scale;
-    }
-
-    private double colX(int col) {
-        return snap(PAD + col * cellW);
-    }
-
     private void paintLine(GraphicsContext g, TerminalLine line, int row, long absRow) {
-        double y = PAD + row * cellH;
+        double y = PAD + row * painter.cellHeight();
         int[] x = {0};
         line.forEachEntry(entry -> {
             int len = entry.getLength();
-            Color back = background(entry.getStyle());
+            Color back = painter.background(entry.getStyle());
             if (back != null) {
                 g.setFill(back);
-                g.fillRect(colX(x[0]), y, colX(x[0] + len) - colX(x[0]), cellH);
+                g.fillRect(painter.x(x[0]), y, painter.x(x[0] + len) - painter.x(x[0]), painter.cellHeight());
             }
             x[0] += len;
         });
@@ -332,7 +288,7 @@ public final class TerminalView extends Region {
         x[0] = 0;
         line.forEachEntry(entry -> {
             if (!entry.isNul() && !entry.getStyle().hasOption(TextStyle.Option.HIDDEN)) {
-                paintText(g, entry.getText().toString(), entry.getStyle(), x[0], y);
+                painter.paintText(g, entry.getText().toString(), entry.getStyle(), x[0], y);
             }
             x[0] += entry.getLength();
         });
@@ -345,7 +301,7 @@ public final class TerminalView extends Region {
             fillRange(g, m.from, m.to, absRow, y);
         }
         if (!hasSelection()) return;
-        g.setFill(selectionColor);
+        g.setFill(painter.selection());
         fillRange(g, selectionStart(), selectionEnd(), absRow, y);
     }
 
@@ -353,64 +309,7 @@ public final class TerminalView extends Region {
         if (absRow < a.row || absRow > b.row) return;
         int from = absRow == a.row ? a.col : 0;
         int to = absRow == b.row ? b.col : cols;
-        g.fillRect(colX(from), y, colX(to) - colX(from), cellH);
-    }
-
-    private void paintText(GraphicsContext g, String text, TextStyle style, int col, double y) {
-        Color color = foreground(style);
-        boolean isBold = style.hasOption(TextStyle.Option.BOLD);
-        boolean isItalic = style.hasOption(TextStyle.Option.ITALIC);
-        g.setFill(color);
-        g.setStroke(color);
-        g.setFont(isBold ? (isItalic ? boldItalic : bold) : isItalic ? italic : regular);
-        double baseline = y + ascent;
-
-        // ASCII am Stueck zeichnen; alles andere einzeln an seine Zelle, weil Ersatzschriften andere Breiten haben.
-        int i = 0;
-        int n = text.length();
-        while (i < n) {
-            char c = text.charAt(i);
-            if (c >= ' ' && c < 0x7f) {
-                int start = i;
-                while (i < n && text.charAt(i) >= ' ' && text.charAt(i) < 0x7f) i++;
-                String run = text.substring(start, i);
-                if (!run.isBlank()) g.fillText(run, PAD + (col + start) * cellW, baseline);
-                continue;
-            }
-            if (c != CharUtils.DWC && c != CharUtils.NUL_CHAR && c != 0xa0) {
-                if (GlyphPainter.handles(c)) {
-                    GlyphPainter.paint(g, c, colX(col + i), y, colX(col + i + 1), y + cellH);
-                } else {
-                    boolean pair = Character.isHighSurrogate(c) && i + 1 < n
-                            && Character.isLowSurrogate(text.charAt(i + 1));
-                    g.fillText(text.substring(i, i + (pair ? 2 : 1)), PAD + (col + i) * cellW, baseline);
-                    if (pair) i++;
-                }
-            }
-            i++;
-        }
-        if (style.hasOption(TextStyle.Option.UNDERLINED)) {
-            double uy = Math.min(baseline + 2, y + cellH - 1);
-            g.fillRect(colX(col), uy, colX(col + n) - colX(col), 1);
-        }
-    }
-
-    private Color foreground(TextStyle style) {
-        Color c = style.hasOption(TextStyle.Option.INVERSE)
-                ? resolve(style.getBackground(), bg) : resolve(style.getForeground(), fg);
-        return style.hasOption(TextStyle.Option.DIM) ? c.deriveColor(0, 1, 1, 0.6) : c;
-    }
-
-    private Color background(TextStyle style) {
-        if (style.hasOption(TextStyle.Option.INVERSE)) return resolve(style.getForeground(), fg);
-        return style.getBackground() == null ? null : resolve(style.getBackground(), bg);
-    }
-
-    private Color resolve(TerminalColor c, Color fallback) {
-        if (c == null) return fallback;
-        if (c.isIndexed()) return ansi[c.getColorIndex() & 15];
-        com.jediterm.core.Color rgb = c.toColor();
-        return rgbCache.computeIfAbsent(rgb.getRGB(), k -> Color.rgb(rgb.getRed(), rgb.getGreen(), rgb.getBlue()));
+        g.fillRect(painter.x(from), y, painter.x(to) - painter.x(from), painter.cellHeight());
     }
 
     // ---------------------------------------------------------------- Cursor
@@ -429,10 +328,10 @@ public final class TerminalView extends Region {
         if (!show) return;
 
         CursorStyle style = cursorStyle();
-        cursorNode.setWidth(style == CursorStyle.BAR ? 2 : cellW);
-        cursorNode.setHeight(style == CursorStyle.UNDERLINE ? 2 : cellH);
-        double x = colX(col);
-        double y = PAD + row * cellH + (style == CursorStyle.UNDERLINE ? cellH - 2 : 0);
+        cursorNode.setWidth(style == CursorStyle.BAR ? 2 : painter.cellWidth());
+        cursorNode.setHeight(style == CursorStyle.UNDERLINE ? 2 : painter.cellHeight());
+        double x = painter.x(col);
+        double y = PAD + row * painter.cellHeight() + (style == CursorStyle.UNDERLINE ? painter.cellHeight() - 2 : 0);
         if (x == cursorX && y == cursorY && wasVisible) return;
         boolean sameRow = y == cursorY;
         cursorX = x;
@@ -502,8 +401,8 @@ public final class TerminalView extends Region {
     // ---------------------------------------------------------------- Maus
 
     private Cell cellAt(double x, double y) {
-        int col = (int) Math.max(0, Math.min(cols, Math.round((x - PAD) / cellW)));
-        int row = (int) Math.max(0, Math.min(rows - 1, Math.floor((y - PAD) / cellH)));
+        int col = (int) Math.max(0, Math.min(cols, Math.round((x - PAD) / painter.cellWidth())));
+        int row = (int) Math.max(0, Math.min(rows - 1, Math.floor((y - PAD) / painter.cellHeight())));
         return new Cell(base() + row - scrollOffset, col);
     }
 
@@ -530,7 +429,7 @@ public final class TerminalView extends Region {
         int mods = (e.isAltDown() ? MouseButtonModifierFlags.MOUSE_BUTTON_META_FLAG : 0)
                 | (e.isControlDown() ? MouseButtonModifierFlags.MOUSE_BUTTON_CTRL_FLAG : 0);
         forward(new com.jediterm.core.input.MouseEvent(type, buttonCode(e.getButton()), mods),
-                cellAt(e.getX() - cellW / 2, e.getY()));
+                cellAt(e.getX() - painter.cellWidth() / 2, e.getY()));
     }
 
     private void onMousePressed(MouseEvent e) {
@@ -538,7 +437,7 @@ public final class TerminalView extends Region {
         if (session == null || e.getX() >= scrollBar.getLayoutX() && scrollBar.isVisible()) return;
         if (e.getButton() == MouseButton.PRIMARY && e.isControlDown()) {
             String link = tokenAt(e.getX(), e.getY());
-            if (link != null) onLink.accept(link);
+            if (link != null) onLink.accept(link, logicalLine(cellAt(e.getX(), e.getY()).row).text.stripTrailing());
             return;
         }
         if (reportsMouse(e)) {
@@ -553,7 +452,7 @@ public final class TerminalView extends Region {
             } else {
                 selAnchor = c;
                 selHead = c;
-                if (clickCount == 2) selectWord(cellAt(e.getX() - cellW / 2, e.getY()));
+                if (clickCount == 2) selectWord(cellAt(e.getX() - painter.cellWidth() / 2, e.getY()));
                 if (clickCount >= 3) selectLine(c);
             }
             selecting = true;
@@ -594,7 +493,7 @@ public final class TerminalView extends Region {
     /** Das zusammenhaengende Wort unter der Maus, z. B. eine URL oder ein Dateipfad. */
     private String tokenAt(double x, double y) {
         if (session == null) return null;
-        Cell c = cellAt(x - cellW / 2, y);
+        Cell c = cellAt(x - painter.cellWidth() / 2, y);
         LogicalLine line = logicalLine(c.row);
         String text = line.text;
         int[] range = wordAt(text, (int) (c.row - line.firstRow) * line.width + c.col);
@@ -697,6 +596,30 @@ public final class TerminalView extends Region {
         }
     }
 
+    /** Merkt sich die Zeile des Cursors, um spaeter die Ausgabe ab hier zu lesen. */
+    long mark() {
+        return base() + session.terminal().getCursorY() - 1;
+    }
+
+    /** Ausgabe seit einer Marke; am Fensterrand umgebrochene Zeilen kommen als eine. */
+    List<String> linesSince(long mark, int limit) {
+        TerminalTextBuffer buffer = session.buffer();
+        List<String> lines = new ArrayList<>();
+        buffer.lock();
+        try {
+            long row = Math.max(mark, base() - buffer.getHistoryLinesCount());
+            long end = base() + buffer.getHeight();
+            while (row < end && lines.size() < limit) {
+                lines.add(logicalLine(row).text.stripTrailing());
+                while (wrapsIntoNext(row)) row++;
+                row++;
+            }
+        } finally {
+            buffer.unlock();
+        }
+        return lines;
+    }
+
     public String selectedText() {
         if (!hasSelection()) return "";
         Cell a = selectionStart();
@@ -725,9 +648,7 @@ public final class TerminalView extends Region {
     public void copySelection() {
         String text = selectedText();
         if (text.isEmpty()) return;
-        ClipboardContent content = new ClipboardContent();
-        content.putString(text);
-        Clipboard.getSystemClipboard().setContent(content);
+        Ui.copy(text);
     }
 
     public void paste() {
@@ -830,7 +751,7 @@ public final class TerminalView extends Region {
             return;
         }
 
-        byte[] bytes = encode(code, ctrl, alt, shift);
+        byte[] bytes = KeyEncoder.encode(code, ctrl, alt, shift);
         if (bytes == null && !altGr && !code.isLetterKey() && !code.isDigitKey() && !code.isModifierKey()) {
             int mods = (shift ? InputEvent.SHIFT_DOWN_MASK : 0)
                     | (ctrl ? InputEvent.CTRL_DOWN_MASK : 0) | (alt ? InputEvent.ALT_DOWN_MASK : 0);
@@ -841,31 +762,6 @@ public final class TerminalView extends Region {
         userInput();
         if (bytes.length == 1 && bytes[0] == '\r') session.send("\r");
         else session.send(bytes);
-    }
-
-    /** Tasten, die JediTerm nicht oder anders kodiert. Null = nicht zustaendig. */
-    static byte[] encode(KeyCode code, boolean ctrl, boolean alt, boolean shift) {
-        switch (code) {
-            case ENTER:
-                return alt ? new byte[]{27, '\r'} : new byte[]{'\r'};
-            case ESCAPE:
-                return new byte[]{27};
-            case TAB:
-                return ctrl ? null : shift ? new byte[]{27, '[', 'Z'} : new byte[]{'\t'};
-            case BACK_SPACE:
-                return ctrl ? new byte[]{8} : alt ? new byte[]{27, 127} : new byte[]{127};
-            case SPACE:
-                return ctrl ? new byte[]{0} : null;
-            default:
-                break;
-        }
-        if (code.isLetterKey()) {
-            char c = code.getChar().charAt(0);
-            if (ctrl && !shift) return new byte[]{(byte) (c & 0x1f)};
-            if (alt) return new byte[]{27, (byte) (shift ? c : Character.toLowerCase(c))};
-        }
-        if (alt && code.isDigitKey() && !code.isKeypadKey()) return new byte[]{27, (byte) code.getChar().charAt(0)};
-        return null;
     }
 
     private void onKeyTyped(KeyEvent e) {
@@ -892,7 +788,8 @@ public final class TerminalView extends Region {
 
     public TerminalSession session() { return session; }
     public ReadOnlyStringProperty titleProperty() { return title.getReadOnlyProperty(); }
-    public void setOnLink(Consumer<String> handler) { onLink = handler; }
+    /** Bekommt das angeklickte Wort und seine ganze Zeile. */
+    public void setOnLink(BiConsumer<String, String> handler) { onLink = handler; }
     public void setConfirmPaste(Predicate<String> handler) { confirmPaste = handler; }
     public void setOnBell(Runnable handler) { onBell = handler; }
     public void setOnMenu(Consumer<MouseEvent> handler) { onMenu = handler; }
@@ -983,12 +880,12 @@ public final class TerminalView extends Region {
 
         @Override
         public com.jediterm.core.Color getWindowForeground() {
-            return toJediTerm(fg);
+            return toJediTerm(painter.foreground());
         }
 
         @Override
         public com.jediterm.core.Color getWindowBackground() {
-            return toJediTerm(bg);
+            return toJediTerm(painter.background());
         }
 
         private com.jediterm.core.Color toJediTerm(Color c) {

@@ -16,24 +16,6 @@ import java.util.Optional;
 /** Findet installierte Shells und richtet ihre Integration ein. */
 public final class ShellRegistry {
 
-    /**
-     * Haengt sich vor die vorhandene prompt-Funktion (auch oh-my-posh und Co.) und meldet
-     * Exit-Code und Ordner per OSC 1341. Ohne doppelte Anfuehrungszeichen, weil es als Argument uebergeben wird.
-     */
-    static final String POWERSHELL_INIT = String.join(" ",
-            "$global:__NoxPrompt = $function:prompt;",
-            "function global:prompt {",
-            "$ok = $?; $code = $global:LASTEXITCODE;",
-            "$st = if ($ok) { 0 } elseif ($code) { $code } else { 1 };",
-            "$text = -join (& $global:__NoxPrompt);",
-            "$global:LASTEXITCODE = $code;",
-            "$dir = $executionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath;",
-            "('{0}]1341;nox-prompt;{1};{2}{3}' -f [char]27, $st, $dir, [char]7) + $text",
-            "}");
-
-    static final String BASH_PROMPT_COMMAND =
-            "printf '\\033]1341;nox-prompt;%s;%s\\007' \"$?\" \"$(pwd -W 2>/dev/null || pwd)\"";
-
     private final Map<String, ShellProfile> profiles = new LinkedHashMap<>();
 
     public void register(ShellProfile p) {
@@ -55,7 +37,7 @@ public final class ShellRegistry {
             String shell = Optional.ofNullable(System.getenv("SHELL")).orElse("/bin/sh");
             Kind kind = shell.endsWith("bash") ? Kind.BASH : Kind.OTHER;
             register(new ShellProfile("shell", Path.of(shell).getFileName().toString(), "fth-terminal", kind,
-                    List.of(shell, "-l"), kind == Kind.BASH ? Map.of("PROMPT_COMMAND", BASH_PROMPT_COMMAND) : Map.of()));
+                    List.of(shell, "-l"), kind == Kind.BASH ? Map.of("PROMPT_COMMAND", ShellScripts.BASH) : Map.of()));
             return;
         }
         findOnPath("pwsh.exe").ifPresent(p -> register(powershell("pwsh", "PowerShell 7", p)));
@@ -65,7 +47,7 @@ public final class ShellRegistry {
 
         gitBash().ifPresent(p -> register(new ShellProfile("gitbash", "Git Bash", "fth-git-branch", Kind.BASH,
                 List.of(p.toString(), "--login", "-i"),
-                Map.of("PROMPT_COMMAND", BASH_PROMPT_COMMAND, "CHERE_INVOKING", "1", "MSYSTEM", "MINGW64"))));
+                Map.of("PROMPT_COMMAND", ShellScripts.BASH, "CHERE_INVOKING", "1", "MSYSTEM", "MINGW64"))));
 
         String oldPrompt = System.getenv().getOrDefault("PROMPT", "$P$G");
         register(new ShellProfile("cmd", "Eingabeaufforderung", "fth-hash", Kind.CMD,
@@ -80,7 +62,7 @@ public final class ShellRegistry {
 
     private static ShellProfile powershell(String id, String name, Path exe) {
         return new ShellProfile(id, name, "fth-terminal", Kind.POWERSHELL,
-                List.of(exe.toString(), "-NoLogo", "-NoExit", "-Command", POWERSHELL_INIT), Map.of());
+                List.of(exe.toString(), "-NoLogo", "-NoExit", "-Command", ShellScripts.POWERSHELL), Map.of());
     }
 
     private static Optional<Path> gitBash() {

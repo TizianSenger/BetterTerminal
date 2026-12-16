@@ -1,58 +1,41 @@
 package dev.nox.git;
 
-import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
- * Ein Feld der Git-Leiste.
+ * Eine Angabe im Git-Teil des Prompts.
  *
- * @param tone   Farbrolle: path, branch, success, warning, danger, info, accent2
- * @param render liefert den Text; null blendet das Feld ganz aus
+ * @param symbol kurze Form, z. B. {@code "~"} fuer {@code ~2}
+ * @param word   ausgeschriebene Form, z. B. {@code "unstaged"} fuer {@code 2 unstaged}; leer = nur Symbol
+ * @param tone   Farbrolle: branch, success, warning, danger, info, accent2
+ * @param value  Anzahl oder Text; null laesst die Angabe weg
  */
-public record GitSegment(String id, String label, String icon, String tone,
-                         BiFunction<GitStatus, Path, View> render) {
-
-    /** @param empty nichts zu tun (Zaehler 0): wird gedaempft gezeigt oder ausgeblendet */
-    public record View(String text, boolean empty) {}
-
-    private static View count(int n) {
-        return new View(String.valueOf(n), n == 0);
-    }
-
-    private static View onlyIf(int n) {
-        return n == 0 ? null : count(n);
-    }
+public record GitSegment(String id, String label, String symbol, String word, String tone,
+                         Function<GitStatus, Object> value) {
 
     public static List<GitSegment> builtIn() {
         return List.of(
-                new GitSegment("path", "Pfad", "fth-folder", "path",
-                        (s, dir) -> new View(displayPath(s.root(), dir), false)),
-                new GitSegment("branch", "Branch", "fth-git-branch", "branch",
-                        (s, dir) -> new View(s.branch(), false)),
-                new GitSegment("operation", "Laufender Merge/Rebase", "fth-git-merge", "danger",
-                        (s, dir) -> s.operation().isEmpty() ? null : new View(s.operation(), false)),
-                new GitSegment("conflicts", "Konflikte", "fth-alert-triangle", "danger",
-                        (s, dir) -> onlyIf(s.conflicts().size())),
-                new GitSegment("unstaged", "Unstaged", "fth-edit-3", "warning",
-                        (s, dir) -> count(s.unstaged().size())),
-                new GitSegment("untracked", "Neue Dateien", "fth-file-plus", "accent2",
-                        (s, dir) -> count(s.untracked().size())),
-                new GitSegment("staged", "Staged", "fth-check-square", "success",
-                        (s, dir) -> count(s.staged().size())),
-                new GitSegment("local", "Lokale Commits", "fth-arrow-up", "info",
-                        (s, dir) -> count(s.localCommits())),
-                new GitSegment("incoming", "Eingehende Commits", "fth-arrow-down", "accent2",
-                        (s, dir) -> s.hasUpstream() ? count(s.incomingCommits()) : null),
-                new GitSegment("stash", "Stashes", "fth-archive", "info",
-                        (s, dir) -> onlyIf(s.stashes())));
+                new GitSegment("branch", "Branch", "", "", "branch", GitStatus::branch),
+                new GitSegment("operation", "Laufender Merge/Rebase", "", "", "danger",
+                        s -> s.operation().isEmpty() ? null : s.operation().toUpperCase()),
+                new GitSegment("conflicts", "Konflikte", "!", "Konflikte", "danger", s -> s.conflicts().size()),
+                new GitSegment("local", "Lokale Commits", "↑", "", "info", GitStatus::localCommits),
+                new GitSegment("incoming", "Eingehende Commits", "↓", "", "accent2", GitStatus::incomingCommits),
+                new GitSegment("staged", "Staged", "+", "staged", "success", s -> s.staged().size()),
+                new GitSegment("unstaged", "Unstaged", "~", "unstaged", "warning", s -> s.unstaged().size()),
+                new GitSegment("untracked", "Neue Dateien", "?", "neu", "accent2", s -> s.untracked().size()),
+                new GitSegment("stash", "Stashes", "$", "Stash", "info", GitStatus::stashes));
     }
 
-    static String displayPath(Path root, Path dir) {
-        String name = root.getFileName() == null ? root.toString() : root.getFileName().toString();
-        if (dir == null || !dir.startsWith(root) || dir.equals(root)) return name;
-        String rel = root.relativize(dir).toString().replace('\\', '/');
-        String[] parts = rel.split("/");
-        return parts.length > 3 ? name + "/…/" + parts[parts.length - 2] + "/" + parts[parts.length - 1] : name + "/" + rel;
+    /** In der eingestellten Reihenfolge; unbekannte (neue) kommen ans Ende. */
+    public static List<GitSegment> ordered(List<GitSegment> available, List<String> order) {
+        List<GitSegment> result = new ArrayList<>();
+        for (String id : order) {
+            available.stream().filter(s -> s.id().equals(id) && !result.contains(s)).findFirst().ifPresent(result::add);
+        }
+        available.stream().filter(s -> !result.contains(s)).forEach(result::add);
+        return result;
     }
 }

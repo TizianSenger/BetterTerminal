@@ -23,7 +23,7 @@ import java.util.logging.Logger;
 public final class ThemeManager {
     private static final Logger LOG = Logger.getLogger(ThemeManager.class.getName());
     private static final String[] BUILT_IN = {
-            "nox-midnight", "aurora", "ember", "graphite", "sakura", "daylight", "paper"};
+            "nox-dark", "nox-light", "nox-midnight", "aurora", "ember", "graphite", "sakura", "daylight", "paper"};
     private static final String BASE_CSS =
             ThemeManager.class.getResource("/dev/nox/css/nox.css").toExternalForm();
 

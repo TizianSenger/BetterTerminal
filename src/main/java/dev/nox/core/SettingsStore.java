@@ -49,7 +49,10 @@ public final class SettingsStore {
     private Settings load() {
         if (!Files.exists(file)) return new Settings();
         try {
-            return sanitize(Json.MAPPER.readValue(file.toFile(), Settings.class));
+            com.fasterxml.jackson.databind.JsonNode json = Json.MAPPER.readTree(file.toFile());
+            Settings s = Json.MAPPER.treeToValue(json, Settings.class);
+            if (s != null && !json.has("version")) s.version = 1;
+            return sanitize(s);
         } catch (IOException e) {
             LOG.warning("settings.json ist nicht lesbar, Standardwerte werden benutzt: " + e.getMessage());
             keepBrokenFile();
@@ -70,6 +73,7 @@ public final class SettingsStore {
     private static Settings sanitize(Settings s) {
         Settings d = new Settings();
         if (s == null) return d;
+        migrate(s);
         if (s.appearance == null) s.appearance = d.appearance;
         if (s.appearance.theme == null) s.appearance.theme = d.appearance.theme;
         if (s.terminal == null) s.terminal = d.terminal;
@@ -83,19 +87,32 @@ public final class SettingsStore {
         if (s.editor == null) s.editor = d.editor;
         s.editor.fontSize = clamp(s.editor.fontSize, 6, 48);
         s.editor.tabSize = (int) clamp(s.editor.tabSize, 1, 8);
+        if (s.editor.markdownMode == null) s.editor.markdownMode = d.editor.markdownMode;
         if (s.git == null) s.git = d.git;
-        if (s.git.barStyle == null) s.git.barStyle = d.git.barStyle;
-        if (s.git.barPosition == null) s.git.barPosition = d.git.barPosition;
+        if (s.git.promptStyle == null) s.git.promptStyle = d.git.promptStyle;
         if (s.git.segmentOrder == null) s.git.segmentOrder = d.git.segmentOrder;
         if (s.git.hiddenSegments == null) s.git.hiddenSegments = d.git.hiddenSegments;
         s.git.autoFetchMinutes = (int) clamp(s.git.autoFetchMinutes, 1, 240);
         s.git.refreshSeconds = (int) clamp(s.git.refreshSeconds, 1, 120);
+        if (s.lsp == null) s.lsp = d.lsp;
+        if (s.lsp.javaHome == null) s.lsp.javaHome = "";
+        if (s.lsp.dismissed == null) s.lsp.dismissed = d.lsp.dismissed;
+        if (s.lsp.trusted == null) s.lsp.trusted = d.lsp.trusted;
         if (s.files == null) s.files = d.files;
         if (s.weather == null) s.weather = d.weather;
         if (s.weather.city == null) s.weather.city = "";
         if (s.window == null) s.window = d.window;
+        if (s.home == null) s.home = d.home;
+        if (s.home.todos == null) s.home.todos = d.home.todos;
+        if (s.home.tiles != null) s.home.tiles.removeIf(t -> t == null || t.id == null);
         if (s.keybindings == null) s.keybindings = d.keybindings;
         return s;
+    }
+
+    /** Version 2: neues Standard-Theme. Wer bewusst ein anderes gewaehlt hatte, behaelt es. */
+    private static void migrate(Settings s) {
+        if (s.version < 2 && s.appearance != null && "nox-midnight".equals(s.appearance.theme)) s.appearance.theme = "nox-dark";
+        s.version = 2;
     }
 
     private static double clamp(double v, double min, double max) {

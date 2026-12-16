@@ -11,7 +11,10 @@ import javafx.beans.value.WritableValue;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -59,8 +62,22 @@ public final class Ui {
         Button b = new Button(text);
         if (icon != null) b.setGraphic(icon(icon));
         b.getStyleClass().addAll(styleClasses);
-        b.setOnAction(e -> action.run());
+        if (action != null) b.setOnAction(e -> action.run());
         return b;
+    }
+
+    public static MenuItem menuItem(String text, String icon, Runnable action) {
+        MenuItem i = new MenuItem(text, icon == null ? null : icon(icon));
+        i.setMnemonicParsing(false); // Unterstriche in Dateinamen sind keine Kuerzel
+        i.setOnAction(e -> action.run());
+        return i;
+    }
+
+    /** Text in die Zwischenablage legen. */
+    public static void copy(String text) {
+        ClipboardContent c = new ClipboardContent();
+        c.putString(text);
+        Clipboard.getSystemClipboard().setContent(c);
     }
 
     public static Tooltip tooltip(String text) {

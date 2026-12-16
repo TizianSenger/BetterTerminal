@@ -47,7 +47,7 @@ public record Theme(
                 + ";-nox-accent:" + accent + ";-nox-accent2:" + accent2 + ";-nox-on-accent:" + onColor(accent)
                 + ";-nox-on-tone:" + (dark ? "#11131a" : "#ffffff")
                 + ";-nox-success:" + success + ";-nox-warning:" + warning
-                + ";-nox-danger:" + danger + ";-nox-info:" + info + ";-nox-selection:" + selection
+                + ";-nox-danger:" + danger + ";-nox-info:" + info + ";-nox-selection:" + selection + ";-nox-cursor:" + cursor
                 + ";-nox-syn-keyword:" + ansi.get(5) + ";-nox-syn-string:" + ansi.get(2)
                 + ";-nox-syn-number:" + ansi.get(3) + ";-nox-syn-type:" + ansi.get(6)
                 + ";-nox-syn-function:" + ansi.get(4) + ";-nox-syn-tag:" + ansi.get(1)

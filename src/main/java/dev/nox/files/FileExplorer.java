@@ -1,5 +1,6 @@
 package dev.nox.files;
 
+import dev.nox.core.Texts;
 import com.sun.jna.platform.FileUtils;
 import dev.nox.core.Async;
 import dev.nox.ext.AppContext;
@@ -11,14 +12,12 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
-import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.TransferMode;
@@ -132,7 +131,7 @@ public final class FileExplorer extends BorderPane {
         for (Path p = root; p != null; p = p.getParent()) parts.add(0, p);
         for (int i = 0; i < parts.size(); i++) {
             Path p = parts.get(i);
-            Button b = new Button(p.getFileName() == null ? p.toString() : p.getFileName().toString());
+            Button b = new Button(Texts.name(p));
             b.setMnemonicParsing(false);
             b.getStyleClass().add("crumb");
             if (i == parts.size() - 1) b.getStyleClass().add("current");
@@ -317,7 +316,7 @@ public final class FileExplorer extends BorderPane {
 
     private static String describe(Throwable t) {
         if (t instanceof FileAlreadyExistsException) return "Der Name ist schon vergeben";
-        return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+        return Texts.message(t);
     }
 
     private void showInSystem(Path p) {
@@ -333,30 +332,20 @@ public final class FileExplorer extends BorderPane {
         Path folder = dir ? p : p.getParent();
         ContextMenu m = new ContextMenu();
         m.getItems().addAll(
-                item(dir ? "Hierhin wechseln" : "Öffnen", "fth-corner-down-right", () -> activate(p)),
-                item("Neues Terminal hier", "fth-terminal", () -> app.workspace().openTerminal(null, folder)),
-                item("Pfad ins Terminal einfügen", "fth-log-in",
+                Ui.menuItem(dir ? "Hierhin wechseln" : "Öffnen", "fth-corner-down-right", () -> activate(p)),
+                Ui.menuItem("Neues Terminal hier", "fth-terminal", () -> app.workspace().openTerminal(null, folder)),
+                Ui.menuItem("Pfad ins Terminal einfügen", "fth-log-in",
                         () -> app.workspace().currentTerminal().ifPresent(t -> t.insertPath(p))),
                 new SeparatorMenuItem(),
-                item("Neue Datei …", "fth-file-plus", () -> create(folder, false)),
-                item("Neuer Ordner …", "fth-folder-plus", () -> create(folder, true)),
+                Ui.menuItem("Neue Datei …", "fth-file-plus", () -> create(folder, false)),
+                Ui.menuItem("Neuer Ordner …", "fth-folder-plus", () -> create(folder, true)),
                 new SeparatorMenuItem(),
-                item("Pfad kopieren", "fth-copy", () -> {
-                    ClipboardContent c = new ClipboardContent();
-                    c.putString(p.toString());
-                    Clipboard.getSystemClipboard().setContent(c);
-                }),
-                item("Im Dateimanager zeigen", "fth-search", () -> showInSystem(p)),
+                Ui.menuItem("Pfad kopieren", "fth-copy", () -> Ui.copy(p.toString())),
+                Ui.menuItem("Im Dateimanager zeigen", "fth-search", () -> showInSystem(p)),
                 new SeparatorMenuItem(),
-                item("Umbenennen …", "fth-edit-2", () -> rename(p)),
-                item("In den Papierkorb", "fth-trash-2", () -> delete(p)));
+                Ui.menuItem("Umbenennen …", "fth-edit-2", () -> rename(p)),
+                Ui.menuItem("In den Papierkorb", "fth-trash-2", () -> delete(p)));
         return m;
-    }
-
-    private static MenuItem item(String text, String icon, Runnable action) {
-        MenuItem i = new MenuItem(text, Ui.icon(icon));
-        i.setOnAction(e -> action.run());
-        return i;
     }
 
     private final class Cell extends TreeCell<Path> {
@@ -394,7 +383,7 @@ public final class FileExplorer extends BorderPane {
             }
             boolean folder = getTreeItem() instanceof FolderItem;
             String icon = folder ? "fth-folder" : FileTypes.icon(p);
-            name.setText(p.getFileName() == null ? p.toString() : p.getFileName().toString());
+            name.setText(Texts.name(p));
             name.setGraphic(Ui.icon(icon, FileTypes.tone(icon)));
             Character m = gitMarks.get(p);
             mark.setText(m == null ? "" : m.toString());

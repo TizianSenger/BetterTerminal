@@ -2,35 +2,57 @@ package dev.nox.editor;
 
 import dev.nox.core.Async;
 import dev.nox.core.Settings;
+import dev.nox.core.Settings.MarkdownMode;
+import dev.nox.core.Texts;
 import dev.nox.ext.AppContext;
 import dev.nox.ext.Workspace.Tone;
+import dev.nox.lsp.TextEdits;
 import dev.nox.ui.Dialogs;
 import dev.nox.ui.NoxTab;
 import dev.nox.ui.Ui;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import javafx.util.Duration;
+import org.eclipse.lsp4j.TextEdit;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.LineNumberFactory;
+import org.fxmisc.richtext.MultiChangeBuilder;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.IntFunction;
 
 /** Code-Editor fuer eine Datei. */
 public final class EditorTab extends NoxTab {
     /** Darueber wird nicht mehr gefaerbt, damit Tippen fluessig bleibt. */
     private static final int HIGHLIGHT_LIMIT = 1_500_000;
-    private static final String OPEN = "([{\"'`";
-    private static final String CLOSE = ")]}\"'`";
 
     private final AppContext app;
     private final Path file;
@@ -39,7 +61,10 @@ public final class EditorTab extends NoxTab {
     private final CodeArea area = new CodeArea();
     private final BorderPane root = new BorderPane();
     private final FindBar findBar;
-    private final Completion completion;
+    private final EditorIntelligence intelligence;
+    private final VBox top = new VBox();
+    private final LanguageSupportView support;
+    private final TypingAssist typing;
     private final Label position = Ui.label("", "muted", "small");
     private final Label encoding = Ui.label("", "muted", "small");
     private final PauseTransition highlightDelay = new PauseTransition(Duration.millis(90));
@@ -48,6 +73,8 @@ public final class EditorTab extends NoxTab {
     private TextFile source;
     private int pendingLine;
     private long highlightRun;
+    private Map<Integer, String> gutterMarks = Map.of();
+    private final IntFunction<Node> lineNumbers = LineNumberFactory.get(area);
 
     public EditorTab(AppContext app, Path file) {
         super(file.getFileName().toString(), "fth-file-text");
@@ -58,24 +85,36 @@ public final class EditorTab extends NoxTab {
         tooltipProperty().set(file.toString());
 
         area.getStyleClass().add("code-area");
-        area.setParagraphGraphicFactory(LineNumberFactory.get(area));
         area.setEditable(false);
         VirtualizedScrollPane<CodeArea> scroll = new VirtualizedScrollPane<>(area);
         scroll.getStyleClass().add("editor-scroll");
-        findBar = new FindBar(area, () -> root.setTop(null));
-        completion = new Completion(area, language.keywords());
+        findBar = new FindBar(area, this::hideFind);
+        intelligence = new EditorIntelligence(app, this, area, file, language, this::highlight);
+        area.setParagraphGraphicFactory(this::gutter);
+        typing = new TypingAssist(area, language, () -> app.prefs().editor);
+        support = new LanguageSupportView(app, intelligence, top);
 
         Label path = Ui.label(file.toString(), "muted", "small");
         path.setMinWidth(0);
         Label languageName = Ui.label(language.name(), "muted", "small");
         for (Label l : new Label[]{position, encoding, languageName}) l.setMinWidth(Label.USE_PREF_SIZE);
-        HBox status = new HBox(16, path, Ui.spacer(), position, encoding, languageName);
+        HBox status = new HBox(16, path, Ui.spacer(), support.problems(), support.state(), position, encoding, languageName);
+        path.visibleProperty().bind(status.widthProperty().greaterThan(560));
+        encoding.visibleProperty().bind(status.widthProperty().greaterThan(420));
+        encoding.managedProperty().bind(encoding.visibleProperty());
         status.setAlignment(Pos.CENTER_LEFT);
         status.getStyleClass().add("editor-status");
-        root.setCenter(scroll);
+        root.setTop(top);
+        root.setCenter(language.id().equals("markdown") ? markdown(scroll) : scroll);
         root.setBottom(status);
         root.getStyleClass().add("editor");
 
+        area.setContextMenu(contextMenu());
+        area.addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
+            if (e.isControlDown() && e.getButton() == MouseButton.PRIMARY && intelligence.available()) {
+                intelligence.definition(area.hit(e.getX(), e.getY()).getInsertionIndex());
+            }
+        });
         area.addEventFilter(KeyEvent.KEY_PRESSED, this::onKeyPressed);
         area.addEventFilter(KeyEvent.KEY_TYPED, this::onKeyTyped);
         area.plainTextChanges().subscribe(c -> {
@@ -88,6 +127,46 @@ public final class EditorTab extends NoxTab {
         applySettings(null);
         unsubscribe = app.settings.onChange(this::applySettings);
         load();
+    }
+
+    /** Quelltext und Vorschau nebeneinander, mit Umschalter. */
+    private Node markdown(Node source) {
+        MarkdownView preview = new MarkdownView(app, file.getParent());
+        PauseTransition delay = new PauseTransition(Duration.millis(200));
+        delay.setOnFinished(e -> preview.show(area.getText()));
+        area.plainTextChanges().subscribe(c -> delay.playFromStart());
+
+        SplitPane split = new SplitPane();
+        ToggleGroup group = new ToggleGroup();
+        HBox modes = new HBox(2);
+        modes.getStyleClass().add("mode-bar");
+        modes.setAlignment(Pos.CENTER_RIGHT);
+        for (MarkdownMode m : MarkdownMode.values()) {
+            ToggleButton b = new ToggleButton(switch (m) {
+                case SOURCE -> "Quelltext";
+                case SPLIT -> "Geteilt";
+                case PREVIEW -> "Vorschau";
+            });
+            b.getStyleClass().add("mode-button");
+            b.setToggleGroup(group);
+            b.setFocusTraversable(false);
+            b.selectedProperty().addListener((o, a, on) -> {
+                if (!on) return;
+                split.getItems().setAll(switch (m) {
+                    case SOURCE -> List.of(source);
+                    case SPLIT -> List.of(source, preview);
+                    case PREVIEW -> List.of(preview);
+                });
+                if (app.prefs().editor.markdownMode != m) app.settings.updateQuietly(s -> s.editor.markdownMode = m);
+            });
+            modes.getChildren().add(b);
+            if (m == app.prefs().editor.markdownMode) b.setSelected(true);
+        }
+        group.selectedToggleProperty().addListener((o, a, b) -> {
+            if (b == null && a != null) a.setSelected(true);
+        });
+        top.getChildren().add(modes);
+        return split;
     }
 
     private void applySettings(Settings ignored) {
@@ -109,15 +188,13 @@ public final class EditorTab extends NoxTab {
             encoding.setText(t.charset().displayName() + " · " + (t.crlf() ? "CRLF" : "LF"));
             updateModified();
             updatePosition();
+            intelligence.loaded();
             if (pendingLine > 0) goToLine(pendingLine);
+            else if (caret == 0) area.showParagraphAtTop(0); // sonst bleibt die Ansicht am Textende stehen
         }, t -> {
-            app.workspace().toast(file.getFileName() + ": " + message(t), Tone.ERROR);
+            app.workspace().toast(file.getFileName() + ": " + Texts.message(t), Tone.ERROR);
             app.workspace().closeTab(this);
         });
-    }
-
-    private static String message(Throwable t) {
-        return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
     }
 
     private void updateModified() {
@@ -138,10 +215,11 @@ public final class EditorTab extends NoxTab {
             source = source.save(file, area.getText());
             encoding.setText(source.charset().displayName() + " · " + (source.crlf() ? "CRLF" : "LF"));
             updateModified();
+            intelligence.saved();
             app.git.refresh();
             return true;
         } catch (IOException e) {
-            app.workspace().toast("Speichern fehlgeschlagen: " + message(e), Tone.ERROR);
+            app.workspace().toast("Speichern fehlgeschlagen: " + Texts.message(e), Tone.ERROR);
             return false;
         }
     }
@@ -190,8 +268,94 @@ public final class EditorTab extends NoxTab {
         long run = ++highlightRun;
         Async.run(() -> highlighter.highlight(text), spans -> {
             // Wurde inzwischen weitergetippt, passt das Ergebnis nicht mehr zum Text.
-            if (run == highlightRun && area.getLength() == text.length()) area.setStyleSpans(0, spans);
+            if (run != highlightRun || area.getLength() != text.length()) return;
+            area.setStyleSpans(0, intelligence.decorate(spans));
+            refreshGutter();
         });
+    }
+
+    /** Zeilennummer mit farbigem Strich, wenn in der Zeile ein Problem steckt. */
+    private Node gutter(int line) {
+        Node number = lineNumbers.apply(line);
+        Region mark = new Region();
+        mark.getStyleClass().add("gutter-mark");
+        String style = line < area.getParagraphs().size() ? intelligence.gutterStyle(line) : null;
+        if (style != null) mark.getStyleClass().add(style);
+        return new HBox(mark, number);
+    }
+
+    private void refreshGutter() {
+        Map<Integer, String> now = new HashMap<>();
+        for (int i = 0; i < area.getParagraphs().size(); i++) {
+            String s = intelligence.gutterStyle(i);
+            if (s != null) now.put(i, s);
+        }
+        Set<Integer> changed = new HashSet<>(now.keySet());
+        changed.addAll(gutterMarks.keySet());
+        changed.removeIf(i -> Objects.equals(now.get(i), gutterMarks.get(i)) || i >= area.getParagraphs().size());
+        gutterMarks = now;
+        changed.forEach(area::recreateParagraphGraphic);
+    }
+
+    // ---------------------------------------------------------------- Sprachserver
+
+    private ContextMenu contextMenu() {
+        ContextMenu m = new ContextMenu(
+                item("Korrekturen und Umbauten …", "Alt+Enter", intelligence::actions),
+                item("Umbenennen …", "F2", intelligence::rename),
+                item("Zur Definition", "F12", () -> intelligence.definition(area.getCaretPosition())),
+                item("Verwendungen suchen", "Umschalt+F12", intelligence::references),
+                item("Formatieren", "Umschalt+Alt+F", intelligence::format),
+                item("Imports ordnen", "Umschalt+Alt+O", intelligence::organizeImports),
+                new SeparatorMenuItem(),
+                item("Ausschneiden", "Strg+X", area::cut),
+                item("Kopieren", "Strg+C", area::copy),
+                item("Einfügen", "Strg+V", area::paste));
+        return m;
+    }
+
+    private static MenuItem item(String text, String keys, Runnable action) {
+        Label l = new Label(text);
+        l.setMinWidth(210);
+        MenuItem i = new CustomMenuItem(new HBox(l, Ui.label(keys, "muted")), true);
+        i.setOnAction(e -> action.run());
+        return i;
+    }
+
+    /** Fuer Befehlspalette und Erweiterungen: rename, actions, definition, references, format, imports, symbols, next, previous. */
+    public void command(String name) {
+        switch (name) {
+            case "rename" -> intelligence.rename();
+            case "actions" -> intelligence.actions();
+            case "definition" -> intelligence.definition(area.getCaretPosition());
+            case "references" -> intelligence.references();
+            case "format" -> intelligence.format();
+            case "imports" -> intelligence.organizeImports();
+            case "symbols" -> intelligence.symbols();
+            case "next" -> intelligence.nextProblem(1);
+            case "previous" -> intelligence.nextProblem(-1);
+            default -> throw new IllegalArgumentException(name);
+        }
+    }
+
+    /** Aenderungen des Sprachservers als ein zusammenhaengender Schritt; der Cursor bleibt an seiner Stelle. */
+    void applyEdits(List<? extends TextEdit> edits) {
+        if (edits.isEmpty() || !area.isEditable()) return;
+        String text = area.getText();
+        int caret = area.getCaretPosition();
+        int shift = 0;
+        MultiChangeBuilder<Collection<String>, String, Collection<String>> change = area.createMultiChange(edits.size());
+        for (TextEdits.Replacement r : TextEdits.replacements(text, edits)) {
+            change.replaceTextAbsolutely(r.start(), r.end(), r.text());
+            if (r.end() <= caret) shift += r.text().length() - (r.end() - r.start());
+        }
+        change.commit();
+        area.moveTo(Math.max(0, Math.min(area.getLength(), caret + shift)));
+    }
+
+    /** Vor dem Umbenennen der Datei: alles auf die Platte, ohne Rueckfragen. */
+    boolean saveForMove() {
+        return !modifiedProperty().get() || save();
     }
 
     private void updatePosition() {
@@ -213,7 +377,7 @@ public final class EditorTab extends NoxTab {
     // ---------------------------------------------------------------- Tastatur
 
     private void onKeyPressed(KeyEvent e) {
-        if (completion.handle(e)) {
+        if (intelligence.handleKey(e)) {
             e.consume();
             return;
         }
@@ -224,15 +388,25 @@ public final class EditorTab extends NoxTab {
         else if (ctrl && !e.isShiftDown() && c == KeyCode.F) showFind(false);
         else if (ctrl && !e.isShiftDown() && c == KeyCode.H) showFind(true);
         else if (ctrl && c == KeyCode.G && !e.isShiftDown()) askLine();
-        else if (ctrl && c == KeyCode.SPACE) completion.show();
-        else if (ctrl && c == KeyCode.D && !e.isShiftDown()) duplicateLine();
-        else if (ctrl && (c == KeyCode.NUMBER_SIGN || c == KeyCode.SLASH || c == KeyCode.DIVIDE)) toggleComment();
-        else if (alt && (c == KeyCode.UP || c == KeyCode.DOWN)) moveLines(c == KeyCode.UP ? -1 : 1);
-        else if (c == KeyCode.ESCAPE && root.getTop() != null) root.setTop(null);
-        else if (c == KeyCode.ENTER && !ctrl && !alt) newLine();
-        else if (c == KeyCode.TAB && !ctrl && !alt) indent(e.isShiftDown());
-        else if (c == KeyCode.BACK_SPACE && !ctrl && !alt && deletePair()) { /* erledigt */ }
-        else return;
+        else if (ctrl && c == KeyCode.SPACE) intelligence.completeNow();
+        else if (alt && c == KeyCode.ENTER || ctrl && c == KeyCode.PERIOD) intelligence.actions();
+        else if (c == KeyCode.F2) intelligence.rename();
+        else if (c == KeyCode.F12 && e.isShiftDown()) intelligence.references();
+        else if (c == KeyCode.F12) intelligence.definition(area.getCaretPosition());
+        else if (c == KeyCode.F8) intelligence.nextProblem(e.isShiftDown() ? -1 : 1);
+        else if (alt && e.isShiftDown() && c == KeyCode.F) intelligence.format();
+        else if (alt && e.isShiftDown() && c == KeyCode.O) intelligence.organizeImports();
+        else if (ctrl && c == KeyCode.D && !e.isShiftDown()) typing.duplicateLine();
+        else if (ctrl && (c == KeyCode.NUMBER_SIGN || c == KeyCode.SLASH || c == KeyCode.DIVIDE)) typing.toggleComment();
+        else if (alt && (c == KeyCode.UP || c == KeyCode.DOWN)) typing.moveLines(c == KeyCode.UP ? -1 : 1);
+        else if (c == KeyCode.ESCAPE && top.getChildren().contains(findBar)) hideFind();
+        else if (c == KeyCode.ENTER && !ctrl && !alt) typing.newLine();
+        else if (c == KeyCode.TAB && !ctrl && !alt) typing.indent(e.isShiftDown());
+        else if (c == KeyCode.BACK_SPACE && !ctrl && !alt && typing.deletePair()) { /* erledigt */ }
+        else {
+            if (c == KeyCode.BACK_SPACE) intelligence.erased();
+            return;
+        }
         e.consume();
     }
 
@@ -241,181 +415,20 @@ public final class EditorTab extends NoxTab {
         if (!area.isEditable() || ch.length() != 1 || ch.charAt(0) < ' ') return;
         boolean altGr = e.isControlDown() && e.isAltDown();
         if ((e.isControlDown() || e.isAltDown()) && !altGr) return;
-        if (app.prefs().editor.autoCloseBrackets && typePair(ch.charAt(0))) {
+        if (typing.typePair(ch.charAt(0))) {
             e.consume();
-        } else if (app.prefs().editor.autoComplete) {
-            completion.scheduleAfterTyping(ch.charAt(0));
         }
-    }
-
-    /** Klammern und Anfuehrungszeichen paarweise setzen, Auswahl umschliessen, schliessende ueberspringen. */
-    private boolean typePair(char ch) {
-        int caret = area.getCaretPosition();
-        char next = caret < area.getLength() ? area.getText(caret, caret + 1).charAt(0) : ' ';
-        if (area.getSelection().getLength() == 0 && next == ch && CLOSE.indexOf(ch) >= 0) {
-            area.moveTo(caret + 1);
-            return true;
-        }
-        int i = OPEN.indexOf(ch);
-        if (i < 0) return false;
-        char close = CLOSE.charAt(i);
-        if (area.getSelection().getLength() > 0) {
-            int start = area.getSelection().getStart();
-            String selected = area.getSelectedText();
-            area.replaceSelection(ch + selected + close);
-            area.selectRange(start + 1, start + 1 + selected.length());
-            return true;
-        }
-        char before = caret > 0 ? area.getText(caret - 1, caret).charAt(0) : ' ';
-        boolean quote = ch == close;
-        if (quote && (Character.isLetterOrDigit(before) || before == ch)) return false;
-        if (!Character.isWhitespace(next) && ")]},;".indexOf(next) < 0) return false;
-        area.insertText(caret, "" + ch + close);
-        area.moveTo(caret + 1);
-        return true;
-    }
-
-    private boolean deletePair() {
-        int caret = area.getCaretPosition();
-        if (!app.prefs().editor.autoCloseBrackets || area.getSelection().getLength() > 0
-                || caret == 0 || caret >= area.getLength()) return false;
-        String around = area.getText(caret - 1, caret + 1);
-        int i = OPEN.indexOf(around.charAt(0));
-        if (i < 0 || CLOSE.charAt(i) != around.charAt(1)) return false;
-        area.deleteText(caret - 1, caret + 1);
-        return true;
-    }
-
-    private String indentUnit() {
-        Settings.Editor e = app.prefs().editor;
-        return e.insertSpaces ? " ".repeat(e.tabSize) : "\t";
-    }
-
-    /** Einrueckung uebernehmen und nach einer oeffnenden Klammer vertiefen. */
-    private void newLine() {
-        if (!area.isEditable()) return;
-        area.replaceSelection("");
-        int caret = area.getCaretPosition();
-        String before = area.getText(area.getCurrentParagraph(), 0, area.getCurrentParagraph(), area.getCaretColumn());
-        String indent = leadingWhitespace(before);
-        String trimmed = before.stripTrailing();
-        char last = trimmed.isEmpty() ? ' ' : trimmed.charAt(trimmed.length() - 1);
-        boolean opens = "{[(".indexOf(last) >= 0 || last == ':' && "python".equals(language.id());
-        char next = caret < area.getLength() ? area.getText(caret, caret + 1).charAt(0) : ' ';
-        String insert = "\n" + indent + (opens ? indentUnit() : "");
-        if (opens && "}])".indexOf(next) >= 0) {
-            area.insertText(caret, insert + "\n" + indent);
-            area.moveTo(caret + insert.length());
-        } else {
-            area.insertText(caret, insert);
-        }
-        area.requestFollowCaret();
-    }
-
-    private static String leadingWhitespace(String s) {
-        int i = 0;
-        while (i < s.length() && (s.charAt(i) == ' ' || s.charAt(i) == '\t')) i++;
-        return s.substring(0, i);
-    }
-
-    private int firstSelectedLine() {
-        return area.offsetToPosition(area.getSelection().getStart(), org.fxmisc.richtext.model.TwoDimensional.Bias.Forward).getMajor();
-    }
-
-    private int lastSelectedLine() {
-        int first = firstSelectedLine();
-        var end = area.offsetToPosition(area.getSelection().getEnd(), org.fxmisc.richtext.model.TwoDimensional.Bias.Forward);
-        // Endet die Auswahl am Zeilenanfang, gehoert diese Zeile nicht mehr dazu.
-        return end.getMinor() == 0 && end.getMajor() > first ? end.getMajor() - 1 : end.getMajor();
-    }
-
-    private interface LineEdit {
-        String apply(String line);
-    }
-
-    private void editLines(LineEdit edit) {
-        int first = firstSelectedLine();
-        int last = lastSelectedLine();
-        int start = area.getAbsolutePosition(first, 0);
-        int end = area.getAbsolutePosition(last, area.getParagraphLength(last));
-        StringBuilder out = new StringBuilder();
-        for (int i = first; i <= last; i++) {
-            if (i > first) out.append('\n');
-            out.append(edit.apply(area.getText(i)));
-        }
-        boolean selected = area.getSelection().getLength() > 0;
-        int fromEnd = area.getLength() - area.getCaretPosition();
-        area.replaceText(start, end, out.toString());
-        if (selected) area.selectRange(start, start + out.length());
-        else area.moveTo(Math.max(start, Math.min(start + out.length(), area.getLength() - fromEnd)));
-    }
-
-    private void indent(boolean back) {
-        if (!area.isEditable()) return;
-        String unit = indentUnit();
-        if (back) {
-            editLines(l -> l.startsWith("\t") ? l.substring(1)
-                    : l.substring(Math.min(app.prefs().editor.tabSize, leadingWhitespace(l).length())));
-        } else if (area.getSelectedText().contains("\n")) {
-            editLines(l -> l.isBlank() ? l : unit + l);
-        } else {
-            area.replaceSelection(unit);
-        }
-    }
-
-    private void toggleComment() {
-        String mark = language.lineComment();
-        if (mark == null || !area.isEditable()) return;
-        boolean allCommented = true;
-        int indent = Integer.MAX_VALUE;
-        for (int i = firstSelectedLine(); i <= lastSelectedLine(); i++) {
-            String l = area.getText(i);
-            if (l.isBlank()) continue;
-            allCommented &= l.stripLeading().startsWith(mark);
-            indent = Math.min(indent, leadingWhitespace(l).length());
-        }
-        int column = indent == Integer.MAX_VALUE ? 0 : indent;
-        if (allCommented && indent != Integer.MAX_VALUE) {
-            editLines(l -> {
-                int at = l.indexOf(mark);
-                if (at < 0) return l;
-                int end = at + mark.length();
-                if (end < l.length() && l.charAt(end) == ' ') end++;
-                return l.substring(0, at) + l.substring(end);
-            });
-        } else {
-            editLines(l -> l.isBlank() ? l : l.substring(0, column) + mark + " " + l.substring(column));
-        }
-    }
-
-    private void duplicateLine() {
-        if (!area.isEditable()) return;
-        int line = area.getCurrentParagraph();
-        int column = area.getCaretColumn();
-        area.insertText(line, area.getParagraphLength(line), "\n" + area.getText(line));
-        area.moveTo(line + 1, column);
-    }
-
-    private void moveLines(int direction) {
-        if (!area.isEditable()) return;
-        int first = firstSelectedLine();
-        int last = lastSelectedLine();
-        int other = direction < 0 ? first - 1 : last + 1;
-        if (other < 0 || other >= area.getParagraphs().size()) return;
-        String moved = area.getText(first, 0, last, area.getParagraphLength(last));
-        String neighbour = area.getText(other);
-        int column = area.getCaretColumn();
-        int line = area.getCurrentParagraph();
-        int from = Math.min(first, other);
-        int to = Math.max(last, other);
-        area.replaceText(from, 0, to, area.getParagraphLength(to),
-                direction < 0 ? moved + "\n" + neighbour : neighbour + "\n" + moved);
-        area.moveTo(line + direction, Math.min(column, area.getParagraphLength(line + direction)));
+        intelligence.typed(ch.charAt(0));
     }
 
     private void showFind(boolean replace) {
-        root.setTop(findBar);
+        if (!top.getChildren().contains(findBar)) top.getChildren().add(findBar);
         findBar.open(area.getSelectedText(), replace);
+    }
+
+    private void hideFind() {
+        top.getChildren().remove(findBar);
+        area.requestFocus();
     }
 
     private void askLine() {
@@ -444,18 +457,19 @@ public final class EditorTab extends NoxTab {
     @Override
     public void onShown() {
         reloadIfChanged();
+        intelligence.connect(); // vielleicht wurde inzwischen ein Sprachserver installiert
         area.requestFocus();
     }
 
     @Override
     public void onHidden() {
-        completion.hide();
+        intelligence.hidePopups();
     }
 
     @Override
     public void dispose() {
         unsubscribe.run();
-        completion.hide();
+        intelligence.dispose();
         area.dispose();
     }
 }

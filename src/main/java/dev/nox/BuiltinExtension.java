@@ -1,15 +1,19 @@
-package dev.nox.ext;
+package dev.nox;
 
 import dev.nox.core.AppCommand;
+import dev.nox.ext.AppContext;
+import dev.nox.ext.FileOpener;
+import dev.nox.ext.NoxExtension;
+import dev.nox.ext.SettingsPage;
 import dev.nox.editor.EditorTab;
 import dev.nox.files.FileTypes;
 import dev.nox.git.GitSegment;
-import dev.nox.home.HomeTab;
-import dev.nox.home.WeatherPanel;
+import dev.nox.home.Widgets;
 import dev.nox.settings.Pages;
 import dev.nox.terminal.ShellProfile;
 import dev.nox.viewer.ImageTab;
 import dev.nox.viewer.MediaTab;
+import dev.nox.viewer.PdfTab;
 
 /** Meldet alles an, was Nox mitbringt. Gute Vorlage fuer eigene Erweiterungen. */
 public final class BuiltinExtension implements NoxExtension {
@@ -19,11 +23,11 @@ public final class BuiltinExtension implements NoxExtension {
         app.fileOpeners.add(new FileOpener("image", FileTypes::isImage, (a, p) -> new ImageTab(p)));
         app.fileOpeners.add(new FileOpener("media", FileTypes::isMedia, (a, p) -> new MediaTab(p)));
 
+        app.fileOpeners.add(new FileOpener("pdf", FileTypes::isPdf, PdfTab::new));
+
         app.gitSegments.addAll(GitSegment.builtIn());
 
-        app.homeWidgets.add(new HomeWidget("greeting", HomeTab::greeting));
-        app.homeWidgets.add(new HomeWidget("weather", WeatherPanel::new));
-        app.homeWidgets.add(new HomeWidget("quick-start", HomeTab::quickStart));
+        app.homeWidgets.addAll(Widgets.builtIn());
 
         app.settingsPages.add(new SettingsPage("appearance", "Aussehen", "fth-droplet", Pages::appearance));
         app.settingsPages.add(new SettingsPage("terminal", "Terminal", "fth-terminal", Pages::terminal));

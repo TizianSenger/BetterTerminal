@@ -2,6 +2,7 @@ package dev.nox.weather;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.nox.core.Async;
+import dev.nox.core.Http;
 import dev.nox.core.Json;
 import dev.nox.core.Settings;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -40,7 +41,7 @@ public final class WeatherService {
         }
     }
 
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private final HttpClient http = Http.client();
     private final ReadOnlyObjectWrapper<WeatherData> data = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyStringWrapper error = new ReadOnlyStringWrapper("");
     private String loadedFor = "";

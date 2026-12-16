@@ -13,19 +13,23 @@ import java.util.Map;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Settings {
+    /** Stand des Formats, fuer einmalige Umstellungen beim Update. */
+    public int version = 2;
     public Appearance appearance = new Appearance();
     public Terminal terminal = new Terminal();
     public Editor editor = new Editor();
+    public Lsp lsp = new Lsp();
     public Git git = new Git();
     public Files files = new Files();
     public Weather weather = new Weather();
     public Window window = new Window();
+    public Home home = new Home();
     /** Befehls-ID -> Tastenkombination (JavaFX-Schreibweise). Nur Abweichungen vom Standard. */
     public Map<String, String> keybindings = new LinkedHashMap<>();
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Appearance {
-        public String theme = "nox-midnight";
+        public String theme = "nox-dark";
         public boolean animations = true;
     }
 
@@ -47,6 +51,8 @@ public class Settings {
         public int notifyAfterSeconds = 10;
     }
 
+    public enum MarkdownMode { SOURCE, SPLIT, PREVIEW }
+
     public enum CursorStyle { BAR, BLOCK, UNDERLINE }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -55,6 +61,8 @@ public class Settings {
         public int tabSize = 4;
         public boolean insertSpaces = true;
         public boolean wordWrap = false;
+        /** Wie Markdown-Dateien aufgehen; wird beim Umschalten gemerkt. */
+        public MarkdownMode markdownMode = MarkdownMode.SPLIT;
         public boolean autoCloseBrackets = true;
         /** Wortvorschlaege schon beim Tippen; Strg+Leertaste geht immer. */
         public boolean autoComplete = true;
@@ -62,33 +70,43 @@ public class Settings {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Lsp {
+        public boolean enabled = true;
+        /** Eigenes JDK, leer = automatisch. */
+        public String javaHome = "";
+        /** Projektordner, die analysiert werden duerfen. */
+        public List<String> trusted = new ArrayList<>();
+        /** Sprachserver, deren Installationshinweis weggeklickt wurde. */
+        public List<String> dismissed = new ArrayList<>();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Git {
-        public boolean barEnabled = true;
-        public BarStyle barStyle = BarStyle.POWERLINE;
-        public BarPosition barPosition = BarPosition.BOTTOM;
-        /** Reihenfolge der Segmente. Unbekannte IDs werden ignoriert, neue hinten angehaengt. */
+        /** Git-Infos hinter dem Pfad im Prompt zeigen. */
+        public boolean promptEnabled = true;
+        public PromptStyle promptStyle = PromptStyle.WORDS;
+        /** Auch Angaben mit 0 zeigen; sonst steht bei einem sauberen Stand nur "sauber". */
+        public boolean showZero = false;
+        /** Reihenfolge der Angaben. Unbekannte IDs werden ignoriert, neue hinten angehaengt. */
         public List<String> segmentOrder = new ArrayList<>();
         public List<String> hiddenSegments = new ArrayList<>();
-        /** Segmente auch zeigen, wenn ihr Zaehler 0 ist. */
-        public boolean showEmptySegments = true;
         public boolean autoFetch = true;
         public int autoFetchMinutes = 5;
         public int refreshSeconds = 4;
         public boolean decorateExplorer = true;
     }
 
-    public enum BarStyle { POWERLINE, PILLS, MINIMAL }
-
-    public enum BarPosition { TOP, BOTTOM }
+    public enum PromptStyle { WORDS, COMPACT, POWERLINE }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Files {
         public boolean explorerVisible = true;
-        public double explorerWidth = 270;
+        public double explorerWidth = 250;
         public boolean followTerminal = true;
         public boolean showHidden = false;
         public boolean gitPanelVisible = false;
-        public double gitPanelWidth = 330;
+        public double gitPanelWidth = 300;
+        public double problemsHeight = 180;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -98,6 +116,40 @@ public class Settings {
         public double latitude;
         public double longitude;
         public boolean fahrenheit = false;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Home {
+        /** Anordnung der Startseite; null = Standard. */
+        public List<Tile> tiles;
+        public List<Todo> todos = new ArrayList<>();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Tile {
+        public String id = "";
+        public int width = 2;
+        public int height = 2;
+
+        public Tile() {}
+
+        public Tile(String id, int width, int height) {
+            this.id = id;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Todo {
+        public String text = "";
+        public boolean done;
+
+        public Todo() {}
+
+        public Todo(String text) {
+            this.text = text;
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

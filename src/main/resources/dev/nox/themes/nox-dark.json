@@ -1,0 +1,23 @@
+{
+  "id": "nox-dark",
+  "name": "Nox Dark",
+  "dark": true,
+  "bg": "#1b1c1e",
+  "surface": "#222325",
+  "raised": "#2c2e31",
+  "border": "#35373b",
+  "text": "#d5d7da",
+  "muted": "#979ba1",
+  "accent": "#6ea1d4",
+  "accent2": "#c09ac6",
+  "success": "#8fbc7f",
+  "warning": "#d8ad66",
+  "danger": "#e27d7a",
+  "info": "#7db4c9",
+  "selection": "#3d5a7a88",
+  "cursor": "#d5d7da",
+  "ansi": [
+    "#2f3135", "#e27d7a", "#8fbc7f", "#d8ad66", "#7fa9dc", "#c09ac6", "#7dbbbf", "#c9cbce", 
+    "#797d84", "#ee9a97", "#a9d199", "#e9c587", "#9fc1ec", "#d3b3d8", "#9bd0d3", "#f0f1f2"
+  ]
+}

@@ -3,6 +3,7 @@ package dev.nox.ext;
 import dev.nox.terminal.ShellProfile;
 import dev.nox.terminal.TerminalTab;
 import dev.nox.ui.NoxTab;
+import dev.nox.ui.PaletteItem;
 import javafx.beans.property.ReadOnlyObjectProperty;
 
 import java.nio.file.Path;
@@ -52,4 +53,7 @@ public interface Workspace {
     Optional<String> prompt(String title, String message, String initial);
 
     void openUrl(String url);
+
+    /** Auswahlliste mit Suche. */
+    void choose(String title, List<PaletteItem> items);
 }

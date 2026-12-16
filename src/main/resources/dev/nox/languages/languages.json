@@ -102,7 +102,18 @@
     ]
   },
   {
-    "id": "xml", "name": "XML / HTML", "extensions": ["xml", "html", "htm", "xhtml", "svg", "fxml", "xsd", "xsl", "wsdl", "csproj", "vue"],
+    "id": "html", "name": "HTML", "extensions": ["html", "htm", "xhtml", "vue"],
+    "rules": [
+      { "style": "comment", "use": "xml-comment" },
+      { "style": "string", "regex": "<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|\\z)" },
+      { "style": "annotation", "regex": "<[?!][^>]*+>" },
+      { "style": "tag", "regex": "</?[a-zA-Z][\\w:.-]*+|/?>" },
+      { "style": "attribute", "regex": "\\b[a-zA-Z_:@][\\w:.-]*+(?=\\s*+=\\s*+[\"'])" },
+      { "style": "string", "regex": "(?<==)\\s*+(?:\"[^\"]*+\"?|'[^']*+'?)" },
+      { "style": "constant", "regex": "&#?\\w++;" }
+    ]
+  },  {
+    "id": "xml", "name": "XML", "extensions": ["xml", "svg", "fxml", "xsd", "xsl", "wsdl", "csproj"],
     "rules": [
       { "style": "comment", "use": "xml-comment" },
       { "style": "string", "regex": "<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|\\z)" },

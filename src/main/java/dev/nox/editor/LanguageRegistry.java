@@ -52,6 +52,15 @@ public final class LanguageRegistry {
         return Language.PLAIN;
     }
 
+    /** Sprache zu einem Namen, wie er an Markdown-Codebloecken steht: "java", "js", "sh" ... */
+    public Language byName(String name) {
+        String n = name.toLowerCase();
+        for (int i = languages.size() - 1; i >= 0 && !n.isEmpty(); i--) {
+            if (languages.get(i).id().equals(n) || languages.get(i).extensions().contains(n)) return languages.get(i);
+        }
+        return Language.PLAIN;
+    }
+
     public List<Language> all() {
         return List.copyOf(languages);
     }

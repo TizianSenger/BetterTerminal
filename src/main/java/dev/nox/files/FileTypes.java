@@ -13,7 +13,7 @@ public final class FileTypes {
     private static final Set<String> ARCHIVES = Set.of("zip", "jar", "war", "7z", "rar", "gz", "tar", "tgz");
     private static final Set<String> PROGRAMS = Set.of("exe", "msi", "com", "scr", "lnk", "appx", "msix", "vbs", "vbe",
             "jse", "wsf", "hta", "pif", "cpl", "url");
-    private static final Set<String> BINARY = Set.of("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods",
+    private static final Set<String> BINARY = Set.of("doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods",
             "class", "dll", "so", "dylib", "bin", "iso", "db", "sqlite", "ttf", "otf", "woff", "woff2", "ico", "psd",
             "heic", "tif", "tiff");
     private static final Set<String> SCRIPTS = Set.of("bat", "cmd", "ps1", "sh");
@@ -32,6 +32,8 @@ public final class FileTypes {
     public static boolean isImage(Path p) { return IMAGES.contains(extension(p)); }
     public static boolean isVideo(Path p) { return VIDEOS.contains(extension(p)); }
     public static boolean isMedia(Path p) { return isVideo(p) || AUDIO.contains(extension(p)); }
+
+    public static boolean isPdf(Path p) { return extension(p).equals("pdf"); }
 
     /** Programme werden nie per Klick gestartet. */
     public static boolean isProgram(Path p) { return PROGRAMS.contains(extension(p)) || extension(p).equals("jar"); }
@@ -52,6 +54,7 @@ public final class FileTypes {
         if (SCRIPTS.contains(e)) return "fth-terminal";
         if (CONFIG.contains(e)) return "fth-settings";
         if (CODE.contains(e)) return "fth-code";
+        if (e.equals("pdf")) return "fth-book-open";
         return "fth-file-text";
     }
 

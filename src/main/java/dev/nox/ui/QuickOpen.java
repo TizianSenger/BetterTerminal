@@ -1,5 +1,6 @@
 package dev.nox.ui;
 
+import dev.nox.core.Texts;
 import dev.nox.core.AppCommand;
 import dev.nox.core.CommandRegistry;
 import dev.nox.core.Fuzzy;
@@ -50,7 +51,7 @@ final class QuickOpen {
         return q -> {
             Set<Path> result = new LinkedHashSet<>(completePath(q, current));
             result.addAll(Fuzzy.filter(q, app.history.ranked(300), Path::toString, 40));
-            return result.stream().map(p -> new PaletteItem(p.getFileName() == null ? p.toString() : p.getFileName().toString(),
+            return result.stream().map(p -> new PaletteItem(Texts.name(p),
                     p.toString(), "fth-folder", "", () -> app.workspace().navigateTo(p))).toList();
         };
     }
@@ -117,7 +118,7 @@ final class QuickOpen {
             Files.walkFileTree(root, Set.of(), 6, new SimpleFileVisitor<>() {
                 @Override
                 public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes a) {
-                    String n = d.getFileName() == null ? "" : d.getFileName().toString();
+                    String n = Texts.name(d);
                     boolean skip = !d.equals(root) && (n.startsWith(".") || SKIPPED.contains(n));
                     return skip ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
                 }
