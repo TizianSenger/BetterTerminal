@@ -31,6 +31,8 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.collections.transformation.FilteredList;
 import javafx.collections.ObservableList;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
@@ -77,6 +79,11 @@ public final class MainWindow extends StackPane implements Workspace {
     private final AppContext app;
     private final HostServices host;
     private final ObservableList<GimbalTab> tabs = FXCollections.observableArrayList();
+    /** Die Tabs des aktiven Space; nur sie stehen in der Leiste. */
+    private final FilteredList<GimbalTab> visible = new FilteredList<>(tabs);
+    private final Spaces spaces = new Spaces();
+    private Path activeSpace = Spaces.HOME;
+    private SpaceRail spaceRail;
     private final SimpleObjectProperty<GimbalTab> active = new SimpleObjectProperty<>();
     private final ReadOnlyObjectWrapper<Path> directory = new ReadOnlyObjectWrapper<>();
 
@@ -100,15 +107,15 @@ public final class MainWindow extends StackPane implements Workspace {
     private final SearchPanel search;
     private final StackPane leftContent = new StackPane();
     private Left leftView = Left.EXPLORER;
+    private final javafx.scene.control.ToggleButton filesToggle = new javafx.scene.control.ToggleButton("Files");
+    private final javafx.scene.control.ToggleButton searchToggle = new javafx.scene.control.ToggleButton("Search");
     private final GitPanel gitPanel;
     private final SlidePanel explorerHolder;
     private final SlidePanel gitHolder;
     private final ProblemsPanel problems;
     private final SlidePanel problemsHolder;
     private final HBox middle;
-    private final Button explorerButton;
-    private final Button searchButton;
-    private final Button gitButton;
+    private final Button sidebarButton;
     /** Zuletzt geoeffnete Seitenleiste; die andere weicht zuerst, wenn es eng wird. */
     private boolean gitOpenedLast;
     private final QuickOpen quickOpen;
@@ -128,18 +135,19 @@ public final class MainWindow extends StackPane implements Workspace {
         quickOpen = new QuickOpen(app, gitPanel);
         runner = new Runner(app);
         Settings.Files f = app.prefs().files;
-        explorerHolder = new SlidePanel(leftContent, SlidePanel.Edge.LEFT, 180, f.explorerWidth,
+        BorderPane leftBox = new BorderPane(leftContent);
+        leftBox.setTop(leftSwitch());
+        leftBox.getStyleClass().add("left-box");
+        explorerHolder = new SlidePanel(leftBox, SlidePanel.Edge.LEFT, 180, f.explorerWidth,
                 w -> app.settings.updateQuietly(s -> s.files.explorerWidth = w));
         gitHolder = new SlidePanel(gitPanel, SlidePanel.Edge.RIGHT, 230, f.gitPanelWidth,
                 w -> app.settings.updateQuietly(s -> s.files.gitPanelWidth = w));
         problems = new ProblemsPanel(app, () -> app.commands.run("problems.toggle"));
         problemsHolder = new SlidePanel(problems,
                 SlidePanel.Edge.BOTTOM, 90, f.problemsHeight, h -> app.settings.updateQuietly(s -> s.files.problemsHeight = h));
-        explorerButton = Ui.iconButton("fth-folder", "Explorer", () -> app.commands.run("explorer.toggle"));
-        searchButton = Ui.iconButton("fth-search", "Search in project", () -> showLeft(Left.SEARCH, true));
-        gitButton = Ui.iconButton("fth-git-branch", "Git", () -> app.commands.run("git.panel"));
+        sidebarButton = Ui.iconButton("fth-sidebar", "Show or hide files and search", () -> showLeft(leftView, true));
 
-        strip = new TabStrip(tabs, active, this::closeTab, this::tabMenu, new TabDrop(),
+        strip = new TabStrip(visible, tabs, active, this::closeTab, this::tabMenu, new TabDrop(),
                 Ui.iconButton("fth-plus", "New terminal", () -> openTerminal(null, null)), shellMenuButton());
         horizon = new Horizon(app, new RunBar(app, runner));
         for (int i = 0; i < panes.length; i++) {
@@ -171,12 +179,24 @@ public final class MainWindow extends StackPane implements Workspace {
         getChildren().addAll(root, dropZone, toasts, palette);
 
         active.addListener((o, before, now) -> switchTab(now));
+        tabs.addListener((ListChangeListener<GimbalTab>) c -> {
+            while (c.next()) {
+                c.getRemoved().forEach(spaces::forget);
+                for (GimbalTab t : c.getAddedSubList()) {
+                    spaces.assign(t);
+                    t.modifiedProperty().addListener((x, a, b) -> refreshRail());
+                    t.busyProperty().addListener((x, a, b) -> refreshRail());
+                }
+            }
+            refreshSpaces();
+        });
         directory.addListener((o, before, now) -> {
             runner.refresh(now);
             horizon.show(active.get(), now);
         });
         app.git.statusProperty().addListener((o, before, now) -> horizon.show(active.get(), directory.get()));
         app.settings.onChange(s -> arrangePanels(true));
+        app.themes.currentProperty().addListener((o, before, now) -> refreshRail());
         app.lsp.setEditor(edit -> new WorkspaceEdits(app).apply(edit).ok());
         watchIncomingCommits();
         app.lastRun.addListener((o, before, run) -> showRun(run));
@@ -210,14 +230,28 @@ public final class MainWindow extends StackPane implements Workspace {
         }
         explorerHolder.setOpen(left, animate);
         gitHolder.setOpen(right, animate);
-        mark(explorerButton, left && leftView == Left.EXPLORER);
-        mark(searchButton, left && leftView == Left.SEARCH);
-        mark(gitButton, right);
+        mark(sidebarButton, left);
     }
 
     private static void mark(Button b, boolean on) {
         b.getStyleClass().remove("on");
         if (on) b.getStyleClass().add("on");
+    }
+
+    /** Umschalter oben in der linken Leiste: Dateien oder Suche. */
+    private Node leftSwitch() {
+        javafx.scene.control.ToggleGroup group = new javafx.scene.control.ToggleGroup();
+        filesToggle.setToggleGroup(group);
+        searchToggle.setToggleGroup(group);
+        filesToggle.setSelected(true);
+        Ui.keepOneSelected(group);
+        filesToggle.setOnAction(e -> showLeft(Left.EXPLORER, false));
+        searchToggle.setOnAction(e -> showLeft(Left.SEARCH, false));
+        HBox box = new HBox(2, filesToggle, searchToggle);
+        box.getStyleClass().addAll("segmented", "left-switch");
+        HBox bar = new HBox(box);
+        bar.getStyleClass().add("left-switch-bar");
+        return bar;
     }
 
     /** Explorer und Suche teilen sich die linke Leiste. Mit toggle schliesst ein zweiter Klick sie wieder. */
@@ -230,6 +264,7 @@ public final class MainWindow extends StackPane implements Workspace {
         }
         leftView = view;
         leftContent.getChildren().setAll(view == Left.SEARCH ? search : explorer);
+        (view == Left.SEARCH ? searchToggle : filesToggle).setSelected(true);
         if (open) arrangePanels(false);
         else app.settings.update(s -> s.files.explorerVisible = true);
         if (view == Left.SEARCH) search.focus(null);
@@ -281,20 +316,68 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     private Node rail() {
-        Region gap = new Region();
-        VBox.setVgrow(gap, Priority.ALWAYS);
-        VBox rail = new VBox(4,
-                Ui.iconButton("fth-home", "Home", () -> app.commands.run("home.open")),
-                explorerButton,
-                searchButton,
-                gitButton,
-                Ui.iconButton("fth-file", "Find file", () -> app.commands.run("file.find")),
-                gap,
+        spaceRail = new SpaceRail(this::selectSpace, this::spaceMenu,
+                sidebarButton,
                 Ui.iconButton("fth-command", "Commands", () -> app.commands.run("palette.commands")),
                 Ui.iconButton("fth-settings", "Settings", () -> app.commands.run("settings.open")));
-        rail.setAlignment(Pos.TOP_CENTER);
-        rail.getStyleClass().add("rail");
-        return rail;
+        refreshRail();
+        return spaceRail;
+    }
+
+    // ---------------------------------------------------------------- Spaces
+
+    /** Zeigt die Tabs eines Space und holt seinen zuletzt benutzten Tab nach vorn. */
+    public void selectSpace(Path space) {
+        activeSpace = space;
+        refreshSpaces();
+        Optional<GimbalTab> last = recent.stream().filter(t -> tabs.contains(t) && space.equals(spaces.of(t))).findFirst();
+        if (last.isPresent()) {
+            active.set(last.get());
+        } else if (Spaces.HOME.equals(space)) {
+            openTab(new HomeTab(app));
+            showDirectory(Path.of(System.getProperty("user.home")));
+        }
+    }
+
+    public Path activeSpace() {
+        return activeSpace;
+    }
+
+    private void refreshSpaces() {
+        if (!spaces.all(tabs).contains(activeSpace)) activeSpace = Spaces.HOME;
+        Path shown = activeSpace;
+        visible.setPredicate(t -> spaces.shows(t, shown));
+        refreshRail();
+    }
+
+    private void refreshRail() {
+        if (spaceRail == null) return;
+        boolean dark = app.themes.current().dark();
+        spaceRail.show(spaces.all(tabs), activeSpace, space -> spaces.color(space, dark), space -> {
+            List<GimbalTab> own = tabs.stream().filter(t -> space.equals(spaces.of(t))).toList();
+            return new SpaceRail.State(own.size(), own.stream().anyMatch(t -> t.busyProperty().get()),
+                    own.stream().anyMatch(t -> t.modifiedProperty().get()));
+        });
+    }
+
+    private ContextMenu spaceMenu(Path space) {
+        ContextMenu m = new ContextMenu();
+        Path dir = Spaces.HOME.equals(space) ? Path.of(System.getProperty("user.home")) : space;
+        m.getItems().add(Ui.menuItem("New terminal here", "fth-terminal", () -> openTerminal(null, dir)));
+        if (!Spaces.HOME.equals(space)) {
+            m.getItems().add(Ui.menuItem("Close all tabs of " + Spaces.name(space), "fth-x", () -> {
+                for (GimbalTab t : List.copyOf(tabs)) {
+                    if (space.equals(spaces.of(t))) closeTab(t);
+                }
+            }));
+        }
+        return m;
+    }
+
+    /** Naechster oder voriger Space in der Leiste. */
+    private void cycleSpace(int by) {
+        List<Path> all = spaces.all(tabs);
+        selectSpace(all.get(Math.floorMod(all.indexOf(activeSpace) + by, all.size())));
     }
 
     private Button shellMenuButton() {
@@ -363,6 +446,8 @@ public final class MainWindow extends StackPane implements Workspace {
         add("run.again", "Run: repeat last task", "fth-rotate-ccw", "Ctrl+F5", runner::again);
         add("run.stop", "Run: stop", "fth-square", "Ctrl+F2", runner::stop);
 
+        add("space.next", "Spaces: next project", "fth-chevrons-down", "Ctrl+Page Down", () -> cycleSpace(1));
+        add("space.previous", "Spaces: previous project", "fth-chevrons-up", "Ctrl+Page Up", () -> cycleSpace(-1));
         add("view.split", "View: split or join", "fth-columns", "Alt+Shift+D", () -> {
             if (splitOn) unsplit();
             else split(null);
@@ -500,6 +585,11 @@ public final class MainWindow extends StackPane implements Workspace {
         recent.remove(now);
         recent.addFirst(now);
         runner.setFile(now instanceof EditorTab e && e.canRun() ? new Runner.FileRun(Texts.name(e.file()), e::run) : null);
+        Path space = spaces.of(now);
+        if (space != null && !space.equals(activeSpace)) {
+            activeSpace = space;
+            refreshSpaces();
+        }
         if (now instanceof TerminalTab t) lastTerminal = t;
         else if (fresh) Ui.reveal(now.content(), 8, 0);
         now.directory().ifPresent(this::setDirectory);
@@ -722,10 +812,11 @@ public final class MainWindow extends StackPane implements Workspace {
 
     private void cycle(int by) {
         if (tabs.isEmpty()) return;
-        int i = Math.max(0, tabs.indexOf(active.get()));
+        if (visible.isEmpty()) return;
+        int i = Math.max(0, visible.indexOf(active.get()));
         GimbalTab beside = splitOn ? shown[1 - focused] : null;
-        for (int step = 1; step <= tabs.size(); step++) {
-            GimbalTab t = tabs.get(Math.floorMod(i + by * step, tabs.size()));
+        for (int step = 1; step <= visible.size(); step++) {
+            GimbalTab t = visible.get(Math.floorMod(i + by * step, visible.size()));
             if (t != beside) {
                 active.set(t);
                 return;
@@ -786,12 +877,18 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     /** Nachfolger fuer einen geschlossenen Tab: der rechte Nachbar, sonst der linke, aber keiner, der schon zu sehen ist. */
-    private GimbalTab neighbour(int index, GimbalTab closing, GimbalTab visible) {
-        for (int d = 1; d < tabs.size(); d++) {
-            for (int j : new int[]{index + d, index - d}) {
-                if (j < 0 || j >= tabs.size()) continue;
-                GimbalTab t = tabs.get(j);
-                if (t != closing && t != visible) return t;
+    private GimbalTab neighbour(int index, GimbalTab closing, GimbalTab shownBeside) {
+        // Zuerst im eigenen Space, damit die Ansicht nicht in ein anderes Projekt springt
+        int own = visible.indexOf(closing);
+        for (List<GimbalTab> list : List.of(visible, tabs)) {
+            int from = list == visible ? own : index;
+            if (from < 0) continue;
+            for (int d = 1; d < list.size(); d++) {
+                for (int j : new int[]{from + d, from - d}) {
+                    if (j < 0 || j >= list.size()) continue;
+                    GimbalTab t = list.get(j);
+                    if (t != closing && t != shownBeside) return t;
+                }
             }
         }
         return null;
@@ -920,6 +1017,11 @@ public final class MainWindow extends StackPane implements Workspace {
         tab.setOnDirectory(d -> {
             app.history.visit(d);
             if (active.get() == tab) setDirectory(d);
+            // Wechselt ein Terminal per cd in ein anderes Projekt, zieht es in dessen Space um, und die Ansicht mit
+            if (spaces.assign(tab)) {
+                if (active.get() == tab) activeSpace = spaces.of(tab);
+                refreshSpaces();
+            }
         });
         tab.setOnPrompt(() -> {
             if (active.get() != tab) return;

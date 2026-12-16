@@ -92,6 +92,38 @@ class WorkbenchTest {
     }
 
     @Test
+    void groupsTabsIntoSpacesPerProject() throws Exception {
+        Path shop = file("shop/pom.xml", "<project/>").getParent();
+        Path blog = file("blog/package.json", "{}").getParent();
+        Path a = file("shop/src/Kasse.java", "class Kasse {}\n");
+        Path b = file("blog/index.js", "1\n");
+        Fx.run(() -> window.openFile(a));
+        Fx.run(() -> window.openFile(b));
+        Fx.run(() -> {
+            assertEquals(blog, window.activeSpace(), "der Space folgt dem aktiven Tab");
+            assertEquals(java.util.List.of("index.js"), stripTitles().stream().filter(t -> !"Start".equals(t)).toList(),
+                    "die Leiste zeigt nur das aktive Projekt (und Tabs ohne Ordner wie Start)");
+            assertEquals(3, window.lookupAll(".space-row").size(), "Home, shop, blog");
+            window.selectSpace(shop);
+            assertTrue(active().titleProperty().get().startsWith("Kasse.java"), "zuletzt benutzter Tab des Space: " + active().titleProperty().get());
+            assertTrue(stripTitles().stream().anyMatch(t -> t.startsWith("Kasse.java")), "Leiste: " + stripTitles());
+            assertFalse(stripTitles().stream().anyMatch(t -> t.startsWith("index.js")), "Leiste: " + stripTitles());
+            app.commands.run("space.next");
+            assertEquals(blog, window.activeSpace());
+            window.closeTab(active());
+            assertEquals(2, window.lookupAll(".space-row").size(), "ein Space ohne Tabs verschwindet");
+            window.selectSpace(Path.of(""));
+            assertInstanceOf(HomeTab.class, active());
+        });
+    }
+
+    private static java.util.List<String> stripTitles() {
+        // aus den Labels, nicht aus gezeichnetem Text: frisch aufgebaute Tabs sind noch nicht gezeichnet
+        return window.lookupAll(".tab-strip .tab").stream()
+                .map(n -> ((javafx.scene.control.Label) n.lookup(".label")).getText()).toList();
+    }
+
+    @Test
     void shortcutsPageIsGroupedAndFilters() throws Exception {
         Fx.run(() -> {
             app.commands.run("settings.open");

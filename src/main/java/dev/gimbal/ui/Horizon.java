@@ -35,7 +35,7 @@ final class Horizon extends HBox {
         branch.setGraphic(Ui.icon("fth-git-branch"));
         branch.setMnemonicParsing(false);
         branch.setMinWidth(USE_PREF_SIZE);
-        branch.setOnAction(e -> app.commands.run("git.branch"));
+        branch.setOnAction(e -> app.commands.run("git.panel"));
         tabStatus.setAlignment(Pos.CENTER_RIGHT);
         tabStatus.setMinWidth(0);
         getChildren().addAll(place, branch, runControls, Ui.spacer(), tabStatus);
@@ -68,7 +68,7 @@ final class Horizon extends HBox {
         if (s.localCommits() > 0) text.append("  ↑").append(s.localCommits());
         if (s.incomingCommits() > 0) text.append("  ↓").append(s.incomingCommits());
         branch.setText(text.toString());
-        branch.setTooltip(Ui.tooltip("Branch of " + s.root() + "\nClick to switch"));
+        branch.setTooltip(Ui.tooltip("Branch of " + s.root() + "\nClick for changes, commits and branches"));
     }
 
     /** Innerhalb des Repositorys ab dessen Ordner, sonst die letzten drei Teile des Pfads. */

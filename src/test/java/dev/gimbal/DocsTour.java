@@ -84,9 +84,14 @@ public final class DocsTour extends Tour {
                 > Mehr dazu in der [App](src/main/java/demo/App.java).
                 """);
         pdf(repo.resolve("bericht.pdf"));
+        // Ein zweites Projekt, damit die Bilder mehrere Spaces zeigen
+        Path shop = repo.resolveSibling("shop");
+        write(shop.resolve("package.json"), "{\"name\":\"shop\",\"scripts\":{\"start\":\"node index.js\",\"test\":\"node test.js\"}}\n");
+        write(shop.resolve("index.js"), "console.log('Willkommen im Shop');\n");
         super.start(stage);
 
         step(4, "startseite", () -> { });
+        step(1, "x-shop", () -> window.openFile(shop.resolve("index.js")));
         step(5, "x-warten", () -> window.openTerminal(app.shells.resolve("powershell"), repo));
         step(3, "terminal", () -> {
             app.commands.run("git.panel");

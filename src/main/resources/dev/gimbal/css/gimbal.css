@@ -434,3 +434,24 @@
 .horizon .run-bar .icon-button { -fx-padding: 3 5 3 5; }
 .horizon .run-bar .ikonli-font-icon { -fx-icon-size: 13; }
 .horizon .run-project { -fx-font-size: 12px; -fx-padding: 2 8 2 6; }
+
+/* ------------------------------------------------ Spaces: eine Kachel je Projekt */
+
+.space-rail { -fx-padding: 8 0 8 0; -fx-spacing: 4; }
+.space-row { -fx-min-width: 44; -fx-pref-width: 44; -fx-cursor: hand; }
+.space-tile { -fx-min-width: 32; -fx-min-height: 32; -fx-max-width: 32; -fx-max-height: 32; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-width: 1.5; -fx-border-color: transparent; }
+.space-row:hover .space-tile { -fx-border-color: -gimbal-border; }
+.space-tile.active { -fx-border-width: 1.5; }
+.space-initials { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 12px; }
+.space-home-icon { -fx-icon-size: 16; -fx-icon-color: -gimbal-muted; }
+.space-tile.active .space-home-icon { -fx-icon-color: -gimbal-text; }
+.space-marker { -fx-min-width: 3; -fx-max-width: 3; -fx-min-height: 18; -fx-max-height: 18; -fx-background-color: -gimbal-text; -fx-background-radius: 0 2 2 0; }
+.space-running { -fx-fill: -gimbal-accent; -fx-translate-x: 3; -fx-translate-y: -3; }
+.space-unsaved { -fx-fill: -gimbal-text; -fx-translate-x: 3; -fx-translate-y: 3; }
+
+/* Umschalter Dateien / Suche oben in der linken Leiste */
+.left-box { -fx-background-color: -gimbal-surface; }
+.left-switch-bar { -fx-padding: 8 8 2 8; -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border; -fx-border-width: 1 1 0 0; }
+.left-switch { -fx-background-color: -gimbal-bg; -fx-background-radius: 6; -fx-padding: 2; }
+.left-switch .toggle-button { -fx-pref-width: 90; -fx-font-size: 12px; }
+.left-switch .toggle-button:selected { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }

@@ -71,12 +71,12 @@ public final class SearchPanel extends BorderPane {
         HBox queryRow = new HBox(4, query, options);
         queryRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(query, Priority.ALWAYS);
-        HBox title = new HBox(6, Ui.label("Search", "panel-title"), Ui.spacer(),
+        HBox title = new HBox(6, rootLabel, Ui.spacer(),
                 Ui.iconButton("fth-refresh-cw", "Search again", this::searchNow),
                 Ui.iconButton("fth-minus-square", "Collapse all", this::collapseAll));
         title.setAlignment(Pos.CENTER_LEFT);
         rootLabel.setMinWidth(0);
-        VBox header = new VBox(6, title, queryRow, include, exclude, rootLabel, status);
+        VBox header = new VBox(6, title, queryRow, include, exclude, status);
         header.getStyleClass().add("panel-header");
         setTop(header);
 
@@ -222,6 +222,10 @@ public final class SearchPanel extends BorderPane {
     }
 
     private final class ResultCell extends ListCell<Object> {
+        ResultCell() {
+            setPrefWidth(0); // sonst bestimmt die laengste Zeile die Breite, und es gibt einen Scrollbalken
+        }
+
         @Override
         protected void updateItem(Object item, boolean empty) {
             super.updateItem(item, empty);

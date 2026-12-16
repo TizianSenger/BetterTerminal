@@ -380,7 +380,7 @@ public final class Pages {
     private static final List<KeyGroup> KEY_GROUPS = List.of(
             new KeyGroup("Find and open", id -> id.startsWith("palette.") || id.startsWith("search.")
                     || List.of("file.find", "home.open", "settings.open").contains(id)),
-            new KeyGroup("Tabs and layout", id -> id.startsWith("tab.") || id.startsWith("view.")
+            new KeyGroup("Tabs and layout", id -> id.startsWith("tab.") || id.startsWith("view.") || id.startsWith("space.")
                     || List.of("explorer.toggle", "git.panel", "problems.toggle").contains(id)),
             new KeyGroup("Editing", id -> id.startsWith("editor.")),
             new KeyGroup("Code", id -> id.startsWith("code.")),

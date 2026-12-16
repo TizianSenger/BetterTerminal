@@ -34,6 +34,8 @@ final class TabStrip extends HBox {
     private static final double MAX_TAB = 230;
 
     private final ObservableList<GimbalTab> tabs;
+    /** Alle Tabs; die Leiste zeigt nur die des aktiven Space, sortiert wird aber in der ganzen Liste. */
+    private final ObservableList<GimbalTab> source;
     private final ObjectProperty<GimbalTab> active;
     private final Consumer<GimbalTab> onClose;
     private final Function<GimbalTab, ContextMenu> menu;
@@ -54,9 +56,10 @@ final class TabStrip extends HBox {
     private final HBox trailing;
     private final Map<GimbalTab, Header> headers = new LinkedHashMap<>();
 
-    TabStrip(ObservableList<GimbalTab> tabs, ObjectProperty<GimbalTab> active, Consumer<GimbalTab> onClose,
+    TabStrip(ObservableList<GimbalTab> tabs, ObservableList<GimbalTab> source, ObjectProperty<GimbalTab> active, Consumer<GimbalTab> onClose,
              Function<GimbalTab, ContextMenu> menu, DropTarget target, Node... trailing) {
         this.tabs = tabs;
+        this.source = source;
         this.active = active;
         this.onClose = onClose;
         this.menu = menu;
@@ -264,9 +267,9 @@ final class TabStrip extends HBox {
         }
 
         private void swap(int from, int to) {
-            List<GimbalTab> order = new ArrayList<>(tabs);
-            Collections.swap(order, from, to);
-            tabs.setAll(order);
+            List<GimbalTab> order = new ArrayList<>(source);
+            Collections.swap(order, source.indexOf(tabs.get(from)), source.indexOf(tabs.get(to)));
+            source.setAll(order);
             row.layout();
         }
     }

@@ -2,7 +2,7 @@
 
 Arbeitsdokument für den Umbau der Oberfläche. Wird nach jedem Schritt aktualisiert.
 
-**Stand: 6a fertig, 6b (Spaces) läuft** · zuletzt aktualisiert am 17.12.2026
+**Stand: 6a und 6b fertig, 6c (Command Blocks) läuft** · zuletzt aktualisiert am 17.12.2026
 
 ---
 
@@ -32,9 +32,9 @@ Rahmen aus früheren Wünschen, der weiter gilt:
 | 3 | Feedback: Play-Knopf für Dateien, Python-Hinweis, Tabs ziehen, Kürzel-Abschnitte | ✅ fertig | `a4698e4` |
 | 4 | UI/UX-Review mit Konkurrenzvergleich (Abschnitt 3 und 4) | ✅ fertig | – |
 | 5 | Konzept (Abschnitt 5) | ✅ fertig | – |
-| 6a | Fundament: Theme **Gimbal Ink**, **Horizon-Leiste** unten, Run-Steuerung aus der Tab-Leiste | ✅ fertig | siehe Protokoll |
-| 6b | **Spaces:** Tabs automatisch nach Projekt gruppiert, Space-Leiste links statt Icon-Leiste, Explorer/Suche als Umschalter | 🔄 läuft | |
-| 6c | **Command Blocks:** jeder Befehl im Terminal als Block mit Status, Dauer, Aktionen, Springen | ⏳ offen | |
+| 6a | Fundament: Theme **Gimbal Ink**, **Horizon-Leiste** unten, Run-Steuerung aus der Tab-Leiste | ✅ fertig | `ca25e44` |
+| 6b | **Spaces:** Tabs automatisch nach Projekt gruppiert, Space-Leiste links statt Icon-Leiste, Explorer/Suche als Umschalter | ✅ fertig | siehe Protokoll |
+| 6c | **Command Blocks:** jeder Befehl im Terminal als Block mit Status, Dauer, Aktionen, Springen | 🔄 läuft | |
 | 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | ⏳ offen | |
 | 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ⏳ offen | |
 | 7 | Tests, Doku-Bilder, Paket, Commit und Push je Teilschritt | laufend | |
@@ -96,10 +96,11 @@ Optisch:
 ## 6. Entscheidungen und offene Fragen
 
 - Bisherige Nutzer von „Gimbal Dark“ werden einmalig auf „Gimbal Ink“ umgestellt. Gimbal Dark bleibt wählbar.
-- Ein Terminal gehört zu dem Projekt, in dem es geöffnet wurde. Wechselt es per `cd` in ein anderes Repository, wandert es mit (wird in 6b entschieden und hier festgehalten).
+- Ein Terminal gehört zu dem Projekt, in dem es geöffnet wurde. Wechselt es per `cd` in ein anderes Projekt, zieht es in dessen Space um. Ist es der aktive Tab, wechselt die Ansicht mit, es verschwindet also nie etwas vor deinen Augen.
 - Startseite, Einstellungen und andere Tabs ohne Ordner gelten in allen Spaces.
 
 ## 7. Protokoll
 
 - **17.12.2026:** Review und Konzept fertig.
 - **17.12.2026, 6a:** Gimbal Ink ist neuer Standard (Gimbal Dark wird einmalig umgestellt, bleibt aber wählbar). Die Horizon-Leiste unten zeigt Ort, Branch, Projekttyp mit Run/Build/Test sowie Fehler, Zeile/Spalte, Kodierung und Sprache des Editors. Die Statuszeile im Editor entfällt; die Run-Steuerung steht nicht mehr in der Tab-Leiste.
+- **17.12.2026, 6b:** Spaces. Links steht eine Kachel je Projekt (Repository oder Ordner mit Projektdatei), der Home-Space sammelt den Rest. Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Ein Punkt an der Kachel heißt: dort läuft ein Befehl; ein zweiter: dort liegt Ungespeichertes. `Ctrl+Bild ab/auf` wechselt den Space. Dateien und Suche teilen sich die linke Leiste über einen Umschalter. Ein Klick auf den Branch unten öffnet das Git-Panel. Projektfarben enthalten bewusst kein Rot oder Gelb, weil das Fehler und Warnung bedeutet.
