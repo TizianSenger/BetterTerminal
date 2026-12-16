@@ -143,8 +143,10 @@ final class Dashboard extends Pane {
         return true;
     }
 
+    /** Ab zwei Spalten immer gerade: Die meisten Widgets sind zwei oder vier breit, eine einzelne bliebe leer. */
     static int columnsFor(double width) {
-        return Math.max(1, Math.min(MAX_COLUMNS, (int) ((width + GAP) / (MIN_COLUMN + GAP))));
+        int fit = Math.max(1, Math.min(MAX_COLUMNS, (int) ((width + GAP) / (MIN_COLUMN + GAP))));
+        return fit > 1 ? fit - fit % 2 : fit;
     }
 
     private Map<Frame, Slot> arrange(int cols) {

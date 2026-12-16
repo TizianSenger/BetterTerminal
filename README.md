@@ -1,87 +1,34 @@
 # Nox
 
-Terminal, Git, Datei-Explorer, Code-Editor und Wetter in einer Desktop-App. Java 21 + JavaFX.
+Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in einem Fenster. Läuft ohne Installation, auch offline vom USB-Stick. Java 21 + JavaFX.
 
-## Starten
+![Editor mit Fehlerliste](docs/bilder/editor.png)
 
-Voraussetzungen: JDK 21, Maven, Git.
+## Was es kann
 
-```powershell
-mvn compile exec:java        # direkt aus den Quellen
-.\scripts\build-app.ps1      # baut dist\Nox\Nox.exe (Java ist enthalten)
-```
+- **Terminal** für PowerShell, Git Bash, cmd und WSL, mit Git-Stand direkt im Prompt
+- **Fehler finden**: anklickbare Stellen aus Compiler-Ausgaben und Stacktraces
+- **Editor** mit Fehlererkennung, Vorschlägen, Umbenennen und Korrekturen für Java, Python, TypeScript, JavaScript, CSS und mehr
+- **Git**: stagen, committen, pushen, Branches, Diffs
+- **Ansehen**: Markdown, PDF, Bilder, Video
+- **Startseite** mit Widgets, die du selbst anordnest
 
-In der IDE: `dev.nox.Launcher` starten, nicht `NoxApp`. JavaFX verweigert auf dem Classpath sonst den Start.
+Alles Weitere steht in der **[Dokumentation](docs/README.md)**: [Erste Schritte](docs/erste-schritte.md) · [Sprachen](docs/sprachen.md) · [Tastenkürzel](docs/einstellungen.md) · [Offline und Firmennetz](docs/offline-und-firmennetz.md)
 
-## Was drin ist
+## Aus den Quellen
 
-- **Terminal**: Tabs für PowerShell, Git Bash, cmd und WSL. Suche im Verlauf, Strg+Klick öffnet Links und Dateien (`Foo.java:12`), Hinweis bei langen Befehlen im Hintergrund.
-- **Explorer**: folgt dem Terminal, und ein Doppelklick auf einen Ordner nimmt das Terminal mit. Läuft dort gerade ein Programm, bleibt es unberührt.
-- **Git-Leiste**: Pfad, Branch, Unstaged, neue Dateien, Staged, lokale und eingehende Commits. Felder, Reihenfolge, Stil und Position sind einstellbar.
-- **Git-Panel**: Stagen, Committen, Fetch, Pull, Push, Branches, Diffs und Verlauf.
-- **Editor**: Syntax-Highlighting für rund 20 Sprachen, Wortvorschläge, Suchen und Ersetzen, F5 führt die Datei aus. Kein Language-Server, also keine Typprüfung und kein Refactoring.
-- **Betrachter**: Bilder (PNG, JPG, GIF, BMP, WebP), Video (MP4 mit H.264), Audio (MP3, AAC, WAV).
-- **Startseite**: Wetter heute, Stundenverlauf und die nächsten sieben Tage.
-
-## Wichtige Tastenkürzel
-
-| Kürzel | Aktion |
-|---|---|
-| Strg+Umschalt+P | Alle Befehle |
-| Strg+P | Datei suchen |
-| Strg+Umschalt+O | Zu Ordner springen |
-| Strg+Umschalt+T / W | Terminal öffnen / Tab schließen |
-| Strg+Tab | Nächster Tab |
-| Strg+Umschalt+E / G | Explorer / Git-Panel |
-| Strg+Umschalt+F | Im Terminal suchen |
-| Strg+Komma | Einstellungen |
-
-Alles ist in den Einstellungen unter „Tastenkürzel“ änderbar.
-
-## Aufbau
-
-| Paket | Inhalt |
-|---|---|
-| `core` | Einstellungen, Befehle, Hintergrundarbeit |
-| `ext` | Erweiterungs-API und `AppContext` (alle Dienste an einer Stelle) |
-| `terminal` | Shells, PTY, Terminal-Darstellung |
-| `git` | Status, Leiste, Panel, Diff |
-| `files`, `editor`, `viewer` | Explorer, Editor, Bild und Video |
-| `weather`, `home` | Wetterdienst, Icons, Startseite |
-| `theme`, `settings`, `ui` | Themes, Einstellungsseiten, Hauptfenster |
-
-Regel für Threads: Oberfläche nur auf dem JavaFX-Thread, alles Langsame über `Async.run(...)`.
-
-## Erweitern
-
-**Theme**: eine JSON aus `src/main/resources/dev/nox/themes` nach `~/.nox/themes` kopieren, `id` und Farben ändern.
-
-**Sprache**: ein Eintrag wie in `languages.json` als eigene Datei in `~/.nox/languages`.
-
-**Code**: `NoxExtension` implementieren und in `META-INF/services/dev.nox.ext.NoxExtension` eintragen. `BuiltinExtension` zeigt alle Möglichkeiten. Beispiel für ein neues Feld in der Git-Leiste:
-
-```java
-public final class MyExtension implements NoxExtension {
-    @Override
-    public void register(AppContext app) {
-        app.gitSegments.add(new GitSegment("files", "Alle Änderungen", "fth-layers", "info",
-                (status, dir) -> new GitSegment.View(status.changes().size() + " Dateien", status.changes().isEmpty())));
-    }
-}
-```
-
-Genauso gehen `fileOpeners`, `homeWidgets`, `settingsPages`, `commands`, `shells`, `themes` und `languages`. Icon-Namen stehen auf [feathericons.com](https://feathericons.com), mit dem Präfix `fth-`.
-
-## Tests
+Voraussetzungen: JDK 21, Maven, Git. Für das fertige Paket zusätzlich Node mit npm.
 
 ```powershell
-mvn test                     # startet auch echte Shells und legt Test-Repos an
+mvn compile exec:java        # starten
+mvn test                     # testen
+.\scripts\build-app.ps1      # baut dist\Nox, komplett eigenständig
 ```
 
-`scripts/ui-tour.sh` (Git Bash) fährt durch die ganze App, prüft die Bedienung mit echten Tastatur-Events und gibt am Ende den Ordner mit den Bildschirmfotos aus.
+In der IDE `dev.nox.Launcher` starten, nicht `NoxApp`. Mehr unter [Bauen und testen](docs/entwickeln.md) und [Erweitern](docs/erweitern.md).
 
-## Daten und Netzwerk
+Das Paket ist für Windows. Ein Build-Skript für Linux liegt bei, ist dort aber noch nicht erprobt.
 
-Einstellungen liegen in `~/.nox`. Ins Netz geht die App nur für das Wetter (open-meteo.com, erst nachdem ein Ort gewählt wurde) und für `git fetch`, das sich in den Git-Einstellungen abschalten lässt.
+## Lizenzen
 
-Wetterdaten: [Open-Meteo](https://open-meteo.com), CC BY 4.0, frei für nicht kommerzielle Nutzung.
+Nox liefert Software anderer mit, darunter OpenJDK, JavaFX, den Eclipse JDT Language Server, Node, Pyright, TypeScript, PDFBox, JediTerm und die Schrift Cascadia Mono. Jede steht unter ihrer eigenen freien Lizenz. Wetterdaten: [Open-Meteo](https://open-meteo.com), CC BY 4.0, frei für nicht kommerzielle Nutzung.

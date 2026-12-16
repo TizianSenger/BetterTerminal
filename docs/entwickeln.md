@@ -1,0 +1,61 @@
+# Bauen und testen
+
+## Voraussetzungen
+
+JDK 21 (`JAVA_HOME` gesetzt), Maven, Git. Für das fertige Paket zusätzlich Node mit npm.
+
+## Befehle
+
+| Was | Befehl |
+|---|---|
+| Aus den Quellen starten | `mvn compile exec:java` |
+| Tests | `mvn test` |
+| Sprachserver holen | `.\scripts\fetch-bundle.ps1` |
+| Fertiges Paket nach `dist\Nox` | `.\scripts\build-app.ps1` |
+| Automatischer Rundgang mit Bildern | `scripts/ui-tour.sh` in Git Bash |
+
+In der IDE `dev.nox.Launcher` starten, nicht `NoxApp`.
+
+Das Paket baut immer für das System, auf dem das Skript läuft. `scripts/build-app.sh` ist für Linux vorbereitet, dort aber noch nicht erprobt.
+
+## Tests
+
+| Ebene | Beispiele |
+|---|---|
+| Logik | Git-Status, Zeichensätze, Textänderungen, Fehlerstellen in der Ausgabe |
+| Farben | `LanguageColorsTest`: ein Beispiel für jede eingebaute Sprache |
+| Sprachserver | `LanguageServerTest`: startet jeden Server, prüft Fehler und Vorschlag |
+| Oberfläche je Sprache | `LanguageUiTest`: öffnen, Unterringelung, Vorschlag übernehmen |
+| Oberfläche allgemein | `AppTest`: Einstellungen, Widgets, Markdown, PDF, Terminal, Ausführen |
+| Aufbau | `ArchitectureTest`: untere Schichten kennen die oberen nicht |
+
+Die Tests starten echte Shells und öffnen kurz Fenster. Tests für Sprachserver laufen nur, wenn der Server da ist, sonst gelten sie als übersprungen. Die mitgelieferten holt `fetch-bundle.ps1`.
+
+Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`.
+
+## Aufbau
+
+| Paket | Aufgabe |
+|---|---|
+| `core` | Einstellungen, Befehle, Hintergrundarbeit, Netz. Kennt kein anderes Paket |
+| `ext` | Erweiterungs-API und `AppContext` mit allen Diensten |
+| `terminal` | Shells, Pseudokonsole, Zeichnen, Fehlerstellen |
+| `git` | Status, Prompt, Panel, Diff |
+| `lsp` | Sprachserver starten und ansprechen |
+| `editor` | Editor, Farben, Vorschläge, Markdown, Problemliste |
+| `files`, `viewer` | Explorer; Bild, Video, PDF |
+| `home`, `weather` | Dashboard, Widgets, Wetter |
+| `theme`, `settings`, `ui` | Themes, Einstellungsseiten, Hauptfenster |
+
+Zwei Regeln:
+
+- Die Oberfläche nur auf dem JavaFX-Thread anfassen, alles Langsame über `Async.run(...)`.
+- Farben nur als `-nox-*` aus dem Theme, nie fest im Code.
+
+## Sprachserver aktualisieren
+
+- **Java**: Version, Adresse und Prüfsumme in `JavaServer.java`. Ab 1.62.0 verlangt der Server Java 25, deshalb steht dort 1.61.0.
+- **Node-Server**: Versionen in `scripts/servers/package.json`, danach dort `npm install` und `npm audit`. TypeScript bleibt bei 5.x, Version 7 passt nicht zu diesem Server.
+- **Node**: Version und Prüfsummen in `scripts/servers/node.json`.
+
+Danach `fetch-bundle.ps1` und `mvn test`.

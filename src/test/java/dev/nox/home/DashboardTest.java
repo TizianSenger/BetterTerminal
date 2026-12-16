@@ -40,6 +40,7 @@ class DashboardTest {
     void columnsFollowWidth() {
         assertEquals(1, Dashboard.columnsFor(200));
         assertEquals(2, Dashboard.columnsFor(320));
+        assertEquals(4, Dashboard.columnsFor(810), "fünf passen, aber die fünfte bliebe leer");
         assertEquals(12, Dashboard.columnsFor(5000));
     }
 }

@@ -23,7 +23,7 @@ cd "$PROJECT"
 
 printf '{"version":2,"weather":{"city":"Hamburg","latitude":53.5507,"longitude":9.993},"window":{"width":1180,"height":740},"lsp":{"trusted":["N:\\\\demo"]}}' > "$RUN/profil/settings.json"
 subst.exe N: "$(cygpath -w "$RUN")"
-trap 'subst.exe N: /d' EXIT
+trap 'MSYS_NO_PATHCONV=1 subst.exe N: /d' EXIT # sonst macht Git Bash aus /d einen Pfad
 java -cp "build/test-classes;build/classes;$(cat build/cp.txt)" -Duser.home='N:\home' -Dnox.home='N:\profil' \
   -Dnox.bundle="$(cygpath -w "$PROJECT/.cache/bundle")" -Dtour.repo='N:\demo' -Dtour.out="$(cygpath -w "$RUN/shots")" 'dev.nox.DocsTour$Start'
 mkdir -p docs/bilder

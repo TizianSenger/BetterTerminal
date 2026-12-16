@@ -1,0 +1,57 @@
+# Sprachen
+
+Nox unterscheidet zwei Dinge:
+
+- **Farben** macht Nox selbst. Das funktioniert immer.
+- **Verstehen** (Fehler, Vorschläge, Umbenennen) übernimmt ein Sprachserver. Das ist ein eigenes Programm, das nur läuft, wenn du eine Datei dieser Sprache öffnest.
+
+## Übersicht
+
+| Sprache | Farben | Fehler | Vorschläge | Sprachserver |
+|---|---|---|---|---|
+| Java | ja | ja | ja | liegt bei |
+| Python | ja | ja | ja | liegt bei |
+| TypeScript | ja | ja | ja | liegt bei |
+| JavaScript | ja | Syntaxfehler | ja | liegt bei |
+| HTML | ja | nein | ja | liegt bei |
+| CSS, SCSS, Less | ja | ja | ja | liegt bei |
+| JSON | ja | ja | nein | liegt bei |
+| YAML | ja | ja | nein | liegt bei |
+| Bash | ja | mit installiertem `shellcheck` | ja | liegt bei |
+| Go, Rust, C, C++, C# | ja | ja* | ja* | selbst installieren |
+| Kotlin, Groovy, SQL, PowerShell, Batch, XML, Markdown, INI/TOML, Dockerfile | ja | nein | nur Wörter aus der Datei | – |
+
+\* Angebunden, aber noch nicht mit diesen Servern erprobt.
+
+## Server nachinstallieren
+
+Beim Öffnen einer Datei zeigt der Editor, was fehlt. **Im Terminal installieren** führt den Befehl sichtbar aus. Das Werkzeug der Sprache muss vorher da sein:
+
+| Sprache | Braucht | Befehl |
+|---|---|---|
+| Go | Go | `go install golang.org/x/tools/gopls@latest` |
+| Rust | rustup | `rustup component add rust-analyzer` |
+| C, C++ | einen Compiler | `winget install LLVM.LLVM` |
+| C# | .NET SDK | `dotnet tool install --global csharp-ls` |
+
+Danach zum Tab zurückkehren, Nox erkennt den Server. Klappt das nicht, Nox neu starten, damit der geänderte PATH gilt.
+
+## Java
+
+Der Server ist der Eclipse JDT Language Server, dieselbe Engine wie in VS Code. Er läuft mit JDK 21 oder neuer, ein passendes liegt bei.
+
+Die **Java-Version deines Projekts** ist davon unabhängig. Nox liest sie aus `pom.xml` oder `build.gradle`:
+
+```xml
+<maven.compiler.release>17</maven.compiler.release>
+```
+
+Steht dort 17, meldet der Editor neuere Sprachmittel als Fehler. Ein bestimmtes JDK wählst du unter **Einstellungen → Editor → JDK für Java-Projekte**.
+
+## Python
+
+Eine virtuelle Umgebung namens `.venv`, `venv` oder `env` im Projektordner benutzt Nox von selbst. Ihre Pakete sind dann bekannt.
+
+## Vertrauen
+
+Beim Analysieren von Java, Python, TypeScript, Go, Rust, C und C# kann Code aus dem Projekt laufen, etwa Build-Skripte. Deshalb fragt Nox beim ersten Mal. Vertraue nur Projekten, deren Herkunft du kennst. Die Liste lässt sich in den Einstellungen zurücksetzen.

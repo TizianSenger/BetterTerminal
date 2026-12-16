@@ -1,0 +1,46 @@
+# Git
+
+Nox benutzt das installierte `git` mit deiner Konfiguration, deinen Anmeldedaten und Hooks.
+
+## Infos im Prompt
+
+In PowerShell und Git Bash steht hinter dem Pfad, was offen ist:
+
+```
+PS C:\projekt (main)  ↑2  ↓1  1 staged  3 unstaged  1 neu
+```
+
+| Anzeige | Bedeutung |
+|---|---|
+| `(main)` | Branch |
+| `↑2` | zwei lokale Commits, die noch nicht hochgeladen sind |
+| `↓1` | ein Commit auf dem Server, den du noch nicht hast |
+| `1 staged` | Dateien für den nächsten Commit |
+| `3 unstaged` | geänderte Dateien |
+| `1 neu` | Dateien, die Git noch nicht kennt |
+| `sauber` | nichts offen |
+
+Außerdem erscheinen bei Bedarf Konflikte, Stashes und ein laufender Merge oder Rebase.
+
+Unter **Einstellungen → Git** wählst du Stil, Angaben und Reihenfolge. Eigene PowerShell-Prompts wie oh-my-posh lässt Nox unverändert.
+
+Der Prompt zeigt den Stand, als er gezeichnet wurde. `Enter` aktualisiert ihn.
+
+## Git-Panel
+
+`Strg+Umschalt+G` öffnet es.
+
+- `+` und `−` neben einer Datei stagen sie oder nehmen sie zurück.
+- Ein Klick auf eine Datei zeigt den Unterschied, ein Doppelklick öffnet sie.
+- Nachricht eingeben, `Strg+Enter` erstellt den Commit.
+- Oben: abrufen (Fetch), holen (Pull), hochladen (Push).
+- Der Branch-Name öffnet die Liste zum Wechseln und Anlegen. Schneller geht `Strg+Umschalt+B`.
+- Unten steht der Verlauf. Noch nicht hochgeladene Commits sind mit „nur lokal“ markiert.
+
+## Automatischer Abruf
+
+Alle fünf Minuten holt Nox mit `git fetch` den Stand vom Server, damit du von neuen Commits erfährst. Deine Dateien ändert das nicht. Abschaltbar unter **Einstellungen → Git**.
+
+## Was es nicht gibt
+
+Merge-Konflikte löst du im Editor von Hand. Für Rebase, Stash und Ähnliches nimmst du das Terminal.

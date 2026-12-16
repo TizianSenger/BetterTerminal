@@ -1,0 +1,28 @@
+# Nox – Dokumentation
+
+Nox ist ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in einem Fenster. Es läuft ohne Installation, auch offline.
+
+![Startseite](bilder/startseite.png)
+
+## Für Nutzer
+
+| Seite | Inhalt |
+|---|---|
+| [Erste Schritte](erste-schritte.md) | Starten, Oberfläche, die ersten fünf Minuten |
+| [Terminal](terminal.md) | Tabs, Shells, Suche, Links, Fehlerstellen |
+| [Git](git.md) | Infos im Prompt, Commit, Push, Branches, Diff |
+| [Editor](editor.md) | Schreiben, Fehler finden, umbenennen, ausführen |
+| [Sprachen](sprachen.md) | Was für welche Programmiersprache geht |
+| [Dateien ansehen](dateien.md) | Explorer, Markdown, PDF, Bilder, Video |
+| [Startseite](startseite.md) | Widgets anordnen |
+| [Einstellungen und Tastenkürzel](einstellungen.md) | Aussehen, alle Kürzel, Ablageorte |
+| [Offline und Firmennetz](offline-und-firmennetz.md) | USB-Stick, eigenes JDK, Zertifikate, Proxy |
+| [Probleme lösen](probleme-loesen.md) | Wenn etwas nicht geht |
+| [Wohin Nox will](ziele.md) | Ziel und was noch fehlt |
+
+## Für Entwickler
+
+| Seite | Inhalt |
+|---|---|
+| [Bauen und testen](entwickeln.md) | Einrichten, Build, Tests, Aufbau des Codes |
+| [Erweitern](erweitern.md) | Eigene Themes, Sprachen, Widgets und mehr |

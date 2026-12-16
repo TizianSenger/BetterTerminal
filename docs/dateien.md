@@ -1,0 +1,32 @@
+# Dateien ansehen
+
+## Explorer
+
+`Strg+Umschalt+E` blendet ihn ein und aus.
+
+- Doppelklick auf einen Ordner wechselt hinein, der Pfeil davor klappt ihn nur auf.
+- Rechtsklick: neu anlegen, umbenennen, Pfad kopieren, Terminal hier öffnen, in den Papierkorb.
+- `F2` benennt um, `Entf` löscht in den Papierkorb, `Rücktaste` geht eine Ebene hoch.
+- Farben zeigen den Git-Stand: `M` geändert, `N` neu.
+
+Programme wie `.exe` startet Nox nie per Klick.
+
+## Was Nox anzeigt
+
+| Art | Formate | Bedienung |
+|---|---|---|
+| Markdown | `.md` | **Quelltext**, **Geteilt** oder **Vorschau** oben rechts |
+| PDF | `.pdf` | blättern mit `Bild auf/ab`, suchen mit `Strg+F`, Zoom mit `Strg+Mausrad` |
+| Bilder | PNG, JPG, GIF, BMP, WebP | Mausrad zoomt, Ziehen verschiebt, `←` `→` blättert im Ordner, `R` dreht |
+| Video | MP4 mit H.264 | Leertaste startet und hält an |
+| Audio | MP3, AAC, WAV | wie Video |
+
+Alles andere, etwa Word-Dateien oder MKV, öffnet das dafür installierte Programm.
+
+![Markdown](bilder/markdown.png)
+
+Die Markdown-Vorschau führt kein HTML und keine Skripte aus. Bilder aus dem Internet lädt sie nicht, sondern zeigt einen Link.
+
+![PDF mit Suche](bilder/pdf.png)
+
+Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts. Text markieren und Formulare ausfüllen geht in Nox nicht.
