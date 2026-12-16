@@ -121,6 +121,12 @@ public final class DocsTour extends Tour {
             app.commands.run("run.build");
         });
         step(2, "geteilt", () -> { });
+        step(2, "kuerzel", () -> {
+            window.unsplit();
+            app.commands.run("problems.toggle");
+            app.commands.run("settings.open");
+            ((dev.gimbal.settings.SettingsTab) window.activeTabProperty().get()).select("Shortcuts");
+        });
         next();
     }
 

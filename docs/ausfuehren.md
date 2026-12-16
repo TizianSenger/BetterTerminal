@@ -44,4 +44,10 @@ Weitere Befehle wie `clean`, `package` oder alle npm-Skripte stehen in der Liste
 
 Liegen `mvnw` oder `gradlew` im Projekt, nimmt Gimbal den Wrapper. In PowerShell ruft es `npm.cmd` statt `npm` auf. So läuft es auch dort, wo die Ausführungsrichtlinie Skripte sperrt.
 
-Fehlt dem Projekt eine Aufgabe, zum Beispiel **Run** bei einer Bibliothek, ist der Knopf ausgegraut.
+Fehlt dem Projekt eine Aufgabe, zum Beispiel **Run** bei einer Bibliothek, startet der Play-Knopf die offene Datei. Gibt es auch das nicht, ist er ausgegraut.
+
+## Einzelne Dateien ohne Projekt
+
+Liegt eine Datei in keinem Projekt, etwa ein kurzes Python-Skript, steht rechts oben ihr Name mit einem Play-Knopf. Er tut dasselbe wie `F5`.
+
+Bevor etwas startet, prüft Gimbal, ob das Programm installiert ist. Unter Windows gibt es `python.exe` oft nur als Platzhalter, der auf den Microsoft Store verweist. Dann sagt Gimbal, dass Python fehlt, und wie du es installierst: von [python.org](https://www.python.org) oder mit `winget install Python.Python.3.13`.

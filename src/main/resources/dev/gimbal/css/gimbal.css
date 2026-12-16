@@ -273,7 +273,7 @@
 .theme-card:hover { -fx-border-color: -gimbal-muted; }
 .theme-card.active { -fx-border-color: -gimbal-accent; }
 .prompt-sample { -fx-background-color: -gimbal-bg; -fx-border-color: -gimbal-border; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 12 14 12 14; -fx-alignment: center-left; }
-.key-button { -fx-min-width: 150; -fx-font-size: 12px; }
+.key-button { -fx-min-width: 130; -fx-font-size: 12px; -fx-font-family: "Cascadia Mono", "Consolas", monospace; -fx-background-color: -gimbal-raised; -fx-border-color: -gimbal-border -gimbal-border -gimbal-muted -gimbal-border; -fx-border-width: 1 1 2 1; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 3 10 2 10; }
 
 /* ------------------------------------------------ Palette und Hinweise */
 
@@ -416,3 +416,8 @@
 .run-stop:disabled .ikonli-font-icon { -fx-icon-color: -gimbal-muted; }
 .run-stop .ikonli-font-icon { -fx-icon-color: -gimbal-danger; }
 .keys-filter { -fx-max-width: 360; }
+/* Ziel beim Ziehen eines Tabs in eine Haelfte */
+.drop-zone { -fx-background-color: -gimbal-accent; -fx-opacity: 0.16; -fx-border-color: -gimbal-accent; -fx-border-width: 2; }
+
+/* Sprungmarken oben auf der Kuerzel-Seite */
+.key-jump .key-chip { -fx-font-size: 12px; -fx-padding: 3 10 3 10; -fx-border-color: -gimbal-border; -fx-border-radius: 12; -fx-background-radius: 12; }

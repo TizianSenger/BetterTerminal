@@ -7,6 +7,7 @@ import dev.gimbal.core.Texts;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.lsp.TextEdits;
+import dev.gimbal.terminal.Installed;
 import dev.gimbal.ui.Dialogs;
 import dev.gimbal.ui.FileTab;
 import dev.gimbal.ui.Ui;
@@ -252,8 +253,19 @@ public final class EditorTab extends FileTab {
             return;
         }
         if (modifiedProperty().get() && !save()) return;
-        app.workspace().runInTerminal(file().getParent(),
-                shell -> language.run().replace("{file}", shell.quote(file().toString())));
+        Async.run(() -> Installed.problem(language.run()), problem -> {
+            if (problem.isPresent()) {
+                app.workspace().toast(problem.get(), Tone.WARNING);
+                return;
+            }
+            app.workspace().runInTerminal(file().getParent(),
+                    shell -> language.run().replace("{file}", shell.quote(file().toString())));
+        });
+    }
+
+    /** Ob F5 fuer diese Sprache etwas starten kann. */
+    public boolean canRun() {
+        return language.run() != null;
     }
 
     // ---------------------------------------------------------------- Darstellung

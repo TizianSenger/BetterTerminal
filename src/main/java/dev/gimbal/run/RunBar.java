@@ -3,6 +3,7 @@ package dev.gimbal.run;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.run.ProjectDetector.Project;
 import dev.gimbal.run.ProjectTask.Kind;
+import dev.gimbal.run.Runner.FileRun;
 import dev.gimbal.ui.PaletteItem;
 import dev.gimbal.ui.Ui;
 import javafx.geometry.Pos;
@@ -13,7 +14,10 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.HBox;
 
-/** Kleine Leiste rechts oben: Projekt, Starten, Bauen, Testen, Stoppen. Unsichtbar, wenn kein Projekt erkannt ist. */
+/**
+ * Kleine Leiste rechts oben: Projekt, Starten, Bauen, Testen, Stoppen. Ohne Projekt steht dort die offene Datei,
+ * wenn sie sich starten laesst; sonst ist die Leiste unsichtbar.
+ */
 public final class RunBar extends HBox {
     private final AppContext app;
     private final Runner runner;
@@ -31,7 +35,6 @@ public final class RunBar extends HBox {
         setAlignment(Pos.CENTER);
         setMinWidth(USE_PREF_SIZE);
         project.getStyleClass().addAll("flat", "run-project");
-        project.setGraphic(Ui.icon("fth-box"));
         project.setMnemonicParsing(false);
         project.setOnAction(e -> menu());
         run = Ui.iconButton("fth-play", "", () -> runner.run(Kind.RUN));
@@ -42,25 +45,38 @@ public final class RunBar extends HBox {
         stop.disableProperty().bind(runner.runningProperty().not());
         getChildren().addAll(project, run, build, test, stop);
 
-        runner.projectProperty().addListener((o, a, p) -> show(p));
-        app.settings.onChange(s -> tips());
-        show(runner.projectProperty().get());
-        tips();
+        runner.projectProperty().addListener((o, a, p) -> update());
+        runner.fileProperty().addListener((o, a, f) -> update());
+        app.settings.onChange(s -> update());
+        update();
     }
 
-    private void show(Project p) {
-        setVisible(p != null);
-        setManaged(p != null);
-        if (p == null) return;
-        project.setText(p.name());
-        project.setTooltip(Ui.tooltip(p.type() + " project in " + p.root()));
-        run.setDisable(p.first(Kind.RUN).isEmpty());
-        build.setDisable(p.first(Kind.BUILD).isEmpty());
-        test.setDisable(p.first(Kind.TEST).isEmpty());
-    }
-
-    private void tips() {
-        tip(run, "Run", "run.run");
+    private void update() {
+        Project p = runner.projectProperty().get();
+        FileRun f = runner.fileProperty().get();
+        boolean show = p != null || f != null;
+        setVisible(show);
+        setManaged(show);
+        if (!show) return;
+        boolean projectRun = p != null && p.first(Kind.RUN).isPresent();
+        if (p != null) {
+            project.setText(p.name());
+            project.setGraphic(Ui.icon("fth-box"));
+            project.setTooltip(Ui.tooltip(p.type() + " project in " + p.root() + ". Click for all tasks."));
+        } else {
+            project.setText(f.name());
+            project.setGraphic(Ui.icon("fth-file"));
+            project.setTooltip(Ui.tooltip("No project here, so the buttons work on the open file."));
+        }
+        for (Button b : new Button[]{build, test, stop}) {
+            b.setVisible(p != null);
+            b.setManaged(p != null);
+        }
+        run.setDisable(!projectRun && f == null);
+        build.setDisable(p == null || p.first(Kind.BUILD).isEmpty());
+        test.setDisable(p == null || p.first(Kind.TEST).isEmpty());
+        String what = projectRun ? p.first(Kind.RUN).orElseThrow().display() : f != null ? f.name() : "";
+        tip(run, "Run " + what, "run.run");
         tip(build, "Build", "run.build");
         tip(test, "Test", "run.test");
         tip(stop, "Stop", "run.stop");
@@ -73,16 +89,20 @@ public final class RunBar extends HBox {
 
     private void menu() {
         Project p = runner.projectProperty().get();
-        if (p == null) return;
+        FileRun f = runner.fileProperty().get();
         ContextMenu menu = new ContextMenu();
-        runner.lastTask().ifPresent(t -> {
-            menu.getItems().add(Ui.menuItem("Again: " + t.display(), "fth-rotate-ccw", runner::again));
-            menu.getItems().add(new SeparatorMenuItem());
-        });
-        for (PaletteItem i : runner.items(p)) {
-            MenuItem m = Ui.menuItem(i.title() + "   " + i.subtitle().replaceFirst("  ·  .*$", ""), i.icon(), i.action());
-            menu.getItems().add(m);
+        if (f != null) {
+            String keys = app.commands.displayShortcut("file.run");
+            menu.getItems().add(Ui.menuItem("Run " + f.name() + (keys.isEmpty() ? "" : "   " + keys), "fth-play", f.action()));
         }
-        menu.show(project, Side.BOTTOM, 0, 4);
+        if (p != null) {
+            runner.lastTask().ifPresent(t -> menu.getItems().add(Ui.menuItem("Again: " + t.display(), "fth-rotate-ccw", runner::again)));
+            if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
+            for (PaletteItem i : runner.items(p)) {
+                MenuItem m = Ui.menuItem(i.title() + "   " + i.subtitle().replaceFirst("  ·  .*$", ""), i.icon(), i.action());
+                menu.getItems().add(m);
+            }
+        }
+        if (!menu.getItems().isEmpty()) menu.show(project, Side.BOTTOM, 0, 4);
     }
 }

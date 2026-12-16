@@ -32,6 +32,8 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
@@ -89,6 +91,8 @@ public final class MainWindow extends StackPane implements Workspace {
     private final Node[] lastFocus = new Node[2];
 
     private final VBox center = new VBox();
+    /** Zeigt beim Ziehen eines Tabs, in welcher Haelfte er landet. */
+    private final Region dropZone = new Region();
     private final ToastLayer toasts = new ToastLayer();
     private final CommandPalette palette = new CommandPalette();
     private final TabStrip strip;
@@ -134,7 +138,7 @@ public final class MainWindow extends StackPane implements Workspace {
         searchButton = Ui.iconButton("fth-search", "Search in project", () -> showLeft(Left.SEARCH, true));
         gitButton = Ui.iconButton("fth-git-branch", "Git", () -> app.commands.run("git.panel"));
 
-        strip = new TabStrip(tabs, active, this::closeTab, this::tabMenu,
+        strip = new TabStrip(tabs, active, this::closeTab, this::tabMenu, new TabDrop(),
                 Ui.iconButton("fth-plus", "New terminal", () -> openTerminal(null, null)), shellMenuButton(),
                 new RunBar(app, runner));
         for (int i = 0; i < panes.length; i++) {
@@ -158,7 +162,11 @@ public final class MainWindow extends StackPane implements Workspace {
         root.setTop(strip);
         root.setLeft(rail());
         setAlignment(toasts, Pos.BOTTOM_RIGHT);
-        getChildren().addAll(root, toasts, palette);
+        dropZone.getStyleClass().add("drop-zone");
+        dropZone.setManaged(false);
+        dropZone.setMouseTransparent(true);
+        dropZone.setVisible(false);
+        getChildren().addAll(root, dropZone, toasts, palette);
 
         active.addListener((o, before, now) -> switchTab(now));
         directory.addListener((o, before, now) -> runner.refresh(now));
@@ -485,6 +493,7 @@ public final class MainWindow extends StackPane implements Workspace {
     private void activated(GimbalTab now, boolean fresh) {
         recent.remove(now);
         recent.addFirst(now);
+        runner.setFile(now instanceof EditorTab e && e.canRun() ? new Runner.FileRun(Texts.name(e.file()), e::run) : null);
         if (now instanceof TerminalTab t) lastTerminal = t;
         else if (fresh) Ui.reveal(now.content(), 8, 0);
         now.directory().ifPresent(this::setDirectory);
@@ -624,6 +633,86 @@ public final class MainWindow extends StackPane implements Workspace {
         else active.set(tab);
     }
 
+    /** Ziehen und Ablegen von Tabs auf eine Haelfte der Ansicht. */
+    private final class TabDrop implements TabStrip.DropTarget {
+        @Override
+        public void over(GimbalTab tab, double x, double y) {
+            int side = dropSide(x, y);
+            if (side < 0) {
+                dropZone.setVisible(false);
+                return;
+            }
+            Bounds area = split.localToScene(split.getLayoutBounds());
+            Bounds b = splitOn ? panes[side].localToScene(panes[side].getLayoutBounds())
+                    : new BoundingBox(area.getMinX() + side * area.getWidth() / 2, area.getMinY(), area.getWidth() / 2, area.getHeight());
+            Bounds local = sceneToLocal(b);
+            dropZone.resizeRelocate(local.getMinX(), local.getMinY(), local.getWidth(), local.getHeight());
+            dropZone.setVisible(true);
+        }
+
+        @Override
+        public void drop(GimbalTab tab, GimbalTab previous, double x, double y) {
+            dropZone.setVisible(false);
+            int side = dropSide(x, y);
+            if (side < 0 || !tabs.contains(tab)) return;
+            // Das Anklicken hat den Tab schon in die aktive Haelfte geholt; dort gehoert wieder der vorige hin.
+            if (previous != null && previous != tab && tabs.contains(previous) && paneOf(previous) < 0 && shown[focused] == tab) {
+                tab.onHidden();
+                show(focused, previous);
+            }
+            placeTab(tab, side);
+        }
+
+        @Override
+        public void cancel() {
+            dropZone.setVisible(false);
+        }
+    }
+
+    /** 0 = linke, 1 = rechte Haelfte, -1 = nicht ueber dem Inhalt. */
+    private int dropSide(double x, double y) {
+        Bounds area = split.localToScene(split.getLayoutBounds());
+        if (!area.contains(x, y)) return -1;
+        double middle = splitOn ? panes[0].localToScene(panes[0].getLayoutBounds()).getMaxX() : area.getMinX() + area.getWidth() / 2;
+        return x < middle ? 0 : 1;
+    }
+
+    /** Legt den Tab in eine Haelfte und teilt die Ansicht, wenn noetig. Danach hat er den Fokus. */
+    public void placeTab(GimbalTab tab, int side) {
+        if (!tabs.contains(tab)) return;
+        if (!splitOn) {
+            GimbalTab other = tab == shown[0] ? recentHidden().orElse(null) : shown[0];
+            if (other == null) {
+                openTab(tab);
+                return;
+            }
+            splitOn = true;
+            split.getItems().setAll(panes[0], panes[1]);
+            split.setDividerPositions(0.5);
+            show(1 - side, other);
+            show(side, tab);
+            other.onShown();
+            focused = side;
+            markFocus();
+            if (active.get() == tab) activated(tab, false);
+            else active.set(tab);
+            return;
+        }
+        int from = paneOf(tab);
+        if (from == side) {
+            focusPane(side);
+        } else if (from >= 0) {
+            toOtherSide(tab);
+        } else {
+            if (shown[side] != null) shown[side].onHidden();
+            show(side, tab);
+            focused = side;
+            markFocus();
+            if (active.get() == tab) activated(tab, true);
+            else active.set(tab);
+        }
+    }
+
     private void cycle(int by) {
         if (tabs.isEmpty()) return;
         int i = Math.max(0, tabs.indexOf(active.get()));
@@ -676,20 +765,12 @@ public final class MainWindow extends StackPane implements Workspace {
         if (i < 0) return; // hat sich waehrend der Rueckfrage selbst beendet
         recent.remove(tab);
         int pane = paneOf(tab);
-        if (pane >= 0) {
-            GimbalTab other = splitOn ? shown[1 - pane] : null;
-            GimbalTab next = neighbour(i, tab, other);
-            if (next == null && splitOn) {
-                focused = 1 - pane; // die andere Haelfte bleibt
-                unsplit();
-            } else if (pane == focused) {
-                active.set(next);
-            } else {
-                tab.onHidden();
-                show(pane, next);
-                next.onShown();
-                if (active.get() != null) active.get().onShown();
-            }
+        if (pane >= 0 && splitOn) {
+            // Schliesst man den Tab einer Haelfte, endet die Teilung; die andere Haelfte bleibt.
+            focused = 1 - pane;
+            unsplit();
+        } else if (pane >= 0) {
+            active.set(neighbour(i, tab, null));
         }
         tabs.remove(tab);
         if (lastTerminal == tab) lastTerminal = null;

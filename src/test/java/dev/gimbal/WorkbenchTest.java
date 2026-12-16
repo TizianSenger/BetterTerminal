@@ -92,6 +92,28 @@ class WorkbenchTest {
     }
 
     @Test
+    void shortcutsPageIsGroupedAndFilters() throws Exception {
+        Fx.run(() -> {
+            app.commands.run("settings.open");
+            ((dev.gimbal.settings.SettingsTab) active()).select("Shortcuts");
+        });
+        Fx.run(() -> {
+            javafx.scene.Node page = active().content();
+            var chips = page.lookupAll(".key-chip").stream().map(n -> ((javafx.scene.control.Button) n).getText()).toList();
+            assertTrue(chips.containsAll(java.util.List.of("Find and open", "Tabs and layout", "Editing", "Code", "Run and test", "Terminal")), chips.toString());
+            assertFalse(chips.contains("Extensions"), "alles Eingebaute hat einen eigenen Abschnitt");
+            String text = TestApp.text(page);
+            assertTrue(text.contains("Rename symbol"), "ohne Praefix Code:");
+            assertTrue(text.contains("Only in the editor"));
+            page.lookupAll(".key-chip").forEach(n -> ((javafx.scene.control.Button) n).fire()); // springen wirft nicht
+            ((javafx.scene.control.TextField) page.lookup(".keys-filter")).setText("rename");
+            var visible = page.lookupAll(".section-title").stream()
+                    .filter(n -> n.getParent().isVisible()).map(n -> ((javafx.scene.control.Label) n).getText()).toList();
+            assertEquals(java.util.List.of("Code", "All shortcuts"), visible);
+        });
+    }
+
+    @Test
     void searchesTheProjectAndOpensAHit() throws Exception {
         file("src/Gast.java", "class Gast {\n    String name;\n    void begruessen() { name = \"nadel\"; }\n}\n");
         file("src/Sonst.java", "class Sonst {}\n");
@@ -189,13 +211,83 @@ class WorkbenchTest {
             assertEquals(tabA, window.besideTab().orElseThrow(), "die Haelften haben getauscht");
 
             window.closeTab(tabA);
-            assertTrue(window.isSplit(), "nebenan rueckt ein anderer Tab nach");
-            assertInstanceOf(HomeTab.class, window.besideTab().orElseThrow());
-
-            app.commands.run("view.split");
-            assertFalse(window.isSplit());
+            assertFalse(window.isSplit(), "mit dem Tab einer Haelfte endet die Teilung");
             assertEquals(tabB, active());
             assertTrue(window.besideTab().isEmpty());
+
+            app.commands.run("view.split");
+            assertTrue(window.isSplit());
+            app.commands.run("view.split");
+            assertFalse(window.isSplit());
+        });
+    }
+
+    @Test
+    void dragsTabsIntoAHalf() throws Exception {
+        Path a = file("links.txt", "L\n");
+        Path b = file("rechts.txt", "R\n");
+        Fx.run(() -> window.openFile(a));
+        Fx.run(() -> window.openFile(b));
+        GimbalTab[] t = new GimbalTab[2];
+        Fx.run(() -> {
+            t[1] = active();
+            t[0] = window.tabs().stream().filter(x -> x.titleProperty().get().startsWith("links")).findFirst().orElseThrow();
+            // links.txt ist verdeckt und wird in die rechte Haelfte gezogen
+            drag("links.txt", 0.75);
+            assertTrue(window.isSplit());
+            assertEquals(t[0], active(), "der gezogene Tab hat den Fokus");
+            assertEquals(t[1], window.besideTab().orElseThrow(), "links bleibt, was vorher offen war");
+            assertFalse(window.lookup(".drop-zone").isVisible());
+
+            // rechts.txt von links nach rechts: die Haelften tauschen
+            drag("rechts.txt", 0.9);
+            assertEquals(t[1], active());
+            assertEquals(t[0], window.besideTab().orElseThrow());
+
+            // Ablegen auf der eigenen Haelfte aendert nichts
+            drag("rechts.txt", 0.9);
+            assertEquals(t[1], active());
+            assertEquals(t[0], window.besideTab().orElseThrow());
+        });
+    }
+
+    /** Zieht den Tab aus der Leiste und laesst ihn bei diesem Anteil der Breite ueber dem Inhalt los. */
+    private static void drag(String title, double atWidth) {
+        javafx.scene.Node header = window.lookupAll(".tab").stream()
+                .filter(n -> TestApp.text(n).contains(title)).findFirst().orElseThrow();
+        javafx.geometry.Bounds h = header.localToScene(header.getLayoutBounds());
+        javafx.scene.Node area = window.lookup(".content-split");
+        javafx.geometry.Bounds c = area.localToScene(area.getLayoutBounds());
+        double x = c.getMinX() + c.getWidth() * atWidth;
+        double y = c.getMinY() + c.getHeight() / 2;
+        Event.fireEvent(header, mouse(javafx.scene.input.MouseEvent.MOUSE_PRESSED, h.getCenterX(), h.getCenterY()));
+        Event.fireEvent(header, mouse(javafx.scene.input.MouseEvent.MOUSE_DRAGGED, x, y));
+        assertTrue(window.lookup(".drop-zone").isVisible(), "Ziel wird angezeigt");
+        Event.fireEvent(header, mouse(javafx.scene.input.MouseEvent.MOUSE_RELEASED, x, y));
+    }
+
+    private static javafx.scene.input.MouseEvent mouse(javafx.event.EventType<javafx.scene.input.MouseEvent> type, double x, double y) {
+        return new javafx.scene.input.MouseEvent(type, x, y, x, y, javafx.scene.input.MouseButton.PRIMARY, 1,
+                false, false, false, false, true, false, false, false, false, false, null);
+    }
+
+    @Test
+    void runsASingleFileWithoutProject() throws Exception {
+        assumeNode();
+        Path f = file("solo/hallo.js", "console.log('hallo')\n");
+        Fx.run(() -> window.openFile(f));
+        Fx.await("Datei statt Projekt", 10, () -> window.runner().fileProperty().get() != null
+                && window.runner().projectProperty().get() == null);
+        Fx.run(() -> {
+            assertEquals("hallo.js", window.runner().fileProperty().get().name());
+            assertTrue(window.lookup(".run-bar").isVisible(), "Play-Knopf auch ohne Projekt");
+        });
+        RunResult before = app.lastRun.get();
+        Fx.run(() -> app.commands.run("run.run"));
+        Fx.await("Datei gelaufen", 90, () -> app.lastRun.get() != before && app.lastRun.get().exitCode() == 0);
+        Fx.run(() -> {
+            window.openTab(new HomeTab(app));
+            assertNull(window.runner().fileProperty().get(), "Startseite hat nichts zu starten");
         });
     }
 

@@ -68,6 +68,9 @@ Im Terminal sucht `Ctrl+Shift+F` in der Ausgabe. Dort hat das Terminal Vorrang.
 | Teilen / wieder zusammenlegen | `Alt+Shift+D` |
 | In die andere Hälfte wechseln | `F6` oder Klick |
 | Tab in die andere Hälfte schieben | `Alt+Shift+M` oder Rechtsklick auf den Tab |
+| Tab in eine Hälfte legen | Tab aus der Leiste nach unten auf die linke oder rechte Hälfte ziehen |
+
+Beim Ziehen zeigt eine farbige Fläche, wo der Tab landet. Ist die Ansicht noch nicht geteilt, teilt sie sich dabei. Schließt du den Tab einer Hälfte, wird die Ansicht wieder eins.
 
 Beide Hälften teilen sich die Tab-Leiste. Der Tab mit dem Fokus ist wie gewohnt hervorgehoben, der in der anderen Hälfte hat oben eine graue Linie. Ein Klick auf einen Tab zeigt ihn in der Hälfte, in der du gerade arbeitest. Die Trennlinie lässt sich ziehen.
 

@@ -5,6 +5,7 @@ import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.run.ProjectDetector.Project;
 import dev.gimbal.run.ProjectTask.Kind;
+import dev.gimbal.terminal.Installed;
 import dev.gimbal.terminal.RunResult;
 import dev.gimbal.terminal.TerminalTab;
 import dev.gimbal.ui.PaletteItem;
@@ -26,6 +27,7 @@ public final class Runner {
     private final AppContext app;
     private final ReadOnlyObjectWrapper<Project> project = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyBooleanWrapper running = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyObjectWrapper<FileRun> file = new ReadOnlyObjectWrapper<>();
     private final ChangeListener<Boolean> busyListener = (o, a, b) -> running.set(b);
     private long detection;
     private ProjectTask last;
@@ -47,19 +49,28 @@ public final class Runner {
 
     public ReadOnlyObjectProperty<Project> projectProperty() { return project.getReadOnlyProperty(); }
 
+    /** Die Datei im Editor, die sich auch ohne Projekt starten laesst. */
+    public record FileRun(String name, Runnable action) {}
+
+    /** @param run null, wenn der aktive Tab nichts zu starten hat */
+    public void setFile(FileRun run) { file.set(run); }
+
+    public ReadOnlyObjectProperty<FileRun> fileProperty() { return file.getReadOnlyProperty(); }
+
     /** True, solange die zuletzt gestartete Aufgabe laeuft. */
     public ReadOnlyBooleanProperty runningProperty() { return running.getReadOnlyProperty(); }
 
     public Optional<ProjectTask> lastTask() { return Optional.ofNullable(last); }
 
+    /** Startet die Aufgabe des Projekts; fehlt ein Startbefehl, wird die offene Datei gestartet. */
     public void run(Kind kind) {
         Project p = project.get();
-        if (p == null) {
+        Optional<ProjectTask> task = p == null ? Optional.empty() : p.first(kind);
+        if (task.isEmpty() && kind == Kind.RUN && file.get() != null) {
+            file.get().action().run();
+        } else if (p == null) {
             app.workspace().toast(NO_PROJECT, Tone.INFO);
-            return;
-        }
-        Optional<ProjectTask> task = p.first(kind);
-        if (task.isPresent()) {
+        } else if (task.isPresent()) {
             start(task.get());
         } else {
             app.workspace().toast("This " + p.type() + " project has no " + kind.name().toLowerCase(Locale.ROOT)
@@ -94,6 +105,13 @@ public final class Runner {
 
     public void start(ProjectTask task) {
         if (!app.workspace().saveAll()) return;
+        Async.run(() -> Installed.problem(task.display()), problem -> {
+            if (problem.isPresent()) app.workspace().toast(problem.get(), Tone.WARNING);
+            else launch(task);
+        });
+    }
+
+    private void launch(ProjectTask task) {
         last = task;
         pending = task;
         if (terminal != null) terminal.busyProperty().removeListener(busyListener);

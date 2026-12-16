@@ -37,18 +37,30 @@ final class TabStrip extends HBox {
     private final ObjectProperty<GimbalTab> active;
     private final Consumer<GimbalTab> onClose;
     private final Function<GimbalTab, ContextMenu> menu;
+    private final DropTarget target;
     private GimbalTab beside;
+
+    /** Wohin ein Tab gezogen wird, wenn er die Leiste nach unten verlaesst. Koordinaten in der Szene. */
+    interface DropTarget {
+        void over(GimbalTab tab, double sceneX, double sceneY);
+
+        /** @param previous der Tab, der vor dem Anklicken aktiv war */
+        void drop(GimbalTab tab, GimbalTab previous, double sceneX, double sceneY);
+
+        void cancel();
+    }
     private final HBox row = new HBox();
     private final ScrollPane scroll = new ScrollPane(row);
     private final HBox trailing;
     private final Map<GimbalTab, Header> headers = new LinkedHashMap<>();
 
     TabStrip(ObservableList<GimbalTab> tabs, ObjectProperty<GimbalTab> active, Consumer<GimbalTab> onClose,
-             Function<GimbalTab, ContextMenu> menu, Node... trailing) {
+             Function<GimbalTab, ContextMenu> menu, DropTarget target, Node... trailing) {
         this.tabs = tabs;
         this.active = active;
         this.onClose = onClose;
         this.menu = menu;
+        this.target = target;
         this.trailing = new HBox(trailing);
         this.trailing.setAlignment(Pos.CENTER);
         this.trailing.setMinWidth(USE_PREF_SIZE);
@@ -134,6 +146,8 @@ final class TabStrip extends HBox {
         private final Label title = new Label();
         private final Button close;
         private boolean current;
+        private GimbalTab previous;
+        private boolean outside;
 
         Header(GimbalTab tab) {
             super(7);
@@ -175,7 +189,15 @@ final class TabStrip extends HBox {
             installTip(tip);
 
             setOnMousePressed(e -> {
-                if (e.getButton() == MouseButton.PRIMARY) active.set(tab);
+                if (e.getButton() != MouseButton.PRIMARY) return;
+                previous = active.get();
+                outside = false;
+                active.set(tab);
+            });
+            setOnMouseReleased(e -> {
+                if (!outside) return;
+                outside = false;
+                target.drop(tab, previous, e.getSceneX(), e.getSceneY());
             });
             setOnMouseClicked(e -> {
                 if (e.getButton() == MouseButton.MIDDLE) onClose.accept(tab);
@@ -186,7 +208,16 @@ final class TabStrip extends HBox {
                 e.consume();
             });
             setOnMouseDragged(e -> {
-                if (e.getButton() == MouseButton.PRIMARY) reorder(row.sceneToLocal(e.getSceneX(), e.getSceneY()).getX());
+                if (e.getButton() != MouseButton.PRIMARY) return;
+                // Unterhalb der Leiste: in eine Haelfte der Ansicht ziehen, sonst innerhalb der Leiste sortieren
+                if (e.getSceneY() > TabStrip.this.localToScene(TabStrip.this.getLayoutBounds()).getMaxY() + 6) {
+                    outside = true;
+                    target.over(tab, e.getSceneX(), e.getSceneY());
+                } else {
+                    if (outside) target.cancel();
+                    outside = false;
+                    reorder(row.sceneToLocal(e.getSceneX(), e.getSceneY()).getX());
+                }
             });
         }
 

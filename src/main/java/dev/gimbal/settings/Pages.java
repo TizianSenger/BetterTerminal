@@ -45,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /** Die eingebauten Einstellungsseiten. */
 public final class Pages {
@@ -373,24 +374,50 @@ public final class Pages {
 
     // ---------------------------------------------------------------- Tastenkuerzel
 
+    /** Abschnitt der Kuerzel-Seite; welche Befehle hineingehoeren, entscheidet ihre id. */
+    private record KeyGroup(String title, Predicate<String> ids) {}
+
+    private static final List<KeyGroup> KEY_GROUPS = List.of(
+            new KeyGroup("Find and open", id -> id.startsWith("palette.") || id.startsWith("search.")
+                    || List.of("file.find", "home.open", "settings.open").contains(id)),
+            new KeyGroup("Tabs and layout", id -> id.startsWith("tab.") || id.startsWith("view.")
+                    || List.of("explorer.toggle", "git.panel", "problems.toggle").contains(id)),
+            new KeyGroup("Editing", id -> id.startsWith("editor.")),
+            new KeyGroup("Code", id -> id.startsWith("code.")),
+            new KeyGroup("Run and test", id -> id.startsWith("run.") || "file.run".equals(id)),
+            new KeyGroup("Git", id -> id.startsWith("git.")),
+            new KeyGroup("Terminal", id -> id.startsWith("terminal.") || id.startsWith("shell.")),
+            new KeyGroup("Font size", id -> id.startsWith("font.")),
+            new KeyGroup("Extensions", id -> true));
+
     public static Node keys(AppContext app) {
         Form f = new Form(app.settings, "Shortcuts",
-                "Click a shortcut and press the new combination. Backspace removes it, Esc cancels. "
-                        + "Editor and terminal shortcuts only apply there and win over the general ones.");
+                "Click a shortcut and press the new combination. Backspace removes it, Esc cancels.");
         TextField filter = new TextField();
         filter.setPromptText("Filter, e.g. rename or F2");
         filter.getStyleClass().add("keys-filter");
-        f.add(filter);
+        FlowPane jump = new FlowPane(4, 4);
+        jump.getStyleClass().add("key-jump");
+        f.add(new VBox(10, filter, jump));
+
         Map<Node, String> searchable = new LinkedHashMap<>();
-        for (AppCommand.Scope scope : AppCommand.Scope.values()) {
+        Map<Node, List<Node>> sections = new LinkedHashMap<>();
+        List<AppCommand> left = new ArrayList<>(app.commands.all());
+        for (KeyGroup g : KEY_GROUPS) {
             List<Node> rows = new ArrayList<>();
-            for (AppCommand c : app.commands.all()) {
-                if (c.scope() != scope) continue;
-                Node row = Form.row(c.title(), "", keyControls(app, c));
+            for (AppCommand c : List.copyOf(left)) {
+                if (!g.ids().test(c.id())) continue;
+                left.remove(c);
+                Node row = Form.row(shortTitle(c.title()), scopeHint(c.scope()), keyControls(app, c));
                 rows.add(row);
                 searchable.put(row, c.title() + " " + c.id());
             }
-            if (!rows.isEmpty()) f.section(scope.title(), rows.toArray(Node[]::new));
+            if (rows.isEmpty()) continue;
+            f.section(g.title(), rows.toArray(Node[]::new));
+            Node section = f.getChildren().get(f.getChildren().size() - 1);
+            sections.put(section, rows);
+            Button chip = Ui.button(g.title(), null, () -> scrollTo(section), "flat", "key-chip");
+            jump.getChildren().add(chip);
         }
         f.section("All shortcuts", Form.row("Back to the defaults", "Removes every custom shortcut",
                 Ui.button("Reset all", "fth-rotate-ccw", () -> app.settings.update(s -> s.keybindings.clear()))));
@@ -402,8 +429,40 @@ public final class Pages {
                 row.setVisible(show);
                 row.setManaged(show);
             });
+            sections.forEach((section, rows) -> {
+                boolean any = rows.stream().anyMatch(Node::isVisible);
+                section.setVisible(any);
+                section.setManaged(any);
+            });
         });
         return f;
+    }
+
+    /** "Code: rename symbol" steht im Abschnitt Code, also reicht "Rename symbol". */
+    static String shortTitle(String title) {
+        String t = title.replaceFirst("^[A-Z][a-z]+: ", "");
+        return t.isEmpty() ? title : Character.toUpperCase(t.charAt(0)) + t.substring(1);
+    }
+
+    private static String scopeHint(AppCommand.Scope scope) {
+        return switch (scope) {
+            case GLOBAL -> "";
+            case EDITOR -> "Only in the editor";
+            case TERMINAL -> "Only in the terminal";
+        };
+    }
+
+    /** Scrollt die Einstellungsseite so, dass der Abschnitt oben steht. */
+    private static void scrollTo(Node section) {
+        javafx.scene.control.ScrollPane scroll = null;
+        for (Node n = section.getParent(); n != null && scroll == null; n = n.getParent()) {
+            if (n instanceof javafx.scene.control.ScrollPane s) scroll = s;
+        }
+        if (scroll == null || scroll.getContent() == null) return;
+        double contentHeight = scroll.getContent().getLayoutBounds().getHeight();
+        double view = scroll.getViewportBounds().getHeight();
+        double y = scroll.getContent().sceneToLocal(section.localToScene(0, 0)).getY();
+        if (contentHeight > view) scroll.setVvalue(Math.min(1, Math.max(0, (y - 8) / (contentHeight - view))));
     }
 
     /** Knopf fuer das Kuerzel und, wenn es vom Standard abweicht, einer zum Zuruecksetzen. */
