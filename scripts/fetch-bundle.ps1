@@ -8,7 +8,7 @@ function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlag
 $bundle = '.cache\bundle'
 if (Test-Path $bundle) { Remove-Item -Recurse -Force $bundle }
 # Version, Adresse und Pruefsumme stehen nur in JavaServer.java
-$source = Get-Content -Raw src\main\java\dev\nox\lsp\JavaServer.java
+$source = Get-Content -Raw src\main\java\dev\gimbal\lsp\JavaServer.java
 $version = [regex]::Match($source, 'VERSION = "([^"]+)"').Groups[1].Value
 $file = [regex]::Match($source, 'jdt-language-server-[^"]+\.tar\.gz').Value
 $sha = [regex]::Match($source, 'SHA256 = "([0-9a-f]{64})"').Groups[1].Value

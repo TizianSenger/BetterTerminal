@@ -1,0 +1,443 @@
+package dev.gimbal.settings;
+
+import dev.gimbal.core.AppCommand;
+import dev.gimbal.core.Async;
+import dev.gimbal.core.CommandRegistry;
+import dev.gimbal.core.Settings;
+import dev.gimbal.core.Settings.CursorStyle;
+import dev.gimbal.core.Settings.PromptStyle;
+import dev.gimbal.ext.AppContext;
+import dev.gimbal.ext.Workspace.Tone;
+import dev.gimbal.git.GitPrompt;
+import dev.gimbal.git.GitSegment;
+import dev.gimbal.git.GitStatus;
+import dev.gimbal.lsp.JavaServer;
+import dev.gimbal.lsp.ServerSpec;
+import dev.gimbal.terminal.ShellProfile;
+import dev.gimbal.theme.Theme;
+import dev.gimbal.ui.Ui;
+import dev.gimbal.weather.PlacePicker;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
+import javafx.stage.DirectoryChooser;
+
+import java.io.File;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+/** Die eingebauten Einstellungsseiten. */
+public final class Pages {
+    private Pages() {}
+
+    // ---------------------------------------------------------------- Aussehen
+
+    public static Node appearance(AppContext app) {
+        Form f = new Form(app.settings, "Appearance", "Changes apply immediately.");
+        FlowPane themes = new FlowPane(14, 14);
+        Runnable[] render = new Runnable[1];
+        render[0] = () -> {
+            themes.getChildren().clear();
+            for (Theme t : app.themes.all()) {
+                themes.getChildren().add(themeCard(t, t == app.themes.current(), () -> {
+                    app.settings.update(s -> s.appearance.theme = t.id());
+                    render[0].run();
+                }));
+            }
+        };
+        render[0].run();
+        f.add(new VBox(10, Ui.label("Theme", "section-title"), themes));
+        f.section("Custom themes", Form.row("Themes folder",
+                "Put a JSON file modeled on the built-in themes into " + app.dirs.themes() + ".",
+                new HBox(8, Ui.button("Open folder", "fth-folder", () -> app.workspace().openUrl(app.dirs.themes().toUri().toString())),
+                        Ui.button("Reload", "fth-refresh-cw", () -> {
+                            app.themes.loadUserThemes(app.dirs.themes());
+                            render[0].run();
+                        }))));
+        f.section("Motion", f.toggle("Animations", "Transitions, sky and weather icons",
+                s -> s.appearance.animations, (s, v) -> s.appearance.animations = v));
+        f.section("Start", f.toggle("Start with the home page", "Otherwise a terminal opens right away",
+                s -> s.window.openHomeOnStart, (s, v) -> s.window.openHomeOnStart = v));
+        return f;
+    }
+
+    /** Kleine Vorschau in den Farben des Themes. */
+    private static Node themeCard(Theme t, boolean active, Runnable choose) {
+        VBox sample = new VBox(5);
+        sample.setStyle("-fx-background-color:" + t.bg() + ";-fx-background-radius:8 8 0 0;-fx-padding:12 14 12 14;");
+        sample.getChildren().addAll(
+                sampleLine(t.ansi().get(2), "~/project ", t.accent(), "main"),
+                sampleLine(t.ansi().get(4), "git ", t.text(), "status"),
+                sampleLine(t.ansi().get(3), "3 changed ", t.ansi().get(1), "1 deleted"));
+        HBox dots = new HBox(5);
+        for (int i = 1; i < 7; i++) dots.getChildren().add(new Circle(4.5, Color.web(t.ansi().get(i))));
+        Label name = new Label(t.name());
+        name.setStyle("-fx-text-fill:" + t.text() + ";-fx-font-weight:bold;");
+        HBox foot = new HBox(8, name, Ui.spacer(), dots);
+        foot.setAlignment(Pos.CENTER_LEFT);
+        foot.setStyle("-fx-background-color:" + t.raised() + ";-fx-background-radius:0 0 8 8;-fx-padding:9 14 9 14;");
+        Button card = new Button();
+        card.setGraphic(new VBox(sample, foot));
+        card.getStyleClass().add("theme-card");
+        if (active) card.getStyleClass().add("active");
+        card.setAccessibleText("Theme " + t.name());
+        card.setOnAction(e -> choose.run());
+        sample.setPrefWidth(218);
+        return card;
+    }
+
+    private static Node sampleLine(String c1, String t1, String c2, String t2) {
+        Label a = new Label(t1);
+        Label b = new Label(t2);
+        a.setStyle("-fx-font-family:'Cascadia Mono';-fx-font-size:12px;-fx-text-fill:" + c1 + ";");
+        b.setStyle("-fx-font-family:'Cascadia Mono';-fx-font-size:12px;-fx-text-fill:" + c2 + ";");
+        return new HBox(a, b);
+    }
+
+    // ---------------------------------------------------------------- Terminal
+
+    public static Node terminal(AppContext app) {
+        Form f = new Form(app.settings, "Terminal", "Font, cursor and behavior.");
+        VBox fontHolder = new VBox();
+        String current = app.prefs().terminal.fontFamily;
+        fontHolder.getStyleClass().add("settings-plain");
+        fontHolder.getChildren().add(Form.row("Font", "", Ui.label(current)));
+        Async.run(Pages::monospacedFonts, fonts -> {
+            List<String> all = new ArrayList<>(fonts);
+            if (!all.contains(current)) all.add(0, current);
+            fontHolder.getChildren().setAll(f.choice("Font", "Monospaced fonts, also used by the editor", all, x -> x,
+                    s -> s.terminal.fontFamily, (s, v) -> s.terminal.fontFamily = v));
+        });
+        List<ShellProfile> shells = app.shells.all();
+        f.section("Display", fontHolder,
+                f.slider("Font size", "Also with Ctrl+Plus and Ctrl+Minus", 8, 32, 1, v -> (int) v + " px",
+                        s -> s.terminal.fontSize, (s, v) -> s.terminal.fontSize = v),
+                f.slider("Line height", "", 1, 1.8, 0.05, v -> String.format("%.2f", v),
+                        s -> s.terminal.lineHeight, (s, v) -> s.terminal.lineHeight = v),
+                f.segmented("Cursor", "Programs like vim can change it themselves", List.of(CursorStyle.values()), c -> switch (c) {
+                    case BAR -> "Bar";
+                    case BLOCK -> "Block";
+                    case UNDERLINE -> "Underline";
+                }, s -> s.terminal.cursorStyle, (s, v) -> s.terminal.cursorStyle = v),
+                f.toggle("Blinking cursor", "", s -> s.terminal.cursorBlink, (s, v) -> s.terminal.cursorBlink = v));
+        f.section("Shell",
+                f.choice("Default shell", "For new tabs", shells, ShellProfile::name,
+                        s -> app.shells.resolve(s.terminal.defaultShell), (s, v) -> s.terminal.defaultShell = v.id()),
+                f.text("Start folder", "For the first terminal", System.getProperty("user.home"),
+                        s -> s.terminal.startDirectory, (s, v) -> s.terminal.startDirectory = v),
+                f.slider("History", "Lines to scroll back, applies to new tabs", 1000, 100_000, 1000,
+                        v -> String.format("%,d", (int) v), s -> s.terminal.scrollback, (s, v) -> s.terminal.scrollback = v.intValue()));
+        f.section("Behavior",
+                f.toggle("Copy on select", "", s -> s.terminal.copyOnSelect, (s, v) -> s.terminal.copyOnSelect = v),
+                f.toggle("Ask before pasting multiple lines", "Protects against accidentally run commands",
+                        s -> s.terminal.warnOnMultilinePaste, (s, v) -> s.terminal.warnOnMultilinePaste = v),
+                f.slider("Notify about long commands", "When a command finishes in the background", 0, 120, 5,
+                        v -> v == 0 ? "Off" : "after " + (int) v + " s",
+                        s -> s.terminal.notifyAfterSeconds, (s, v) -> s.terminal.notifyAfterSeconds = v.intValue()));
+        f.section("Files",
+                f.toggle("Explorer follows the terminal", "The file tree follows every cd",
+                        s -> s.files.followTerminal, (s, v) -> s.files.followTerminal = v),
+                f.toggle("Show hidden files", "", s -> s.files.showHidden, (s, v) -> s.files.showHidden = v));
+        return f;
+    }
+
+    private static List<String> monospacedFonts() {
+        return Font.getFamilies().stream().filter(family -> {
+            Font font = Font.font(family, 14);
+            return Math.abs(width("iiii", font) - width("WWWW", font)) < 0.01;
+        }).toList();
+    }
+
+    private static double width(String s, Font f) {
+        Text t = new Text(s);
+        t.setFont(f);
+        return t.getLayoutBounds().getWidth();
+    }
+
+    // ---------------------------------------------------------------- Editor
+
+    public static Node editor(AppContext app) {
+        Form f = new Form(app.settings, "Editor", "Open a file by double-clicking it in the explorer or with Ctrl+P.");
+        f.section("Display",
+                f.slider("Font size", "", 8, 32, 1, v -> (int) v + " px", s -> s.editor.fontSize, (s, v) -> s.editor.fontSize = v),
+                f.toggle("Word wrap", "", s -> s.editor.wordWrap, (s, v) -> s.editor.wordWrap = v));
+        f.section("Typing",
+                f.slider("Indentation", "", 2, 8, 1, v -> (int) v + " characters", s -> s.editor.tabSize, (s, v) -> s.editor.tabSize = v.intValue()),
+                f.toggle("Spaces instead of tabs", "", s -> s.editor.insertSpaces, (s, v) -> s.editor.insertSpaces = v),
+                f.toggle("Close brackets automatically", "", s -> s.editor.autoCloseBrackets, (s, v) -> s.editor.autoCloseBrackets = v),
+                f.toggle("Suggestions while typing", "Ctrl+Space opens them anytime", s -> s.editor.autoComplete, (s, v) -> s.editor.autoComplete = v),
+                f.toggle("Trim trailing whitespace on save", "", s -> s.editor.trimTrailingWhitespace,
+                        (s, v) -> s.editor.trimTrailingWhitespace = v));
+        List<Node> servers = new ArrayList<>();
+        servers.add(f.toggle("Use language servers", "Error checking, completion, renaming and code actions",
+                s -> s.lsp.enabled, (s, v) -> s.lsp.enabled = v));
+        servers.add(jdkRow(app));
+        for (ServerSpec spec : app.lsp.specs()) {
+            boolean java = JavaServer.ID.equals(spec.id());
+            boolean installed = java ? app.lsp.java().installed() : spec.command().apply(app.dirs.root()).isPresent();
+            servers.add(Form.row(spec.name(), installed ? "" : java ? "Open a Java file and the editor offers to set it up."
+                    : "Install with: " + spec.installHint(), Ui.label(installed ? "Installed" : "Not installed", installed ? "row-label" : "muted")));
+        }
+        servers.add(Form.row("Trusted projects", app.prefs().lsp.trusted.isEmpty() ? "None yet." : String.join("\n", app.prefs().lsp.trusted),
+                Ui.button("Reset", null, () -> {
+                    app.settings.update(s -> s.lsp.trusted.clear());
+                    app.lsp.restart();
+                })));
+        f.section("Language servers", servers.toArray(Node[]::new));
+        f.section("Syntax colors", Form.row(app.languages.all().size() - 1 + " languages built in",
+                "Add more as JSON in " + app.dirs.languages() + " and restart.",
+                Ui.button("Open folder", "fth-folder", () -> app.workspace().openUrl(app.dirs.languages().toUri().toString()))));
+        return f;
+    }
+
+    private static Node jdkRow(AppContext app) {
+        Label path = Ui.label("", "row-label", "wrap");
+        Label info = Ui.label("", "muted", "small", "wrap");
+        Button reset = Ui.button("Automatic", null, null);
+        Runnable show = () -> {
+            String custom = app.prefs().lsp.javaHome;
+            reset.setDisable(custom.isBlank());
+            path.setText("JDK for Java projects: " + (custom.isBlank() ? "automatic" : custom));
+            String used = app.lsp.java().jdk().map(p -> "The language server runs on JDK " + JavaServer.versionOf(p) + " from " + p + ".")
+                    .orElse("No JDK of version " + JavaServer.MIN_JAVA + " or later found.");
+            int version = custom.isBlank() ? 0 : JavaServer.versionOf(Path.of(custom));
+            info.setText(version > 0 && version < JavaServer.MIN_JAVA
+                    ? "JDK " + version + " is used as the base for projects on Java " + version + ". " + used : used);
+        };
+        show.run();
+        Button choose = Ui.button("Choose folder …", null, () -> {
+            DirectoryChooser chooser = new DirectoryChooser();
+            chooser.setTitle("Choose JDK folder");
+            File dir = chooser.showDialog(path.getScene().getWindow());
+            if (dir == null) return;
+            if (JavaServer.versionOf(dir.toPath()) == 0) {
+                app.workspace().toast("That's not a JDK. Choose the folder that contains bin\\javac.exe and the file release.", Tone.WARNING);
+                return;
+            }
+            app.settings.update(s -> s.lsp.javaHome = dir.getPath());
+            app.lsp.restart();
+            show.run();
+        });
+        reset.setOnAction(e -> {
+            app.settings.update(s -> s.lsp.javaHome = "");
+            app.lsp.restart();
+            show.run();
+        });
+        HBox row = new HBox(8, new VBox(2, path, info), Ui.spacer(), choose, reset);
+        choose.setMinWidth(Region.USE_PREF_SIZE);
+        reset.setMinWidth(Region.USE_PREF_SIZE);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("settings-row");
+        return row;
+    }
+
+    // ---------------------------------------------------------------- Git
+
+    public static Node git(AppContext app) {
+        Form f = new Form(app.settings, "Git", "The terminal shows the branch and open work right after the path. Works in PowerShell and Git Bash.");
+        HBox sample = new HBox(12);
+        sample.getStyleClass().add("prompt-sample");
+        Runnable render = () -> renderSample(app, sample);
+        Runnable unsubscribe = app.settings.onChange(s -> render.run());
+        sample.sceneProperty().addListener((o, a, scene) -> {
+            if (a != null && scene == null) unsubscribe.run();
+        });
+        render.run();
+        f.add(sample);
+
+        f.section("Prompt",
+                f.toggle("Git info in the prompt", "Takes effect with the next command. Custom PowerShell prompts (oh-my-posh, posh-git) stay unchanged.",
+                        s -> s.git.promptEnabled, (s, v) -> s.git.promptEnabled = v),
+                f.segmented("Style", "", List.of(PromptStyle.values()), b -> switch (b) {
+                    case WORDS -> "Words";
+                    case COMPACT -> "Compact";
+                    case POWERLINE -> "Powerline";
+                }, s -> s.git.promptStyle, (s, v) -> s.git.promptStyle = v),
+                f.toggle("Show zeros too", "Off: only what's open is shown", s -> s.git.showZero, (s, v) -> s.git.showZero = v));
+
+        VBox segments = new VBox();
+        segments.getStyleClass().addAll("card", "settings-card");
+        fillSegments(app, segments);
+        f.add(new VBox(10, Ui.label("Items and order", "section-title"), segments));
+
+        f.section("Updates",
+                f.toggle("Fetch automatically", "The only way to learn about new commits on the server. Doesn't touch your files.",
+                        s -> s.git.autoFetch, (s, v) -> s.git.autoFetch = v),
+                f.slider("Fetch every", "", 1, 60, 1, v -> (int) v + " min", s -> s.git.autoFetchMinutes, (s, v) -> s.git.autoFetchMinutes = v.intValue()),
+                f.slider("Check status every", "Also after every command", 1, 30, 1, v -> (int) v + " s",
+                        s -> s.git.refreshSeconds, (s, v) -> s.git.refreshSeconds = v.intValue()),
+                f.toggle("Mark changes in the explorer", "", s -> s.git.decorateExplorer, (s, v) -> s.git.decorateExplorer = v));
+        return f;
+    }
+
+    private static void renderSample(AppContext app, HBox box) {
+        List<GitStatus.Change> changes = new ArrayList<>();
+        for (int i = 0; i < 3; i++) changes.add(new GitStatus.Change("a" + i, null, '.', 'M', GitStatus.Kind.TRACKED));
+        for (int i = 0; i < 2; i++) changes.add(new GitStatus.Change("b" + i, null, 'M', '.', GitStatus.Kind.TRACKED));
+        changes.add(new GitStatus.Change("c", null, '?', '?', GitStatus.Kind.UNTRACKED));
+        GitStatus status = new GitStatus(Path.of("projekt"), "main", false, "origin/main", 2, 1, 0, "", changes);
+        Settings.Git prefs = app.prefs().git;
+        Theme theme = app.themes.current();
+        box.getChildren().setAll(sampleText("~/project", theme.ansi().get(3), null));
+        if (!prefs.promptEnabled) return;
+        boolean blocks = prefs.promptStyle == PromptStyle.POWERLINE;
+        HBox parts = new HBox(blocks ? 1 : 14);
+        for (GitPrompt.Part p : GitPrompt.parts(status, app.gitSegments, prefs, false)) {
+            String tone = GitPrompt.hex(theme, p.tone());
+            parts.getChildren().add(blocks ? sampleText(" " + p.text() + " ", theme.dark() ? "#11131a" : "#ffffff", tone) : sampleText(p.text(), tone, null));
+        }
+        box.getChildren().add(parts);
+    }
+
+    private static Label sampleText(String text, String color, String background) {
+        Label l = new Label(text);
+        l.setStyle("-fx-font-family:'Cascadia Mono';-fx-font-size:13px;-fx-text-fill:" + color + ";"
+                + (background == null ? "" : "-fx-background-color:" + background + ";"));
+        return l;
+    }
+
+    private static void fillSegments(AppContext app, VBox box) {
+        box.getChildren().clear();
+        List<GitSegment> order = GitSegment.ordered(app.gitSegments, app.prefs().git.segmentOrder);
+        for (int i = 0; i < order.size(); i++) {
+            GitSegment s = order.get(i);
+            int index = i;
+            Button up = Ui.iconButton("fth-arrow-up", "Move up", () -> move(app, box, index, -1));
+            Button down = Ui.iconButton("fth-arrow-down", "Move down", () -> move(app, box, index, 1));
+            up.setDisable(i == 0);
+            down.setDisable(i == order.size() - 1);
+            CheckBox on = new CheckBox();
+            on.getStyleClass().add("toggle");
+            on.setAccessibleText(s.label());
+            on.setSelected(!app.prefs().git.hiddenSegments.contains(s.id()));
+            on.selectedProperty().addListener((o, a, v) -> app.settings.update(x -> {
+                x.git.hiddenSegments.remove(s.id());
+                if (!v) x.git.hiddenSegments.add(s.id());
+            }));
+            Label name = Ui.label(s.label(), "row-label");
+            HBox row = new HBox(6, name, Ui.spacer(), up, down, new Region(), on);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("settings-row");
+            if (i == 0) row.getStyleClass().add("first");
+            box.getChildren().add(row);
+        }
+    }
+
+    private static void move(AppContext app, VBox box, int index, int by) {
+        List<String> ids = new ArrayList<>(GitSegment.ordered(app.gitSegments, app.prefs().git.segmentOrder).stream()
+                .map(GitSegment::id).toList());
+        Collections.swap(ids, index, index + by);
+        app.settings.update(s -> s.git.segmentOrder = ids);
+        fillSegments(app, box);
+    }
+
+    // ---------------------------------------------------------------- Wetter
+
+    public static Node weather(AppContext app) {
+        Form f = new Form(app.settings, "Weather", "Data from open-meteo.com. Only the searched place and its coordinates are sent.");
+        Label city = Ui.label("", "row-label");
+        Runnable show = () -> city.setText(app.prefs().weather.city.isBlank() ? "No location chosen yet" : app.prefs().weather.city);
+        show.run();
+        Runnable unsubscribe = app.settings.onChange(s -> show.run());
+        city.sceneProperty().addListener((o, a, scene) -> {
+            if (a != null && scene == null) unsubscribe.run();
+        });
+        VBox place = new VBox(10, city, new PlacePicker(app));
+        place.getStyleClass().add("settings-row");
+        f.section("Location", place, Form.row("Turn off weather", "Removes the location, after that no more requests are sent.",
+                Ui.button("Remove location", "fth-x", () -> app.settings.update(s -> s.weather = new Settings.Weather()))));
+        f.section("Unit", f.segmented("Temperature", "", List.of(false, true), x -> x ? "°F" : "°C",
+                s -> s.weather.fahrenheit, (s, v) -> s.weather.fahrenheit = v));
+        return f;
+    }
+
+    // ---------------------------------------------------------------- Tastenkuerzel
+
+    public static Node keys(AppContext app) {
+        Form f = new Form(app.settings, "Shortcuts",
+                "Click a shortcut and press the new combination. Backspace removes it, Esc cancels.");
+        List<Node> rows = new ArrayList<>();
+        for (AppCommand c : app.commands.all()) rows.add(Form.row(c.title(), "", keyButton(app, c)));
+        f.section("Commands", rows.toArray(Node[]::new));
+        return f;
+    }
+
+    private static Node keyButton(AppContext app, AppCommand c) {
+        Button b = new Button();
+        b.getStyleClass().add("key-button");
+        Runnable show = () -> {
+            String s = CommandRegistry.display(app.commands.shortcutOf(c));
+            b.setText(s.isEmpty() ? "None" : s);
+        };
+        show.run();
+        boolean[] capturing = {false};
+        b.setOnAction(e -> {
+            capturing[0] = true;
+            b.setText("Press a key …");
+        });
+        b.focusedProperty().addListener((o, a, focused) -> {
+            if (!focused && capturing[0]) {
+                capturing[0] = false;
+                show.run();
+            }
+        });
+        // Die Hauptfenster-Kuerzel laesst das Fenster durch, solange ein solcher Knopf aufnimmt.
+        b.getProperties().put("gimbal.capturing", capturing);
+        b.addEventFilter(KeyEvent.ANY, e -> {
+            if (!capturing[0]) return;
+            e.consume();
+            if (e.getEventType() != KeyEvent.KEY_PRESSED || e.getCode().isModifierKey()) return;
+            capturing[0] = false;
+            if (e.getCode() != KeyCode.ESCAPE) {
+                boolean remove = e.getCode() == KeyCode.BACK_SPACE && !e.isControlDown() && !e.isAltDown();
+                String combo = remove ? "" : combination(e);
+                if (combo == null) {
+                    app.workspace().toast("Please combine with Ctrl, Alt or a function key.", Tone.INFO);
+                } else {
+                    assign(app, c, combo);
+                }
+            }
+            show.run();
+        });
+        return b;
+    }
+
+    /** Null, wenn die Kombination normales Tippen blockieren wuerde. */
+    static String combination(KeyEvent e) {
+        if (!e.isControlDown() && !e.isAltDown() && !e.getCode().isFunctionKey()) return null;
+        List<KeyCombination.Modifier> mods = new ArrayList<>();
+        if (e.isControlDown()) mods.add(KeyCombination.CONTROL_DOWN);
+        if (e.isAltDown()) mods.add(KeyCombination.ALT_DOWN);
+        if (e.isShiftDown()) mods.add(KeyCombination.SHIFT_DOWN);
+        return new KeyCodeCombination(e.getCode(), mods.toArray(KeyCombination.Modifier[]::new)).getName();
+    }
+
+    private static void assign(AppContext app, AppCommand c, String combo) {
+        KeyCombination wanted = CommandRegistry.parse(combo).orElse(null);
+        for (AppCommand other : app.commands.all()) {
+            if (wanted == null || other == c) continue;
+            if (Objects.equals(CommandRegistry.parse(app.commands.shortcutOf(other)).orElse(null), wanted)) {
+                app.workspace().toast(CommandRegistry.display(combo) + " is already used by “" + other.title() + "“.", Tone.WARNING);
+                return;
+            }
+        }
+        app.settings.update(s -> s.keybindings.put(c.id(), combo));
+    }
+}

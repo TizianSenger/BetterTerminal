@@ -1,6 +1,6 @@
 # Git
 
-Nox benutzt das installierte `git` mit deiner Konfiguration, deinen Anmeldedaten und Hooks.
+Gimbal benutzt das installierte `git` mit deiner Konfiguration, deinen Anmeldedaten und Hooks.
 
 ## Infos im Prompt
 
@@ -22,24 +22,24 @@ PS C:\projekt (main)  ↑2  ↓1  1 staged  3 unstaged  1 neu
 
 Außerdem erscheinen bei Bedarf Konflikte, Stashes und ein laufender Merge oder Rebase.
 
-Unter **Einstellungen → Git** wählst du Stil, Angaben und Reihenfolge. Eigene PowerShell-Prompts wie oh-my-posh lässt Nox unverändert.
+Unter **Settings → Git** wählst du Stil, Angaben und Reihenfolge. Eigene PowerShell-Prompts wie oh-my-posh lässt Gimbal unverändert.
 
 Der Prompt zeigt den Stand, als er gezeichnet wurde. `Enter` aktualisiert ihn.
 
 ## Git-Panel
 
-`Strg+Umschalt+G` öffnet es.
+`Ctrl+Shift+G` öffnet es.
 
 - `+` und `−` neben einer Datei stagen sie oder nehmen sie zurück.
 - Ein Klick auf eine Datei zeigt den Unterschied, ein Doppelklick öffnet sie.
-- Nachricht eingeben, `Strg+Enter` erstellt den Commit.
+- Nachricht eingeben, `Ctrl+Enter` erstellt den Commit.
 - Oben: abrufen (Fetch), holen (Pull), hochladen (Push).
-- Der Branch-Name öffnet die Liste zum Wechseln und Anlegen. Schneller geht `Strg+Umschalt+B`.
-- Unten steht der Verlauf. Noch nicht hochgeladene Commits sind mit „nur lokal“ markiert.
+- Der Branch-Name öffnet die Liste zum Wechseln und Anlegen. Schneller geht `Ctrl+Shift+B`.
+- Unten steht der Verlauf. Noch nicht hochgeladene Commits sind mit „local only“ markiert.
 
 ## Automatischer Abruf
 
-Alle fünf Minuten holt Nox mit `git fetch` den Stand vom Server, damit du von neuen Commits erfährst. Deine Dateien ändert das nicht. Abschaltbar unter **Einstellungen → Git**.
+Alle fünf Minuten holt Gimbal mit `git fetch` den Stand vom Server, damit du von neuen Commits erfährst. Deine Dateien ändert das nicht. Abschaltbar unter **Settings → Git**.
 
 ## Was es nicht gibt
 

@@ -1,0 +1,139 @@
+package dev.gimbal.ui;
+
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.ParallelTransition;
+import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
+import javafx.beans.value.WritableValue;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.util.Duration;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+/** Kleine Bausteine fuer die Oberflaeche. */
+public final class Ui {
+    private static boolean animations = true;
+
+    private Ui() {}
+
+    public static void setAnimations(boolean on) {
+        animations = on;
+    }
+
+    public static boolean animations() {
+        return animations;
+    }
+
+    public static FontIcon icon(String code, String... styleClasses) {
+        FontIcon i = new FontIcon(code);
+        i.getStyleClass().addAll(styleClasses);
+        return i;
+    }
+
+    public static Label label(String text, String... styleClasses) {
+        Label l = new Label(text);
+        l.getStyleClass().addAll(styleClasses);
+        return l;
+    }
+
+    public static Button iconButton(String icon, String tooltip, Runnable action) {
+        Button b = new Button();
+        b.setGraphic(icon(icon));
+        b.getStyleClass().add("icon-button");
+        b.setFocusTraversable(false);
+        b.setAccessibleText(tooltip);
+        b.setTooltip(tooltip(tooltip));
+        b.setOnAction(e -> action.run());
+        return b;
+    }
+
+    public static Button button(String text, String icon, Runnable action, String... styleClasses) {
+        Button b = new Button(text);
+        if (icon != null) b.setGraphic(icon(icon));
+        b.getStyleClass().addAll(styleClasses);
+        if (action != null) b.setOnAction(e -> action.run());
+        return b;
+    }
+
+    public static MenuItem menuItem(String text, String icon, Runnable action) {
+        MenuItem i = new MenuItem(text, icon == null ? null : icon(icon));
+        i.setMnemonicParsing(false); // Unterstriche in Dateinamen sind keine Kuerzel
+        i.setOnAction(e -> action.run());
+        return i;
+    }
+
+    /** Text in die Zwischenablage legen. */
+    public static void copy(String text) {
+        ClipboardContent c = new ClipboardContent();
+        c.putString(text);
+        Clipboard.getSystemClipboard().setContent(c);
+    }
+
+    /** Bei Umschaltern: Ein Klick auf den aktiven darf nichts abwaehlen. */
+    public static void keepOneSelected(ToggleGroup group) {
+        group.selectedToggleProperty().addListener((o, before, now) -> {
+            if (now == null && before != null) before.setSelected(true);
+        });
+    }
+
+    /** Waehlt in einer Liste den Eintrag i; ueber das Ende hinaus geht es am Anfang weiter. */
+    public static void selectWrapped(ListView<?> list, int i) {
+        if (list.getItems().isEmpty()) return;
+        int n = Math.floorMod(i, list.getItems().size());
+        list.getSelectionModel().select(n);
+        list.scrollTo(Math.max(0, n - 4));
+    }
+
+    public static Tooltip tooltip(String text) {
+        Tooltip t = new Tooltip(text);
+        t.setShowDelay(Duration.millis(400));
+        return t;
+    }
+
+    public static Region spacer() {
+        Region r = new Region();
+        HBox.setHgrow(r, Priority.ALWAYS);
+        return r;
+    }
+
+    /** Weich einblenden und dabei leicht hochgleiten. */
+    public static void reveal(Node n, double fromY, double delayMs) {
+        if (!animations) return;
+        n.setOpacity(0);
+        n.setTranslateY(fromY);
+        FadeTransition fade = new FadeTransition(Duration.millis(260), n);
+        fade.setToValue(1);
+        TranslateTransition move = new TranslateTransition(Duration.millis(320), n);
+        move.setToY(0);
+        move.setInterpolator(Interpolator.SPLINE(0.16, 1, 0.3, 1));
+        ParallelTransition both = new ParallelTransition(fade, move);
+        both.setDelay(Duration.millis(delayMs));
+        both.play();
+    }
+
+    /** Wert animieren; ohne Animationen sofort setzen. */
+    public static <T> void animate(WritableValue<T> target, T to, double millis, Runnable onDone) {
+        if (!animations) {
+            target.setValue(to);
+            if (onDone != null) onDone.run();
+            return;
+        }
+        Timeline t = new Timeline(new KeyFrame(Duration.millis(millis),
+                new KeyValue(target, to, Interpolator.SPLINE(0.16, 1, 0.3, 1))));
+        if (onDone != null) t.setOnFinished(e -> onDone.run());
+        t.play();
+    }
+}

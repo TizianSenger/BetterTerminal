@@ -2,13 +2,13 @@
 
 ## Theme
 
-1. Eine Datei aus `src/main/resources/dev/nox/themes` nach `C:\Users\<du>\.nox\themes` kopieren.
+1. Eine Datei aus `src/main/resources/dev/gimbal/themes` nach `C:\Users\<du>\.gimbal\themes` kopieren.
 2. `id`, `name` und Farben ändern. `ansi` sind die 16 Terminalfarben.
-3. **Einstellungen → Aussehen → Neu laden**.
+3. **Settings → Appearance → Reload**.
 
 ## Sprache für die Farben
 
-Eine JSON-Datei in `C:\Users\<du>\.nox\languages`, danach Nox neu starten:
+Eine JSON-Datei in `C:\Users\<du>\.gimbal\languages`, danach Gimbal neu starten:
 
 ```json
 {
@@ -30,10 +30,10 @@ Die erste passende Regel gewinnt. Fertige Muster für `use` stehen in `SharedPat
 
 ## Eigener Code
 
-`NoxExtension` implementieren und den Klassennamen in `META-INF/services/dev.nox.ext.NoxExtension` eintragen. Alles, was Nox mitbringt, meldet sich genauso an, siehe `BuiltinExtension.java`.
+`GimbalExtension` implementieren und den Klassennamen in `META-INF/services/dev.gimbal.ext.GimbalExtension` eintragen. Alles, was Gimbal mitbringt, meldet sich genauso an, siehe `BuiltinExtension.java`.
 
 ```java
-public final class MeineErweiterung implements NoxExtension {
+public final class MeineErweiterung implements GimbalExtension {
     @Override
     public void register(AppContext app) {
         // Angabe im Git-Prompt

@@ -1,7 +1,7 @@
 {
-  "name": "nox-language-servers",
+  "name": "gimbal-language-servers",
   "private": true,
-  "description": "Sprachserver, die mit Nox ausgeliefert werden. Versionen sind absichtlich fest.",
+  "description": "Sprachserver, die mit Gimbal ausgeliefert werden. Versionen sind absichtlich fest.",
   "dependencies": {
     "bash-language-server": "5.8.1",
     "pyright": "1.1.414",

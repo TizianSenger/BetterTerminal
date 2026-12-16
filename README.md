@@ -1,4 +1,4 @@
-# Nox
+# Gimbal
 
 Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in einem Fenster. Läuft ohne Installation, auch offline vom USB-Stick. Java 21 + JavaFX.
 
@@ -11,7 +11,7 @@ Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in e
 - **Editor** mit Fehlererkennung, Vorschlägen, Umbenennen und Korrekturen für Java, Python, TypeScript, JavaScript, CSS und mehr
 - **Git**: stagen, committen, pushen, Branches, Diffs
 - **Ansehen**: Markdown, PDF, Bilder, Video
-- **Startseite** mit Widgets, die du selbst anordnest
+- **Home** mit Widgets, die du selbst anordnest
 
 Alles Weitere steht in der **[Dokumentation](docs/README.md)**: [Erste Schritte](docs/erste-schritte.md) · [Sprachen](docs/sprachen.md) · [Tastenkürzel](docs/einstellungen.md) · [Offline und Firmennetz](docs/offline-und-firmennetz.md)
 
@@ -22,13 +22,13 @@ Voraussetzungen: JDK 21, Maven, Git. Für das fertige Paket zusätzlich Node mit
 ```powershell
 mvn compile exec:java        # starten
 mvn test                     # testen
-.\scripts\build-app.ps1      # baut dist\Nox, komplett eigenständig
+.\scripts\build-app.ps1      # baut dist\Gimbal, komplett eigenständig
 ```
 
-In der IDE `dev.nox.Launcher` starten, nicht `NoxApp`. Mehr unter [Bauen und testen](docs/entwickeln.md) und [Erweitern](docs/erweitern.md).
+In der IDE `dev.gimbal.Launcher` starten, nicht `GimbalApp`. Mehr unter [Bauen und testen](docs/entwickeln.md) und [Erweitern](docs/erweitern.md).
 
 Das Paket ist für Windows. Ein Build-Skript für Linux liegt bei, ist dort aber noch nicht erprobt.
 
 ## Lizenzen
 
-Nox liefert Software anderer mit, darunter OpenJDK, JavaFX, den Eclipse JDT Language Server, Node, Pyright, TypeScript, PDFBox, JediTerm und die Schrift Cascadia Mono. Jede steht unter ihrer eigenen freien Lizenz. Wetterdaten: [Open-Meteo](https://open-meteo.com), CC BY 4.0, frei für nicht kommerzielle Nutzung.
+Gimbal liefert Software anderer mit, darunter OpenJDK, JavaFX, den Eclipse JDT Language Server, Node, Pyright, TypeScript, PDFBox, JediTerm und die Schrift Cascadia Mono. Jede steht unter ihrer eigenen freien Lizenz. Wetterdaten: [Open-Meteo](https://open-meteo.com), CC BY 4.0, frei für nicht kommerzielle Nutzung.

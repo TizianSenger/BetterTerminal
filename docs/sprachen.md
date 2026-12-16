@@ -1,8 +1,8 @@
 # Sprachen
 
-Nox unterscheidet zwei Dinge:
+Gimbal unterscheidet zwei Dinge:
 
-- **Farben** macht Nox selbst. Das funktioniert immer.
+- **Farben** macht Gimbal selbst. Das funktioniert immer.
 - **Verstehen** (Fehler, Vorschläge, Umbenennen) übernimmt ein Sprachserver. Das ist ein eigenes Programm, das nur läuft, wenn du eine Datei dieser Sprache öffnest.
 
 ## Übersicht
@@ -25,7 +25,7 @@ Nox unterscheidet zwei Dinge:
 
 ## Server nachinstallieren
 
-Beim Öffnen einer Datei zeigt der Editor, was fehlt. **Im Terminal installieren** führt den Befehl sichtbar aus. Das Werkzeug der Sprache muss vorher da sein:
+Beim Öffnen einer Datei zeigt der Editor, was fehlt. **Install in terminal** führt den Befehl sichtbar aus. Das Werkzeug der Sprache muss vorher da sein:
 
 | Sprache | Braucht | Befehl |
 |---|---|---|
@@ -34,24 +34,24 @@ Beim Öffnen einer Datei zeigt der Editor, was fehlt. **Im Terminal installieren
 | C, C++ | einen Compiler | `winget install LLVM.LLVM` |
 | C# | .NET SDK | `dotnet tool install --global csharp-ls` |
 
-Danach zum Tab zurückkehren, Nox erkennt den Server. Klappt das nicht, Nox neu starten, damit der geänderte PATH gilt.
+Danach zum Tab zurückkehren, Gimbal erkennt den Server. Klappt das nicht, Gimbal neu starten, damit der geänderte PATH gilt.
 
 ## Java
 
 Der Server ist der Eclipse JDT Language Server, dieselbe Engine wie in VS Code. Er läuft mit JDK 21 oder neuer, ein passendes liegt bei.
 
-Die **Java-Version deines Projekts** ist davon unabhängig. Nox liest sie aus `pom.xml` oder `build.gradle`:
+Die **Java-Version deines Projekts** ist davon unabhängig. Gimbal liest sie aus `pom.xml` oder `build.gradle`:
 
 ```xml
 <maven.compiler.release>17</maven.compiler.release>
 ```
 
-Steht dort 17, meldet der Editor neuere Sprachmittel als Fehler. Ein bestimmtes JDK wählst du unter **Einstellungen → Editor → JDK für Java-Projekte**.
+Steht dort 17, meldet der Editor neuere Sprachmittel als Fehler. Ein bestimmtes JDK wählst du unter **Settings → Editor → JDK for Java projects**.
 
 ## Python
 
-Eine virtuelle Umgebung namens `.venv`, `venv` oder `env` im Projektordner benutzt Nox von selbst. Ihre Pakete sind dann bekannt.
+Eine virtuelle Umgebung namens `.venv`, `venv` oder `env` im Projektordner benutzt Gimbal von selbst. Ihre Pakete sind dann bekannt.
 
 ## Vertrauen
 
-Beim Analysieren von Java, Python, TypeScript, Go, Rust, C und C# kann Code aus dem Projekt laufen, etwa Build-Skripte. Deshalb fragt Nox beim ersten Mal. Vertraue nur Projekten, deren Herkunft du kennst. Die Liste lässt sich in den Einstellungen zurücksetzen.
+Beim Analysieren von Java, Python, TypeScript, Go, Rust, C und C# kann Code aus dem Projekt laufen, etwa Build-Skripte. Deshalb fragt Gimbal beim ersten Mal. Vertraue nur Projekten, deren Herkunft du kennst. Die Liste lässt sich in den Einstellungen zurücksetzen.

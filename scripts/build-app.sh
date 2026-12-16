@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 [ -d "${JAVA_HOME:?JAVA_HOME muss auf ein JDK 21 zeigen}/jmods" ] || { echo "JAVA_HOME ist kein vollstaendiges JDK" >&2; exit 1; }
 
 [ ! -d .cache/bundle ] || rm -r ./.cache/bundle
-SRC=src/main/java/dev/nox/lsp/JavaServer.java
+SRC=src/main/java/dev/gimbal/lsp/JavaServer.java
 VERSION=$(grep -oP 'VERSION = "\K[^"]+' "$SRC")
 FILE=$(grep -oP 'jdt-language-server-[^"]+\.tar\.gz' "$SRC")
 SHA=$(grep -oP 'SHA256 = "\K[0-9a-f]{64}' "$SRC")
@@ -31,10 +31,10 @@ mvn -q -B clean package -Dbuild.dir=build
 
 "$JAVA_HOME/bin/jlink" --add-modules ALL-MODULE-PATH --no-man-pages --no-header-files --compress zip-6 --output build/runtime
 if [ -f "$JAVA_HOME/lib/src.zip" ]; then cp "$JAVA_HOME/lib/src.zip" build/runtime/lib/; fi
-[ ! -d dist/nox ] || rm -r ./dist/nox
-JAR=$(basename build/app/nox-*.jar)
-"$JAVA_HOME/bin/jpackage" --type app-image --name nox --app-version 1.0.0 --vendor Nox \
-  --runtime-image build/runtime --input build/app --main-jar "$JAR" --main-class dev.nox.Launcher \
-  --app-content .cache/bundle --icon src/main/resources/dev/nox/icon/nox-256.png --dest dist \
-  --java-options '-Xmx1g' --java-options '-Dnox.bundle=$ROOTDIR/lib/bundle'
-echo "Fertig: dist/nox/bin/nox"
+[ ! -d dist/gimbal ] || rm -r ./dist/gimbal
+JAR=$(basename build/app/gimbal-*.jar)
+"$JAVA_HOME/bin/jpackage" --type app-image --name gimbal --app-version 1.0.0 --vendor Gimbal \
+  --runtime-image build/runtime --input build/app --main-jar "$JAR" --main-class dev.gimbal.Launcher \
+  --app-content .cache/bundle --icon src/main/resources/dev/gimbal/icon/gimbal-256.png --dest dist \
+  --java-options '-Xmx1g' --java-options '-Dgimbal.bundle=$ROOTDIR/lib/bundle'
+echo "Fertig: dist/gimbal/bin/gimbal"

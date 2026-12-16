@@ -1,0 +1,23 @@
+{
+  "id": "gimbal-midnight",
+  "name": "Gimbal Midnight",
+  "dark": true,
+  "bg": "#0f111a",
+  "surface": "#151826",
+  "raised": "#1d2133",
+  "border": "#2a2f45",
+  "text": "#d7dcf0",
+  "muted": "#8089a8",
+  "accent": "#8b9bff",
+  "accent2": "#c792ea",
+  "success": "#7ee0a8",
+  "warning": "#f5c97a",
+  "danger": "#ff7a93",
+  "info": "#6fc8ff",
+  "selection": "#8b9bff44",
+  "cursor": "#a9b5ff",
+  "ansi": [
+    "#252a3d", "#ff7a93", "#7ee0a8", "#f5c97a", "#7aa2ff", "#c792ea", "#6fd6e8", "#c3cae6", 
+    "#565f80", "#ff9bb0", "#a0eec0", "#ffdc9c", "#9dbaff", "#d9b2f5", "#98e6f3", "#f0f3ff"
+  ]
+}

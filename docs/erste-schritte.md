@@ -2,8 +2,8 @@
 
 ## Starten
 
-1. Den Ordner `Nox` an einen beliebigen Ort kopieren. Immer den ganzen Ordner, nicht nur die `Nox.exe`.
-2. `Nox.exe` starten.
+1. Den Ordner `Gimbal` an einen beliebigen Ort kopieren. Immer den ganzen Ordner, nicht nur die `Gimbal.exe`.
+2. `Gimbal.exe` starten.
 
 Eine Installation oder Admin-Rechte sind nicht nötig. Java, die Schrift und die wichtigsten Sprachserver liegen bei.
 
@@ -25,9 +25,9 @@ Wird das Fenster schmal, klappen die Seitenleisten von selbst ein und kommen bei
 ## Die ersten fünf Minuten
 
 1. Auf der Startseite im Wetter-Widget deinen Ort wählen, wenn du das Wetter sehen willst.
-2. `Strg+Umschalt+T` drücken und mit `cd` in ein Projekt wechseln. Der Explorer springt mit.
-3. Eine Datei im Explorer doppelt anklicken oder mit `Strg+P` suchen.
-4. Bei Java-Projekten fragt Nox einmal, ob du dem Projekt vertraust. Danach siehst du Fehler und Vorschläge.
-5. `Strg+Umschalt+P` zeigt alle Befehle samt Tastenkürzel.
+2. `Ctrl+Shift+T` drücken und mit `cd` in ein Projekt wechseln. Der Explorer springt mit.
+3. Eine Datei im Explorer doppelt anklicken oder mit `Ctrl+P` suchen.
+4. Bei Java-Projekten fragt Gimbal einmal, ob du dem Projekt vertraust. Danach siehst du Fehler und Vorschläge.
+5. `Ctrl+Shift+P` zeigt alle Befehle samt Tastenkürzel.
 
 Weiter mit: [Terminal](terminal.md) oder [Editor](editor.md).

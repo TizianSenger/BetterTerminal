@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<ruleset name="Gimbal" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+  <description>Regeln, die echte Fehler oder Wartungsaufwand finden. Reine Stilfragen sind ausgenommen.</description>
+  <rule ref="category/java/bestpractices.xml">
+    <exclude name="GuardLogStatement"/>          <!-- java.util.logging prueft selbst -->
+    <exclude name="AvoidReassigningParameters"/>
+    <exclude name="UseVarargs"/>
+    <exclude name="LooseCoupling"/>
+    <exclude name="SystemPrintln"/>              <!-- nur in Rundgaengen -->
+    <exclude name="AvoidStringBufferField"/>      <!-- nur in kurzlebigen Hilfsobjekten -->
+    <exclude name="AvoidReassigningLoopVariables"/> <!-- Parser ueberspringen gezielt Zeichen -->
+  </rule>
+  <rule ref="category/java/errorprone.xml">
+    <exclude name="AvoidLiteralsInIfCondition"/>
+    <exclude name="AvoidDuplicateLiterals"/>
+    <exclude name="AvoidFieldNameMatchingMethodName"/> <!-- Records und Getter -->
+    <exclude name="NullAssignment"/>
+    <exclude name="ReturnEmptyCollectionRatherThanNull"/>
+    <exclude name="EmptyCatchBlock"/>           <!-- unten mit Kommentar erlaubt -->
+    <exclude name="AvoidCatchingThrowable"/>      <!-- bewusst an den Raendern zu fremdem Code -->
+    <exclude name="ConstructorCallsOverridableMethod"/>
+    <exclude name="CompareObjectsWithEquals"/>
+    <exclude name="AssignmentInOperand"/>        <!-- Setter-Lambdas wie (s, v) -> s.x = v und Leseschleifen -->
+    <exclude name="AvoidBranchingStatementAsLastInLoop"/>
+  </rule>
+  <rule ref="category/java/multithreading.xml">
+    <exclude name="UseConcurrentHashMap"/>
+    <exclude name="DoNotUseThreads"/>
+    <exclude name="AvoidSynchronizedAtMethodLevel"/>
+    <exclude name="AvoidUsingVolatile"/>
+  </rule>
+  <rule ref="category/java/performance.xml">
+    <exclude name="AvoidInstantiatingObjectsInLoops"/>
+    <exclude name="AvoidCalendarDateCreation"/>
+    <exclude name="InsufficientStringBufferDeclaration"/>
+    <exclude name="ConsecutiveLiteralAppends"/>
+    <exclude name="RedundantFieldInitializer"/>  <!-- Standardwerte in Settings stehen bewusst da -->
+  </rule>
+  <rule ref="category/java/errorprone.xml/EmptyCatchBlock">
+    <properties><property name="allowCommentedBlocks" value="true"/></properties>
+  </rule>
+  <rule ref="category/java/design.xml/SimplifyBooleanReturns"/>
+  <rule ref="category/java/design.xml/SingularField"/>
+  <rule ref="category/java/design.xml/ImmutableField"/>
+  <rule ref="category/java/design.xml/CollapsibleIfStatements"/>
+  <rule ref="category/java/codestyle.xml/UnnecessaryFullyQualifiedName"/>
+  <rule ref="category/java/codestyle.xml/UnnecessaryImport"/>
+</ruleset>

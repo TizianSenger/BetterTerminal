@@ -1,0 +1,217 @@
+package dev.gimbal.ui;
+
+import javafx.application.Platform;
+import javafx.beans.property.ObjectProperty;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Tab-Leiste. Wird es eng, schrumpfen erst die Tabs; erst wenn alle ihre Mindestbreite haben, laesst sich
+ * die Leiste mit dem Mausrad schieben. Sortieren per Ziehen, Schliessen per Mittelklick.
+ */
+final class TabStrip extends HBox {
+    private static final double MIN_TAB = 92;
+    private static final double MAX_TAB = 230;
+
+    private final ObservableList<GimbalTab> tabs;
+    private final ObjectProperty<GimbalTab> active;
+    private final Consumer<GimbalTab> onClose;
+    private final HBox row = new HBox();
+    private final ScrollPane scroll = new ScrollPane(row);
+    private final HBox trailing;
+    private final Map<GimbalTab, Header> headers = new LinkedHashMap<>();
+
+    TabStrip(ObservableList<GimbalTab> tabs, ObjectProperty<GimbalTab> active, Consumer<GimbalTab> onClose, Node... trailing) {
+        this.tabs = tabs;
+        this.active = active;
+        this.onClose = onClose;
+        this.trailing = new HBox(trailing);
+        this.trailing.setAlignment(Pos.CENTER);
+        this.trailing.setMinWidth(USE_PREF_SIZE);
+        this.trailing.getStyleClass().add("tab-tools");
+        getStyleClass().add("tab-strip");
+        setAlignment(Pos.CENTER_LEFT);
+        setMinWidth(0);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setFitToHeight(true);
+        scroll.setMinWidth(0);
+        scroll.setOnScroll(e -> {
+            double extra = row.getWidth() - scroll.getViewportBounds().getWidth();
+            if (extra > 0) scroll.setHvalue(scroll.getHvalue() - (e.getDeltaY() + e.getDeltaX()) / extra);
+        });
+        getChildren().addAll(scroll, this.trailing);
+        widthProperty().addListener((o, a, b) -> fit());
+        tabs.addListener((ListChangeListener<GimbalTab>) c -> sync());
+        active.addListener((o, a, b) -> select(b));
+        sync();
+    }
+
+    private void sync() {
+        headers.keySet().removeIf(t -> !tabs.contains(t));
+        for (GimbalTab t : tabs) headers.computeIfAbsent(t, Header::new);
+        row.getChildren().setAll(tabs.stream().map(headers::get).toList());
+        select(active.get());
+        fit();
+        Platform.runLater(this::fit);
+    }
+
+    private void select(GimbalTab tab) {
+        headers.forEach((t, h) -> h.setActive(t == tab));
+        Header h = headers.get(tab);
+        if (h != null) Platform.runLater(() -> scrollTo(h));
+    }
+
+    /** Platz verteilen: Wer weniger braucht, bekommt genau das, der Rest teilt sich, was uebrig ist. */
+    private void fit() {
+        if (getWidth() <= 0 || headers.isEmpty()) return;
+        row.applyCss(); // ohne geladene Schrift waeren die Titel zu schmal gemessen
+        double available = getWidth() - trailing.prefWidth(-1) - 8;
+        List<Header> open = new ArrayList<>(headers.values());
+        double limit = MAX_TAB;
+        double rest = available;
+        open.sort(java.util.Comparator.comparingDouble(Header::natural));
+        for (int i = 0; i < open.size(); i++) {
+            double share = rest / (open.size() - i);
+            double wish = open.get(i).natural();
+            if (wish > share) {
+                limit = Math.max(MIN_TAB, share);
+                break;
+            }
+            rest -= wish;
+        }
+        for (Header h : open) {
+            h.setPrefWidth(Math.floor(Math.min(h.natural(), limit)));
+            h.showClose();
+        }
+    }
+
+    private void scrollTo(Header h) {
+        double view = scroll.getViewportBounds().getWidth();
+        double extra = row.getWidth() - view;
+        if (extra <= 0) return;
+        double left = scroll.getHvalue() * extra;
+        double x = h.getLayoutX();
+        if (x < left) scroll.setHvalue(x / extra);
+        else if (x + h.getWidth() > left + view) scroll.setHvalue((x + h.getWidth() - view) / extra);
+    }
+
+    private final class Header extends HBox {
+        private final GimbalTab tab;
+        private final Label title = new Label();
+        private final Button close;
+        private boolean current;
+
+        Header(GimbalTab tab) {
+            super(7);
+            this.tab = tab;
+            getStyleClass().add("tab");
+            setAlignment(Pos.CENTER_LEFT);
+            setMinWidth(MIN_TAB);
+            setMaxHeight(Double.MAX_VALUE);
+
+            title.textProperty().bind(tab.titleProperty());
+            title.setMinWidth(0);
+            title.setMaxWidth(Double.MAX_VALUE);
+            setHgrow(title, Priority.ALWAYS);
+            title.textProperty().addListener((o, a, b) -> Platform.runLater(TabStrip.this::fit));
+
+            ProgressIndicator spinner = new ProgressIndicator();
+            spinner.getStyleClass().add("tab-spinner");
+            StackPane symbol = new StackPane();
+            symbol.setMinWidth(15);
+            Runnable showSymbol = () -> symbol.getChildren().setAll(
+                    tab.busyProperty().get() ? spinner : Ui.icon(tab.iconProperty().get()));
+            tab.iconProperty().addListener((o, a, b) -> showSymbol.run());
+            tab.busyProperty().addListener((o, a, b) -> showSymbol.run());
+            showSymbol.run();
+
+            close = Ui.iconButton("fth-x", "Close", () -> onClose.accept(tab));
+            close.getStyleClass().add("tab-close");
+            close.setMinWidth(USE_PREF_SIZE);
+            tab.modifiedProperty().addListener((o, a, modified) -> {
+                getStyleClass().remove("modified");
+                if (modified) getStyleClass().add("modified");
+                showClose();
+            });
+            getChildren().addAll(symbol, title, close);
+
+            Tooltip tip = Ui.tooltip("");
+            tip.textProperty().bind(tab.tooltipProperty());
+            tab.tooltipProperty().addListener((o, a, b) -> installTip(tip));
+            installTip(tip);
+
+            setOnMousePressed(e -> {
+                if (e.getButton() == MouseButton.PRIMARY) active.set(tab);
+            });
+            setOnMouseClicked(e -> {
+                if (e.getButton() == MouseButton.MIDDLE) onClose.accept(tab);
+            });
+            setOnMouseDragged(e -> {
+                if (e.getButton() == MouseButton.PRIMARY) reorder(row.sceneToLocal(e.getSceneX(), e.getSceneY()).getX());
+            });
+        }
+
+        /** Breite, die der Titel braucht, samt Symbol, Kreuz und Raendern. */
+        double natural() {
+            return Math.max(MIN_TAB, Math.min(MAX_TAB, Math.ceil(title.prefWidth(-1)) + 15 + 24 + 14 + 22));
+        }
+
+        private void installTip(Tooltip tip) {
+            if (tab.tooltipProperty().get().isEmpty()) Tooltip.uninstall(this, tip);
+            else Tooltip.install(this, tip);
+        }
+
+        private void setActive(boolean on) {
+            getStyleClass().remove("active");
+            if (on) getStyleClass().add("active");
+            current = on;
+            showClose();
+        }
+
+        /** In schmalen Tabs bekommt der Titel den Platz; schliessen geht dann im aktiven Tab oder per Mittelklick. */
+        private void showClose() {
+            boolean show = current || getPrefWidth() < 0 || getPrefWidth() >= 120 || tab.modifiedProperty().get();
+            close.setVisible(show);
+            close.setManaged(show);
+        }
+
+        /** Tauscht mit dem Nachbarn, sobald die Maus dessen Mitte ueberschritten hat. */
+        private void reorder(double x) {
+            int i = tabs.indexOf(tab);
+            if (i > 0) {
+                Header left = headers.get(tabs.get(i - 1));
+                if (x < left.getLayoutX() + left.getWidth() / 2) swap(i, i - 1);
+            }
+            if (i >= 0 && i < tabs.size() - 1) {
+                Header right = headers.get(tabs.get(i + 1));
+                if (x > right.getLayoutX() + right.getWidth() / 2) swap(i, i + 1);
+            }
+        }
+
+        private void swap(int from, int to) {
+            List<GimbalTab> order = new ArrayList<>(tabs);
+            Collections.swap(order, from, to);
+            tabs.setAll(order);
+            row.layout();
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # Einstellungen und Tastenkürzel
 
-`Strg+Komma` öffnet die Einstellungen. Jede Änderung gilt sofort.
+`Ctrl+,` öffnet die Einstellungen. Jede Änderung gilt sofort.
 
 ## Aussehen
 
@@ -8,30 +8,30 @@ Neun Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweiter
 
 ## Tastenkürzel
 
-Änderbar unter **Einstellungen → Tastenkürzel**:
+Änderbar unter **Settings → Shortcuts**:
 
 | Kürzel | Aktion |
 |---|---|
-| `Strg+Umschalt+P` | alle Befehle |
-| `Strg+P` | Datei suchen |
-| `Strg+Umschalt+O` | zu Ordner springen |
-| `Strg+Umschalt+T` / `W` | Terminal öffnen / Tab schließen |
-| `Strg+Tab` / `Strg+Umschalt+Tab` | nächster / voriger Tab |
-| `Strg+Umschalt+E` | Explorer |
-| `Strg+Umschalt+G` | Git-Panel |
-| `Strg+Umschalt+B` | Branch wechseln |
-| `Strg+Umschalt+M` | Probleme und letzter Lauf |
-| `Strg+Umschalt+S` | zu Symbol springen |
-| `Strg+Umschalt+H` | Startseite |
+| `Ctrl+Shift+P` | alle Befehle |
+| `Ctrl+P` | Datei suchen |
+| `Ctrl+Shift+O` | zu Ordner springen |
+| `Ctrl+Shift+T` / `W` | Terminal öffnen / Tab schließen |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | nächster / voriger Tab |
+| `Ctrl+Shift+E` | Explorer |
+| `Ctrl+Shift+G` | Git-Panel |
+| `Ctrl+Shift+B` | Branch wechseln |
+| `Ctrl+Shift+M` | Probleme und letzter Lauf |
+| `Ctrl+Shift+S` | zu Symbol springen |
+| `Ctrl+Shift+H` | Startseite |
 | `F5` | Datei ausführen |
-| `Strg+Plus` / `Strg+Minus` / `Strg+0` | Schriftgröße |
-| `Strg+Komma` | Einstellungen |
+| `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` | Schriftgröße |
+| `Ctrl+,` | Einstellungen |
 
 Die Kürzel im [Editor](editor.md) und im [Terminal](terminal.md) sind fest.
 
-## Wo Nox etwas ablegt
+## Wo Gimbal etwas ablegt
 
-Alles liegt in `C:\Users\<du>\.nox`:
+Alles liegt in `C:\Users\<du>\.gimbal`:
 
 | Datei | Inhalt |
 |---|---|
@@ -41,4 +41,4 @@ Alles liegt in `C:\Users\<du>\.nox`:
 | `themes`, `languages` | eigene Themes und Sprachen |
 | `lsp` | Arbeitsdaten und Protokolle der Sprachserver |
 
-Ordner löschen setzt Nox zurück. Ein anderer Ort lässt sich mit der Umgebungsvariable `NOX_HOME` festlegen.
+Ordner löschen setzt Gimbal zurück. Ein anderer Ort lässt sich mit der Umgebungsvariable `GIMBAL_HOME` festlegen.

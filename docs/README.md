@@ -1,6 +1,8 @@
-# Nox – Dokumentation
+# Gimbal – Dokumentation
 
-Nox ist ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in einem Fenster. Es läuft ohne Installation, auch offline.
+Gimbal ist ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in einem Fenster. Es läuft ohne Installation, auch offline.
+
+Die Oberfläche ist englisch. Diese Anleitung nennt Schaltflächen, Menüs und Tasten deshalb mit ihrem englischen Namen, etwa **Settings** oder `Ctrl+P`.
 
 ![Startseite](bilder/startseite.png)
 
@@ -18,7 +20,7 @@ Nox ist ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Edi
 | [Einstellungen und Tastenkürzel](einstellungen.md) | Aussehen, alle Kürzel, Ablageorte |
 | [Offline und Firmennetz](offline-und-firmennetz.md) | USB-Stick, eigenes JDK, Zertifikate, Proxy |
 | [Probleme lösen](probleme-loesen.md) | Wenn etwas nicht geht |
-| [Wohin Nox will](ziele.md) | Ziel und was noch fehlt |
+| [Wohin Gimbal will](ziele.md) | Ziel und was noch fehlt |
 
 ## Für Entwickler
 

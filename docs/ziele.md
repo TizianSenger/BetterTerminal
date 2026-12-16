@@ -1,6 +1,6 @@
-# Wohin Nox will
+# Wohin Gimbal will
 
-Nox soll zwei Dinge in einem sein: ein Terminal, das Windows Terminal überflüssig macht, und eine schlanke IDE. Das Terminal bleibt der Kern. Alles andere soll dort helfen, wo man sonst das Programm wechseln würde.
+Gimbal soll zwei Dinge in einem sein: ein Terminal, das Windows Terminal überflüssig macht, und eine schlanke IDE. Das Terminal bleibt der Kern. Alles andere soll dort helfen, wo man sonst das Programm wechseln würde.
 
 ## Was noch fehlt
 

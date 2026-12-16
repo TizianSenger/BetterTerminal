@@ -1,0 +1,388 @@
+/*
+ * Gimbal. Alle Farben kommen als -gimbal-* aus dem aktiven Theme (Theme.toCss).
+ *
+ * Regeln fuer das Aussehen:
+ * - Flaechen trennen sich durch eine Linie oder einen Farbton, nie durch beides plus Schatten.
+ * - Radius 4, nur schwebende Fenster haben 6.
+ * - Die Akzentfarbe markiert, wo man gerade ist. Sie ist keine Dekoration.
+ * - Symbole nur, wo sie schneller sind als ein Wort.
+ */
+
+.root {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-base: -gimbal-raised;
+    -fx-background: -gimbal-bg;
+    -fx-control-inner-background: -gimbal-surface;
+    -fx-accent: -gimbal-accent;
+    -fx-focus-color: -gimbal-accent;
+    -fx-faint-focus-color: transparent;
+    -fx-text-base-color: -gimbal-text;
+    -fx-text-background-color: -gimbal-text;
+    -fx-text-inner-color: -gimbal-text;
+    -fx-selection-bar: -gimbal-accent;
+    -fx-background-color: -gimbal-bg;
+}
+
+.label { -fx-text-fill: -gimbal-text; }
+.ikonli-font-icon { -fx-icon-color: -gimbal-muted; -fx-icon-size: 14; }
+.muted, .label.muted { -fx-text-fill: -gimbal-muted; }
+.small { -fx-font-size: 12px; }
+.wrap { -fx-wrap-text: true; }
+.muted-icon { -fx-icon-color: -gimbal-muted; }
+.big-icon { -fx-icon-size: 72; -fx-icon-color: -gimbal-muted; }
+.section-title { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 13px; }
+.page-title { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 20px; }
+.panel-title { -fx-font-family: "Segoe UI Semibold"; }
+.key { -fx-font-size: 12px; -fx-text-fill: -gimbal-muted; }
+
+/* ------------------------------------------------ Buttons und Felder */
+
+.button, .toggle-button {
+    -fx-background-color: -gimbal-raised;
+    -fx-background-radius: 4;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-radius: 4;
+    -fx-text-fill: -gimbal-text;
+    -fx-padding: 5 12 5 12;
+}
+.button:hover, .toggle-button:hover { -fx-background-color: -gimbal-border; }
+.button:focus-visible, .toggle-button:focus-visible { -fx-border-color: -gimbal-accent; }
+.button:disabled { -fx-opacity: 0.45; }
+.button .ikonli-font-icon { -fx-icon-color: -gimbal-text; }
+.button.primary { -fx-background-color: -gimbal-accent; -fx-text-fill: -gimbal-on-accent; }
+.button.primary .ikonli-font-icon { -fx-icon-color: -gimbal-on-accent; }
+.button.primary:hover { -fx-opacity: 0.9; }
+.button.flat { -fx-background-color: transparent; -fx-text-fill: -gimbal-muted; }
+.button.flat:hover { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
+
+.icon-button, .button.icon-button { -fx-background-color: transparent; -fx-padding: 5; }
+.icon-button .ikonli-font-icon { -fx-icon-color: -gimbal-muted; }
+.icon-button:hover, .button.icon-button:hover { -fx-background-color: -gimbal-raised; }
+.icon-button:hover .ikonli-font-icon { -fx-icon-color: -gimbal-text; }
+.icon-button:selected { -fx-background-color: -gimbal-selection; }
+
+.list-button, .row-button { -fx-alignment: center-left; -fx-background-color: transparent; -fx-graphic-text-gap: 10; }
+.button.row-button { -fx-padding: 4 8 4 8; }
+.hyperlink { -fx-text-fill: -gimbal-accent; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; }
+.hyperlink:hover { -fx-underline: true; }
+
+.text-field, .text-area {
+    -fx-background-color: -gimbal-bg;
+    -fx-background-radius: 4;
+    -fx-background-insets: 0;
+    -fx-border-color: -gimbal-border;
+    -fx-border-radius: 4;
+    -fx-text-fill: -gimbal-text;
+    -fx-prompt-text-fill: -gimbal-muted;
+    -fx-highlight-fill: -gimbal-accent;
+    -fx-highlight-text-fill: -gimbal-on-accent;
+    -fx-padding: 5 8 5 8;
+}
+.text-area { -fx-padding: 1; }
+.text-area .content { -fx-background-color: transparent; -fx-padding: 5 7 5 7; }
+.text-area .scroll-pane, .text-area .scroll-pane .viewport { -fx-background-color: transparent; }
+.text-field:focused, .text-area:focused { -fx-border-color: -gimbal-accent; }
+.text-area.plain-area, .text-area.plain-area:focused { -fx-background-color: transparent; -fx-border-color: transparent; }
+.text-area.plain-area .content { -fx-padding: 0; }
+
+.combo-box { -fx-background-color: -gimbal-bg; -fx-background-radius: 4; -fx-border-color: -gimbal-border; -fx-border-radius: 4; -fx-padding: 0 2 0 0; }
+.combo-box:hover, .combo-box:focused { -fx-border-color: -gimbal-accent; }
+.combo-box .list-cell { -fx-text-fill: -gimbal-text; -fx-background-color: transparent; -fx-padding: 5 8 5 8; }
+.combo-box .arrow-button { -fx-background-color: transparent; }
+.combo-box .arrow { -fx-background-color: -gimbal-muted; }
+.combo-box-popup .list-view { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 4; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 14, 0, 0, 4); }
+.combo-box-popup .list-view .list-cell { -fx-background-radius: 4; -fx-padding: 5 8 5 8; }
+.combo-box-popup .list-view .list-cell:filled:hover { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
+.combo-box-popup .list-view .list-cell:filled:selected { -fx-background-color: -gimbal-selection; -fx-text-fill: -gimbal-text; }
+
+.check-box { -fx-text-fill: -gimbal-text; }
+.check-box .box { -fx-background-color: -gimbal-bg; -fx-border-color: -gimbal-muted; -fx-border-radius: 3; -fx-background-radius: 3; -fx-background-insets: 0; -fx-padding: 3; }
+.check-box:selected .box { -fx-background-color: -gimbal-accent; -fx-border-color: -gimbal-accent; }
+.check-box:selected .mark { -fx-background-color: -gimbal-on-accent; }
+.check-box.toggle { -fx-padding: 0; }
+.check-box.toggle .box { -fx-background-color: transparent; -fx-background-radius: 9; -fx-border-color: -gimbal-muted; -fx-border-width: 1.5; -fx-border-radius: 9; -fx-padding: 3 17 3 3; }
+.check-box.toggle .mark { -fx-shape: null; -fx-background-color: -gimbal-muted; -fx-background-radius: 5; -fx-background-insets: 0; -fx-padding: 5; }
+.check-box.toggle:selected .box { -fx-background-color: -gimbal-accent; -fx-border-color: -gimbal-accent; -fx-padding: 3 3 3 17; }
+.check-box.toggle:selected .mark { -fx-background-color: -gimbal-on-accent; }
+
+/* Auswahl aus wenigen Moeglichkeiten: ein Rahmen, das Aktive ausgefuellt */
+.segmented { -fx-border-color: -gimbal-border; -fx-border-radius: 4; -fx-background-color: -gimbal-surface; -fx-background-radius: 4; -fx-padding: 1; }
+.segmented .toggle-button { -fx-background-color: transparent; -fx-background-radius: 3; -fx-text-fill: -gimbal-muted; -fx-padding: 4 13 4 13; }
+.segmented .toggle-button:hover { -fx-text-fill: -gimbal-text; }
+.segmented .toggle-button:selected { -fx-background-color: -gimbal-accent; -fx-text-fill: -gimbal-on-accent; }
+.check-box:focus-visible .box { -fx-border-color: -gimbal-text; }
+
+.slider .track { -fx-background-color: -gimbal-border; -fx-background-insets: 0; -fx-background-radius: 2; -fx-pref-height: 3; -fx-padding: 0; }
+.slider .thumb { -fx-background-color: -gimbal-accent; -fx-background-insets: 0; -fx-background-radius: 7; -fx-padding: 6; -fx-effect: none; }
+.slider-value { -fx-min-width: 62; -fx-alignment: center-right; -fx-text-fill: -gimbal-muted; }
+.progress-indicator { -fx-progress-color: -gimbal-accent; }
+.progress-bar .track { -fx-background-color: -gimbal-border; -fx-background-insets: 0; -fx-background-radius: 2; }
+.progress-bar .bar { -fx-background-color: -gimbal-accent; -fx-background-insets: 0; -fx-background-radius: 2; -fx-padding: 3; }
+
+/* ------------------------------------------------ Scrollen, Listen, Menues */
+
+.scroll-pane, .scroll-pane > .viewport, .scroll-pane > .viewport > * { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.scroll-pane { -fx-border-width: 0; }
+.scroll-pane > .corner { -fx-background-color: transparent; }
+
+.scroll-bar { -fx-background-color: transparent; -fx-padding: 0; }
+.scroll-bar:vertical { -fx-pref-width: 10; }
+.scroll-bar:horizontal { -fx-pref-height: 10; }
+.scroll-bar .track, .scroll-bar .track-background { -fx-background-color: transparent; -fx-border-color: transparent; }
+.scroll-bar .thumb { -fx-background-color: -gimbal-muted; -fx-background-insets: 2; -fx-background-radius: 5; -fx-opacity: 0.35; }
+.scroll-bar .thumb:hover, .scroll-bar .thumb:pressed { -fx-opacity: 0.7; }
+.scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-padding: 0; -fx-pref-width: 0; -fx-pref-height: 0; -fx-background-color: transparent; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-shape: " "; -fx-padding: 0; }
+
+.tree-view, .list-view { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0; }
+.tree-cell, .list-cell { -fx-background-color: transparent; -fx-text-fill: -gimbal-text; }
+.tree-cell { -fx-padding: 3 10 3 4; -fx-indent: 13; }
+.tree-cell:filled:hover, .list-cell:filled:hover { -fx-background-color: -gimbal-raised; }
+.tree-cell:filled:selected, .list-cell:filled:selected { -fx-background-color: -gimbal-selection; }
+.tree-cell .tree-disclosure-node { -fx-padding: 5 5 4 8; }
+.tree-cell .tree-disclosure-node .arrow { -fx-background-color: -gimbal-muted; -fx-padding: 3.5 2.8 3.5 2.8; }
+
+.context-menu { -fx-background-color: -gimbal-surface; -fx-background-radius: 6; -fx-border-color: -gimbal-border; -fx-border-radius: 6; -fx-padding: 4; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 16, 0, 0, 5); }
+.menu-item { -fx-background-radius: 4; -fx-padding: 4 12 4 6; }
+.menu-item .label { -fx-text-fill: -gimbal-text; }
+.menu-item .label.muted { -fx-text-fill: -gimbal-muted; }
+.menu-item:focused { -fx-background-color: -gimbal-selection; }
+.menu-item:focused .label { -fx-text-fill: -gimbal-text; }
+.menu-item .graphic-container { -fx-padding: 0 8 0 4; }
+.check-menu-item .left-container { -fx-padding: 0 8 0 4; }
+.check-menu-item:checked .left-container .check { -fx-background-color: -gimbal-accent; }
+.context-menu .separator .line { -fx-border-color: -gimbal-border transparent transparent transparent; }
+
+.tooltip { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; -fx-background-radius: 4; -fx-border-color: -gimbal-border; -fx-border-radius: 4; -fx-font-size: 12px; -fx-padding: 4 8 4 8; -fx-effect: none; }
+
+.dialog-pane { -fx-background-color: -gimbal-surface; -fx-padding: 12; }
+.dialog-pane > .content.label, .dialog-pane .content .label { -fx-text-fill: -gimbal-text; -fx-wrap-text: true; }
+.dialog-pane > .button-bar > .container { -fx-padding: 10 0 0 0; }
+.dialog-pane .button:default { -fx-background-color: -gimbal-accent; -fx-text-fill: -gimbal-on-accent; }
+
+/* ------------------------------------------------ Fensteraufbau */
+
+.rail { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border; -fx-border-width: 1 1 0 0; -fx-padding: 6 4 8 4; -fx-spacing: 2; }
+.rail .icon-button { -fx-padding: 8; }
+.rail .ikonli-font-icon { -fx-icon-size: 17; }
+.rail .icon-button.on .ikonli-font-icon { -fx-icon-color: -gimbal-text; }
+.rail .icon-button.on { -fx-background-color: -gimbal-raised; }
+
+.tab-strip { -fx-background-color: -gimbal-surface; -fx-pref-height: 34; -fx-min-height: 34; }
+.tab-tools { -fx-padding: 0 6 0 4; }
+.tab { -fx-padding: 0 4 0 11; -fx-border-color: transparent -gimbal-border transparent transparent; -fx-border-width: 2 1 0 0; }
+.tab:hover { -fx-background-color: -gimbal-raised; }
+.tab .label { -fx-text-fill: -gimbal-muted; }
+.tab.active { -fx-background-color: -gimbal-bg; -fx-border-color: -gimbal-accent -gimbal-border transparent transparent; }
+.tab.active .label { -fx-text-fill: -gimbal-text; }
+.tab .tab-close { -fx-padding: 3; -fx-opacity: 0; }
+.tab:hover .tab-close, .tab.active .tab-close, .tab.modified .tab-close { -fx-opacity: 1; }
+.tab .tab-close .ikonli-font-icon { -fx-icon-size: 12; }
+.tab.modified .tab-close .ikonli-font-icon { -fx-icon-code: "fth-circle"; -fx-icon-size: 9; -fx-icon-color: -gimbal-text; }
+.tab.modified .tab-close:hover .ikonli-font-icon { -fx-icon-code: "fth-x"; -fx-icon-size: 12; }
+.tab-spinner { -fx-pref-width: 14; -fx-pref-height: 14; -fx-max-width: 14; -fx-max-height: 14; }
+
+.side-panel { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border; }
+.explorer { -fx-border-width: 1 1 0 0; }
+.git-panel { -fx-border-width: 1 0 0 1; }
+.panel-header { -fx-padding: 6 8 6 8; }
+.panel-body { -fx-padding: 2 10 14 10; }
+.crumb-scroll { -fx-pref-height: 24; -fx-min-height: 24; }
+.button.crumb { -fx-background-color: transparent; -fx-padding: 2 4 2 4; -fx-text-fill: -gimbal-muted; -fx-font-size: 12px; }
+.button.crumb:hover { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
+.button.crumb.current { -fx-text-fill: -gimbal-text; }
+.crumb-separator { -fx-icon-size: 10; }
+
+.icon-folder, .icon-plain, .icon-config { -fx-icon-color: -gimbal-muted; }
+.icon-code { -fx-icon-color: -gimbal-info; }
+.icon-media { -fx-icon-color: -gimbal-accent2; }
+.icon-script { -fx-icon-color: -gimbal-success; }
+.git-mark { -fx-font-size: 11px; }
+.label.git-new { -fx-text-fill: -gimbal-success; }
+.label.git-changed { -fx-text-fill: -gimbal-warning; }
+.label.git-danger { -fx-text-fill: -gimbal-danger; }
+
+/* ------------------------------------------------ Terminal */
+
+.terminal-view { -fx-background-color: -gimbal-bg; }
+.terminal-search { -fx-background-color: -gimbal-surface; -fx-background-radius: 0 0 6 6; -fx-border-color: -gimbal-border; -fx-border-radius: 0 0 6 6; -fx-border-width: 0 1 1 1; -fx-padding: 6; -fx-translate-x: -16; }
+
+/* ------------------------------------------------ Git-Panel */
+
+.tone-success { -tone: -gimbal-success; }
+.tone-warning { -tone: -gimbal-warning; }
+.tone-danger { -tone: -gimbal-danger; }
+.tone-info { -tone: -gimbal-info; }
+.tone-accent2 { -tone: -gimbal-accent2; }
+.tone-muted { -tone: -gimbal-muted; }
+.label.tone-text-warning { -fx-text-fill: -gimbal-warning; }
+.label.tone-text-info { -fx-text-fill: -gimbal-info; }
+.label.tone-text-accent2 { -fx-text-fill: -gimbal-accent2; }
+.branch-button { -fx-alignment: center-left; }
+.group-title { -fx-font-family: "Segoe UI Semibold"; -fx-padding: 4 0 4 0; }
+.badge { -fx-text-fill: -gimbal-muted; }
+.file-row { -fx-background-radius: 4; -fx-padding: 3 4 3 4; }
+.file-row:hover { -fx-background-color: -gimbal-raised; }
+.file-row .row-action, .todo-row .row-action { -fx-padding: 2; -fx-opacity: 0; }
+.file-row:hover .row-action, .todo-row:hover .row-action { -fx-opacity: 1; }
+.status-letter { -fx-text-fill: -tone; -fx-min-width: 14; -fx-alignment: center; }
+.file-dir { -fx-font-size: 12px; }
+.commit-dot { -fx-text-fill: -tone; -fx-font-size: 9px; -fx-padding: 4 0 0 0; -fx-min-width: 10; }
+
+/* ------------------------------------------------ Startseite */
+
+.home { -fx-padding: 8 16 20 16; }
+.widget { -fx-background-color: -gimbal-surface; -fx-background-radius: 5; -fx-border-color: -gimbal-border; -fx-border-radius: 5; }
+.widget.editing { -fx-border-color: -gimbal-muted; -fx-border-style: segments(4, 4); }
+.widget.dragging { -fx-border-color: -gimbal-accent; -fx-border-style: solid; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 18, 0, 0, 6); }
+.widget-body { -fx-padding: 11 13 11 13; }
+.widget-body.flush { -fx-padding: 0; }
+.widget-title { -fx-font-family: "Segoe UI Semibold"; }
+.widget-handle { -fx-background-color: transparent; }
+.widget-handle:focused { -fx-border-color: -gimbal-accent; -fx-border-radius: 5; }
+.widget-controls { -fx-padding: 5; }
+.widget-controls .icon-button { -fx-background-color: -gimbal-raised; }
+.widget-corner { -fx-border-color: transparent -gimbal-muted -gimbal-muted transparent; -fx-border-width: 2; -fx-border-insets: 4; }
+.clock { -fx-font-size: 34px; -fx-font-family: "Segoe UI Light"; -fx-padding: -6 0 0 0; }
+.calendar { -fx-vgap: 1; }
+.calendar-day { -fx-min-width: 22; -fx-min-height: 20; -fx-alignment: center; -fx-background-radius: 3; }
+.calendar-day.today { -fx-background-color: -gimbal-accent; -fx-text-fill: -gimbal-on-accent; }
+.meter { -fx-background-color: -gimbal-border; -fx-background-radius: 2; -fx-pref-height: 4; -fx-min-height: 4; -fx-max-height: 4; }
+.meter-fill { -fx-background-color: -gimbal-accent; -fx-background-radius: 2; }
+.meter-fill.high { -fx-background-color: -gimbal-warning; }
+.sky-content { -fx-padding: 12 20 12 20; }
+.sky-content .label { -fx-text-fill: white; }
+.sky-content .label.sky-name { -fx-text-fill: rgba(255,255,255,0.78); }
+.sky-temperature { -fx-font-size: 50px; -fx-font-family: "Segoe UI Light"; -fx-padding: -6 0 -4 0; }
+.day-max { -fx-font-size: 15px; }
+.rain { -fx-text-fill: -gimbal-info; -fx-font-size: 12px; }
+
+/* ------------------------------------------------ Einstellungen */
+
+.settings-nav { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border; -fx-border-width: 1 1 0 0; -fx-padding: 10 6 10 6; -fx-spacing: 1; }
+.nav-button { -fx-background-color: transparent; -fx-alignment: center-left; -fx-padding: 6 10 6 10; -fx-text-fill: -gimbal-muted; }
+.nav-button:hover { -fx-background-color: -gimbal-raised; }
+.nav-button:selected { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
+.nav-button:selected .ikonli-font-icon { -fx-icon-color: -gimbal-text; }
+.settings-page { -fx-padding: 24 20 48 20; }
+.settings-row { -fx-padding: 9 0 9 0; -fx-border-color: -gimbal-border transparent transparent transparent; }
+.settings-card { -fx-border-color: transparent transparent -gimbal-border transparent; }
+.theme-card { -fx-padding: 0; -fx-background-color: -gimbal-border; -fx-border-color: -gimbal-border; -fx-border-width: 2; }
+.theme-card:hover { -fx-border-color: -gimbal-muted; }
+.theme-card.active { -fx-border-color: -gimbal-accent; }
+.prompt-sample { -fx-background-color: -gimbal-bg; -fx-border-color: -gimbal-border; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 12 14 12 14; -fx-alignment: center-left; }
+.key-button { -fx-min-width: 150; -fx-font-size: 12px; }
+
+/* ------------------------------------------------ Palette und Hinweise */
+
+.palette-backdrop { -fx-background-color: rgba(0,0,0,0.25); -fx-padding: 48 16 16 16; }
+.palette { -fx-background-color: -gimbal-surface; -fx-background-radius: 6; -fx-border-color: -gimbal-border; -fx-border-radius: 6; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 26, 0, 0, 8); }
+.palette > .text-field { -fx-background-color: transparent; -fx-border-color: transparent transparent -gimbal-border transparent; -fx-border-radius: 0; -fx-font-size: 14px; -fx-padding: 10 14 10 14; }
+.palette .list-view { -fx-padding: 4 0 4 0; }
+.palette .list-cell { -fx-padding: 0 14 0 12; }
+
+.toast-layer { -fx-padding: 0 16 34 16; }
+.toast { -fx-background-color: -gimbal-raised; -fx-background-radius: 4; -fx-border-color: -gimbal-border; -fx-border-radius: 4; -fx-padding: 8 12 8 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 14, 0, 0, 4); }
+.toast-info .ikonli-font-icon { -fx-icon-color: -gimbal-info; }
+.toast-success .ikonli-font-icon { -fx-icon-color: -gimbal-success; }
+.toast-warning .ikonli-font-icon { -fx-icon-color: -gimbal-warning; }
+.toast-error .ikonli-font-icon { -fx-icon-color: -gimbal-danger; }
+
+/* ------------------------------------------------ Betrachter und Editor */
+
+.viewer { -fx-background-color: -gimbal-bg; }
+.viewer-bar { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-padding: 4 10 4 10; }
+
+.editor-scroll, .editor { -fx-background-color: -gimbal-bg; }
+.editor-status { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-padding: 3 12 3 12; }
+.status-link:hover { -fx-text-fill: -gimbal-text; }
+.editor-banner { -fx-background-color: -gimbal-raised; -fx-border-color: transparent transparent -gimbal-border transparent; -fx-padding: 6 10 6 14; }
+.find-bar { -fx-background-color: -gimbal-surface; -fx-border-color: transparent transparent -gimbal-border transparent; -fx-padding: 6 10 6 10; }
+.code-area { -fx-background-color: -gimbal-bg; -fx-font-family: "Cascadia Mono"; -fx-padding: 4 0 4 0; }
+.code-area .text { -fx-fill: -gimbal-text; -fx-tab-size: 4; }
+.code-area .paragraph-box:has-caret { -fx-background-color: -gimbal-surface; }
+.code-area .caret { -fx-stroke: -gimbal-cursor; -fx-stroke-width: 2; }
+.code-area .selection { -fx-fill: -gimbal-selection; }
+.code-area .lineno { -fx-background-color: transparent; -fx-text-fill: -gimbal-muted; -fx-font-family: "Cascadia Mono"; -fx-font-size: 1em; -fx-padding: 0 14 0 8; }
+.gutter-mark { -fx-min-width: 3; -fx-pref-width: 3; -fx-max-width: 3; -fx-max-height: 10000; }
+.gutter-mark.diag-error { -fx-background-color: -gimbal-danger; }
+.gutter-mark.diag-warning { -fx-background-color: -gimbal-warning; }
+.code-flow-text { -fx-font-family: "Cascadia Mono"; -fx-font-size: 13px; -fx-fill: -gimbal-text; }
+.code-area .text.syn-comment, .code-flow-text.syn-comment { -fx-fill: -gimbal-muted; -fx-font-style: italic; }
+.code-area .text.syn-string, .code-flow-text.syn-string { -fx-fill: -gimbal-syn-string; }
+.code-area .text.syn-keyword, .code-flow-text.syn-keyword { -fx-fill: -gimbal-syn-keyword; }
+.code-area .text.syn-type, .code-flow-text.syn-type { -fx-fill: -gimbal-syn-type; }
+.code-area .text.syn-number, .code-area .text.syn-constant, .code-flow-text.syn-number, .code-flow-text.syn-constant { -fx-fill: -gimbal-syn-number; }
+.code-area .text.syn-function, .code-flow-text.syn-function { -fx-fill: -gimbal-syn-function; }
+.code-area .text.syn-annotation, .code-area .text.syn-tag, .code-flow-text.syn-annotation, .code-flow-text.syn-tag { -fx-fill: -gimbal-syn-tag; }
+.code-area .text.syn-attribute, .code-flow-text.syn-attribute { -fx-fill: -gimbal-syn-function; }
+.code-area .text.syn-heading, .code-flow-text.syn-heading { -fx-fill: -gimbal-syn-keyword; -fx-font-weight: bold; }
+.code-area .text.diag-error { -rtfx-underline-color: -gimbal-danger; -rtfx-underline-width: 1.6; -rtfx-underline-dash-array: 3 2.5; -rtfx-underline-offset: 1; }
+.code-area .text.diag-warning { -rtfx-underline-color: -gimbal-warning; -rtfx-underline-width: 1.4; -rtfx-underline-dash-array: 3 2.5; -rtfx-underline-offset: 1; }
+.code-area .text.diag-info { -rtfx-underline-color: -gimbal-muted; -rtfx-underline-width: 1; -rtfx-underline-dash-array: 1 3; -rtfx-underline-offset: 1; }
+.diff-area { -fx-padding: 8 0 8 12; }
+.code-area .text.diff-add { -fx-fill: -gimbal-success; }
+.code-area .text.diff-del { -fx-fill: -gimbal-danger; }
+.code-area .text.diff-hunk { -fx-fill: -gimbal-info; }
+.code-area .text.diff-meta { -fx-fill: -gimbal-muted; }
+
+.completion-list, .info-popup { -fx-background-color: -gimbal-surface; -fx-background-radius: 5; -fx-border-color: -gimbal-border; -fx-border-radius: 5; -fx-border-width: 1; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 14, 0, 0, 4); }
+.completion-list { -fx-padding: 2; }
+.completion-list .list-cell { -fx-padding: 0 8 0 8; }
+.proposal { -fx-font-family: "Cascadia Mono"; }
+.proposal-detail { -fx-text-fill: -gimbal-muted; -fx-font-size: 12px; }
+.kind { -fx-font-family: "Cascadia Mono"; -fx-text-fill: -gimbal-muted; }
+.kind-m { -fx-text-fill: -gimbal-syn-function; }
+.kind-f, .kind-v { -fx-text-fill: -gimbal-syn-number; }
+.kind-C, .kind-I { -fx-text-fill: -gimbal-syn-type; }
+.kind-k { -fx-text-fill: -gimbal-syn-keyword; }
+.info-popup { -fx-padding: 9 12 9 12; }
+.code-text { -fx-font-family: "Cascadia Mono"; -fx-font-size: 12.5px; }
+.rename-field { -fx-font-family: "Cascadia Mono"; -fx-border-color: -gimbal-accent; -fx-background-color: -gimbal-surface; }
+
+.problems-panel { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; }
+.problems-head { -fx-padding: 4 8 4 14; }
+.problems-head .toggle-button { -fx-background-color: transparent; -fx-text-fill: -gimbal-muted; -fx-padding: 4 10 4 10; }
+.problems-head .toggle-button:selected { -fx-text-fill: -gimbal-text; -fx-background-color: -gimbal-raised; }
+.problems-panel .list-cell { -fx-padding: 0 14 0 14; }
+.mark-error { -fx-text-fill: -gimbal-danger; -fx-font-size: 10px; }
+.mark-warning { -fx-text-fill: -gimbal-warning; -fx-font-size: 10px; }
+
+/* ------------------------------------------------ Markdown und PDF */
+
+.split-pane { -fx-background-color: -gimbal-bg; -fx-padding: 0; }
+.split-pane > .split-pane-divider { -fx-background-color: -gimbal-border; -fx-padding: 0 0.5 0 0.5; }
+.mode-bar { -fx-background-color: -gimbal-surface; -fx-border-color: transparent transparent -gimbal-border transparent; -fx-padding: 3 8 3 8; }
+.mode-button { -fx-background-color: transparent; -fx-text-fill: -gimbal-muted; -fx-padding: 3 9 3 9; }
+.mode-button:selected { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
+
+.markdown { -fx-padding: 22 28 60 28; }
+.md-text { -fx-fill: -gimbal-text; -fx-font-size: 14.5px; }
+.md-bold { -fx-font-weight: bold; }
+.md-italic { -fx-font-style: italic; }
+.md-strike { -fx-strikethrough: true; }
+.md-link { -fx-fill: -gimbal-accent; }
+.md-link:hover { -fx-underline: true; }
+.md-inline-code { -fx-font-family: "Cascadia Mono"; -fx-font-size: 13px; -fx-fill: -gimbal-syn-string; }
+.md-h1, .md-h2 { -fx-border-color: transparent transparent -gimbal-border transparent; -fx-padding: 8 0 6 0; }
+.md-h3, .md-h4 { -fx-padding: 6 0 0 0; }
+.md-h1-text { -fx-font-size: 26px; -fx-font-weight: bold; }
+.md-h2-text { -fx-font-size: 20px; -fx-font-weight: bold; }
+.md-h3-text { -fx-font-size: 17px; -fx-font-weight: bold; }
+.md-h4-text { -fx-font-weight: bold; }
+.md-quote { -fx-border-color: transparent transparent transparent -gimbal-muted; -fx-border-width: 0 0 0 3; -fx-padding: 2 0 2 14; }
+.md-rule { -fx-background-color: -gimbal-border; -fx-pref-height: 1; -fx-min-height: 1; -fx-max-height: 1; }
+.md-list { -fx-padding: 0 0 0 8; }
+.md-bullet { -fx-font-size: 14.5px; -fx-text-fill: -gimbal-muted; }
+.md-code { -fx-background-color: -gimbal-surface; -fx-background-radius: 4; -fx-border-color: -gimbal-border; -fx-border-radius: 4; }
+.md-code .code-flow { -fx-padding: 10 40 10 14; }
+.md-table { -fx-border-color: -gimbal-border; -fx-border-width: 1 0 0 1; }
+.md-cell { -fx-padding: 6 11 6 11; -fx-border-color: transparent -gimbal-border -gimbal-border transparent; -fx-alignment: center-left; }
+.md-head { -fx-background-color: -gimbal-surface; }
+.md-head .md-text { -fx-font-weight: bold; }
+
+.pdf-pages { -fx-padding: 14 0 30 0; }
+.pdf-page { -fx-background-color: white; }
+.pdf-scroll { -fx-background-color: -gimbal-border; }

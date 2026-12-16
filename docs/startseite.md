@@ -1,17 +1,17 @@
 # Startseite
 
-Die Startseite (`Strg+Umschalt+H`) besteht aus Widgets.
+Die Startseite (`Ctrl+Shift+H`) besteht aus Widgets.
 
 ## Anordnen
 
-1. Oben rechts auf **Anpassen** klicken.
+1. Oben rechts auf **Customize** klicken.
 2. Widgets mit der Maus ziehen. Die Ecke unten rechts ändert die Größe, `×` entfernt sie.
 3. **Widgets** zeigt alle verfügbaren zum An- und Abwählen.
-4. **Fertig** klicken.
+4. **Done** klicken.
 
 Mit der Tastatur: Widget anwählen, Pfeiltasten verschieben, mit `Umschalt` ändern sie die Größe.
 
-Nox merkt sich Reihenfolge und Größe, nicht den genauen Platz. Deshalb passt sich die Anordnung jeder Fensterbreite an.
+Gimbal merkt sich Reihenfolge und Größe, nicht den genauen Platz. Deshalb passt sich die Anordnung jeder Fensterbreite an.
 
 ## Widgets
 
@@ -30,6 +30,6 @@ Nox merkt sich Reihenfolge und Größe, nicht den genauen Platz. Deshalb passt s
 
 ## Wetter
 
-Den Ort wählst du im Widget oder unter **Einstellungen → Wetter**. Dort stellst du auch °C oder °F ein und entfernst den Ort wieder. Ohne Ort fragt Nox kein Wetter ab.
+Den Ort wählst du im Widget oder unter **Settings → Weather**. Dort stellst du auch °C oder °F ein und entfernst den Ort wieder. Ohne Ort fragt Gimbal kein Wetter ab.
 
 Die Daten kommen von [Open-Meteo](https://open-meteo.com) (CC BY 4.0) und sind für nicht kommerzielle Nutzung frei.

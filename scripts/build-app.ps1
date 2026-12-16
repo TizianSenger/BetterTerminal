@@ -1,4 +1,4 @@
-# Baut eine eigenstaendige Windows-App nach dist\Nox. Alles liegt bei: vollstaendiges Java, Java-Sprachserver, Schrift.
+# Baut eine eigenstaendige Windows-App nach dist\Gimbal. Alles liegt bei: vollstaendiges Java, Java-Sprachserver, Schrift.
 # Der Ordner laeuft ohne Installation und ohne Netz, z. B. von einem USB-Stick.
 # Nur der Build selbst braucht Internet, und das nur beim ersten Mal (Ablage in .cache).
 param([switch]$SkipTests)
@@ -9,7 +9,7 @@ Set-Location (Split-Path $PSScriptRoot)
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen" } }
 
 if (-not $env:JAVA_HOME -or -not (Test-Path "$env:JAVA_HOME\jmods")) { throw 'JAVA_HOME muss auf ein vollstaendiges JDK 21 zeigen' }
-if (Get-Process Nox -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$PWD\dist\*" }) { throw 'Bitte Nox erst beenden, sonst laesst sich dist nicht ersetzen' }
+if (Get-Process Gimbal -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$PWD\dist\*" }) { throw 'Bitte Gimbal erst beenden, sonst laesst sich dist nicht ersetzen' }
 
 & $PSScriptRoot\fetch-bundle.ps1
 
@@ -24,12 +24,12 @@ Assert-Ok 'jlink'
 # Quelltexte des JDK: fuer Dokumentation und "Zur Definition"
 if (Test-Path "$env:JAVA_HOME\lib\src.zip") { Copy-Item "$env:JAVA_HOME\lib\src.zip" build\runtime\lib\ }
 
-if (Test-Path dist\Nox) { Remove-Item -Recurse -Force dist\Nox }
-$jar = (Get-ChildItem build\app\nox-*.jar | Select-Object -First 1).Name
-& "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --name Nox --app-version 1.0.0 --vendor Nox `
-    --runtime-image build\runtime --input build\app --main-jar $jar --main-class dev.nox.Launcher `
-    --app-content .cache\bundle --icon scripts\nox.ico --dest dist `
-    --java-options '-Xmx1g' --java-options '-Dnox.bundle=$ROOTDIR\bundle'
+if (Test-Path dist\Gimbal) { Remove-Item -Recurse -Force dist\Gimbal }
+$jar = (Get-ChildItem build\app\gimbal-*.jar | Select-Object -First 1).Name
+& "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --name Gimbal --app-version 1.0.0 --vendor Gimbal `
+    --runtime-image build\runtime --input build\app --main-jar $jar --main-class dev.gimbal.Launcher `
+    --app-content .cache\bundle --icon scripts\gimbal.ico --dest dist `
+    --java-options '-Xmx1g' --java-options '-Dgimbal.bundle=$ROOTDIR\bundle'
 Assert-Ok 'jpackage'
-$size = [math]::Round((Get-ChildItem dist\Nox -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
-Write-Host "Fertig: dist\Nox ($size MB). Zum Weitergeben den ganzen Ordner kopieren."
+$size = [math]::Round((Get-ChildItem dist\Gimbal -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+Write-Host "Fertig: dist\Gimbal ($size MB). Zum Weitergeben den ganzen Ordner kopieren."

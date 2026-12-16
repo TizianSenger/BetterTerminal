@@ -11,10 +11,10 @@ JDK 21 (`JAVA_HOME` gesetzt), Maven, Git. Für das fertige Paket zusätzlich Nod
 | Aus den Quellen starten | `mvn compile exec:java` |
 | Tests | `mvn test` |
 | Sprachserver holen | `.\scripts\fetch-bundle.ps1` |
-| Fertiges Paket nach `dist\Nox` | `.\scripts\build-app.ps1` |
+| Fertiges Paket nach `dist\Gimbal` | `.\scripts\build-app.ps1` |
 | Automatischer Rundgang mit Bildern | `scripts/ui-tour.sh` in Git Bash |
 
-In der IDE `dev.nox.Launcher` starten, nicht `NoxApp`.
+In der IDE `dev.gimbal.Launcher` starten, nicht `GimbalApp`.
 
 Das Paket baut immer für das System, auf dem das Skript läuft. `scripts/build-app.sh` ist für Linux vorbereitet, dort aber noch nicht erprobt.
 
@@ -50,7 +50,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`.
 Zwei Regeln:
 
 - Die Oberfläche nur auf dem JavaFX-Thread anfassen, alles Langsame über `Async.run(...)`.
-- Farben nur als `-nox-*` aus dem Theme, nie fest im Code.
+- Farben nur als `-gimbal-*` aus dem Theme, nie fest im Code.
 
 ## Sprachserver aktualisieren
 

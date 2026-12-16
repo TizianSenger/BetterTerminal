@@ -4,10 +4,10 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>dev.nox</groupId>
-  <artifactId>nox</artifactId>
+  <groupId>dev.gimbal</groupId>
+  <artifactId>gimbal</artifactId>
   <version>0.1.0</version>
-  <name>Nox</name>
+  <name>Gimbal</name>
   <description>Terminal, Git, Editor und Wetter in einer Desktop-App</description>
 
   <properties>
@@ -15,7 +15,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Die Skripte bauen nach "build": VS Code kompiliert laufend nach "target" und kaeme ihnen sonst in die Quere. -->
     <build.dir>target</build.dir>
-    <main.class>dev.nox.Launcher</main.class>
+    <main.class>dev.gimbal.Launcher</main.class>
     <javafx.version>21.0.13</javafx.version>
     <jediterm.version>3.76</jediterm.version>
     <pty4j.version>0.14.0</pty4j.version>
@@ -185,7 +185,7 @@
           </archive>
         </configuration>
       </plugin>
-      <!-- Legt alle Laufzeit-Jars neben das App-Jar: "java -jar target/app/nox-*.jar" genuegt. -->
+      <!-- Legt alle Laufzeit-Jars neben das App-Jar: "java -jar target/app/gimbal-*.jar" genuegt. -->
       <plugin>
         <artifactId>maven-dependency-plugin</artifactId>
         <version>3.8.1</version>
@@ -212,4 +212,43 @@
       </plugin>
     </plugins>
   </build>
+
+  <!-- Statische Pruefung: "mvn verify -Pquality". Berichte landen in target/. -->
+  <profiles>
+    <profile>
+      <id>quality</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-pmd-plugin</artifactId>
+            <version>3.28.0</version>
+            <configuration>
+              <targetJdk>21</targetJdk>
+              <minimumTokens>45</minimumTokens>
+              <printFailingErrors>true</printFailingErrors>
+              <rulesets>
+                <ruleset>${project.basedir}/scripts/quality/pmd.xml</ruleset>
+              </rulesets>
+            </configuration>
+            <executions>
+              <execution><phase>verify</phase><goals><goal>check</goal><goal>cpd-check</goal></goals></execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>com.github.spotbugs</groupId>
+            <artifactId>spotbugs-maven-plugin</artifactId>
+            <version>4.10.5.0</version>
+            <configuration>
+              <effort>Max</effort>
+              <threshold>Medium</threshold>
+              <excludeFilterFile>${project.basedir}/scripts/quality/spotbugs-exclude.xml</excludeFilterFile>
+            </configuration>
+            <executions>
+              <execution><phase>verify</phase><goals><goal>check</goal></goals></execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

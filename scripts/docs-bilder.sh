@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 PROJECT="$PWD"
 [ -d .cache/bundle ] || { echo "Erst scripts/fetch-bundle.ps1 ausfuehren" >&2; exit 1; }
 [ ! -e /n ] && [ ! -e N:/ ] || { echo "Laufwerk N: ist schon belegt" >&2; exit 1; }
-RUN="$(mktemp -d -t nox-docs-XXXXXX)"
+RUN="$(mktemp -d -t gimbal-docs-XXXXXX)"
 mkdir -p "$RUN/home/projekte" "$RUN/home/dokumente" "$RUN/home/downloads" "$RUN/profil" "$RUN/server"
 mvn -q -B -Dbuild.dir=build test-compile dependency:build-classpath -Dmdep.outputFile=build/cp.txt
 
@@ -24,8 +24,8 @@ cd "$PROJECT"
 printf '{"version":2,"weather":{"city":"Hamburg","latitude":53.5507,"longitude":9.993},"window":{"width":1180,"height":740},"lsp":{"trusted":["N:\\\\demo"]}}' > "$RUN/profil/settings.json"
 subst.exe N: "$(cygpath -w "$RUN")"
 trap 'MSYS_NO_PATHCONV=1 subst.exe N: /d' EXIT # sonst macht Git Bash aus /d einen Pfad
-java -cp "build/test-classes;build/classes;$(cat build/cp.txt)" -Duser.home='N:\home' -Dnox.home='N:\profil' \
-  -Dnox.bundle="$(cygpath -w "$PROJECT/.cache/bundle")" -Dtour.repo='N:\demo' -Dtour.out="$(cygpath -w "$RUN/shots")" 'dev.nox.DocsTour$Start'
+java -cp "build/test-classes;build/classes;$(cat build/cp.txt)" -Duser.home='N:\home' -Dgimbal.home='N:\profil' \
+  -Dgimbal.bundle="$(cygpath -w "$PROJECT/.cache/bundle")" -Dtour.repo='N:\demo' -Dtour.out="$(cygpath -w "$RUN/shots")" 'dev.gimbal.DocsTour$Start'
 mkdir -p docs/bilder
 for f in "$RUN"/shots/*.png; do
   case "$(basename "$f")" in x-*|*-popup.png) ;; *) cp "$f" docs/bilder/ ;; esac
