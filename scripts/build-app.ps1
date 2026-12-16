@@ -1,16 +1,35 @@
-# Baut eine eigenstaendige Windows-App nach dist\Nox\Nox.exe (Java ist enthalten).
+# Baut eine eigenstaendige Windows-App nach dist\Nox. Alles liegt bei: vollstaendiges Java, Java-Sprachserver, Schrift.
+# Der Ordner laeuft ohne Installation und ohne Netz, z. B. von einem USB-Stick.
+# Nur der Build selbst braucht Internet, und das nur beim ersten Mal (Ablage in .cache).
+param([switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 Set-Location (Split-Path $PSScriptRoot)
 
-mvn -q -B clean package
-if ($LASTEXITCODE -ne 0) { throw 'Maven-Build fehlgeschlagen' }
+function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen" } }
+
+if (-not $env:JAVA_HOME -or -not (Test-Path "$env:JAVA_HOME\jmods")) { throw 'JAVA_HOME muss auf ein vollstaendiges JDK 21 zeigen' }
+if (Get-Process Nox -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$PWD\dist\*" }) { throw 'Bitte Nox erst beenden, sonst laesst sich dist nicht ersetzen' }
+
+& $PSScriptRoot\fetch-bundle.ps1
+
+$mavenArgs = @('-q', '-B', 'clean', 'package', '-Dbuild.dir=build')
+if ($SkipTests) { $mavenArgs += '-DskipTests' }
+& mvn @mavenArgs
+Assert-Ok 'Maven-Build'
+
+# Vollstaendiges Java, weil der Sprachserver und "java Datei.java" mehr brauchen als die App selbst
+& "$env:JAVA_HOME\bin\jlink.exe" --add-modules ALL-MODULE-PATH --no-man-pages --no-header-files --compress zip-6 --output build\runtime
+Assert-Ok 'jlink'
+# Quelltexte des JDK: fuer Dokumentation und "Zur Definition"
+if (Test-Path "$env:JAVA_HOME\lib\src.zip") { Copy-Item "$env:JAVA_HOME\lib\src.zip" build\runtime\lib\ }
 
 if (Test-Path dist\Nox) { Remove-Item -Recurse -Force dist\Nox }
-$jar = (Get-ChildItem target\app\nox-*.jar | Select-Object -First 1).Name
-$jpackage = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\jpackage.exe' } else { 'jpackage' }
-& $jpackage --type app-image --name Nox --app-version 1.0.0 --vendor Nox `
-    --input target\app --main-jar $jar --main-class dev.nox.Launcher `
-    --icon scripts\nox.ico --dest dist `
-    --java-options '-Xmx1g'
-if ($LASTEXITCODE -ne 0) { throw 'jpackage fehlgeschlagen' }
-Write-Host 'Fertig: dist\Nox\Nox.exe'
+$jar = (Get-ChildItem build\app\nox-*.jar | Select-Object -First 1).Name
+& "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --name Nox --app-version 1.0.0 --vendor Nox `
+    --runtime-image build\runtime --input build\app --main-jar $jar --main-class dev.nox.Launcher `
+    --app-content .cache\bundle --icon scripts\nox.ico --dest dist `
+    --java-options '-Xmx1g' --java-options '-Dnox.bundle=$ROOTDIR\bundle'
+Assert-Ok 'jpackage'
+$size = [math]::Round((Get-ChildItem dist\Nox -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+Write-Host "Fertig: dist\Nox ($size MB). Zum Weitergeben den ganzen Ordner kopieren."

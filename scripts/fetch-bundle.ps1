@@ -1,0 +1,44 @@
+# Holt die Sprachserver nach .cache\bundle. Danach laufen auch deren Tests mit "mvn test".
+# Braucht beim ersten Mal Internet sowie Node mit npm.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+Set-Location (Split-Path $PSScriptRoot)
+function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen" } }
+
+$bundle = '.cache\bundle'
+if (Test-Path $bundle) { Remove-Item -Recurse -Force $bundle }
+# Version, Adresse und Pruefsumme stehen nur in JavaServer.java
+$source = Get-Content -Raw src\main\java\dev\nox\lsp\JavaServer.java
+$version = [regex]::Match($source, 'VERSION = "([^"]+)"').Groups[1].Value
+$file = [regex]::Match($source, 'jdt-language-server-[^"]+\.tar\.gz').Value
+$sha = [regex]::Match($source, 'SHA256 = "([0-9a-f]{64})"').Groups[1].Value
+New-Item -ItemType Directory -Force $bundle | Out-Null
+$archive = ".cache\$file"
+if (-not (Test-Path $archive)) {
+    Write-Host "Lade Java-Sprachserver $version ..."
+    Invoke-WebRequest -UseBasicParsing "https://download.eclipse.org/jdtls/milestones/$version/$file" -OutFile "$archive.part"
+    Move-Item "$archive.part" $archive
+}
+if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $sha) { throw "Pruefsumme von $archive stimmt nicht. Datei loeschen und erneut bauen." }
+New-Item -ItemType Directory -Force "$bundle\jdtls-$version" | Out-Null
+& "$env:SystemRoot\System32\tar.exe" -xzf $archive -C "$bundle\jdtls-$version"
+Assert-Ok 'Entpacken'
+
+# Node und die Sprachserver fuer Python, TypeScript, HTML, CSS, JSON, YAML und Bash
+$node = Get-Content -Raw scripts\servers\node.json | ConvertFrom-Json
+$nodeExe = ".cache\node-$($node.version).exe"
+if (-not (Test-Path $nodeExe)) {
+    Write-Host "Lade Node $($node.version) ..."
+    Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/$($node.version)/win-x64/node.exe" -OutFile "$nodeExe.part"
+    Move-Item "$nodeExe.part" $nodeExe
+}
+if ((Get-FileHash $nodeExe -Algorithm SHA256).Hash -ne $node.windows) { throw "Pruefsumme von $nodeExe stimmt nicht. Datei loeschen und erneut bauen." }
+New-Item -ItemType Directory -Force $bundle\node | Out-Null
+Copy-Item $nodeExe $bundle\node\node.exe
+Push-Location scripts\servers
+& npm ci --ignore-scripts --no-audit --no-fund --silent
+Pop-Location
+Assert-Ok 'npm ci'
+& node scripts\servers\pack.js $bundle\servers
+Assert-Ok 'Sprachserver packen'
+Write-Host "Sprachserver liegen in $bundle"

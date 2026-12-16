@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Wie build-app.ps1, aber fuer Linux. Muss auf einem Linux-Rechner laufen (JDK 21, Maven), denn JavaFX und
+# jpackage bauen nur fuer das System, auf dem sie gestartet werden. Noch nicht auf echtem Linux erprobt.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ "$(uname -s)" = Linux ] || { echo "Dieses Skript ist fuer Linux. Unter Windows: scripts/build-app.ps1" >&2; exit 1; }
+[ -d "${JAVA_HOME:?JAVA_HOME muss auf ein JDK 21 zeigen}/jmods" ] || { echo "JAVA_HOME ist kein vollstaendiges JDK" >&2; exit 1; }
+
+[ ! -d .cache/bundle ] || rm -r ./.cache/bundle
+SRC=src/main/java/dev/nox/lsp/JavaServer.java
+VERSION=$(grep -oP 'VERSION = "\K[^"]+' "$SRC")
+FILE=$(grep -oP 'jdt-language-server-[^"]+\.tar\.gz' "$SRC")
+SHA=$(grep -oP 'SHA256 = "\K[0-9a-f]{64}' "$SRC")
+mkdir -p .cache ".cache/bundle/jdtls-$VERSION"
+[ -f ".cache/$FILE" ] || { curl -fSL -o ".cache/$FILE.part" "https://download.eclipse.org/jdtls/milestones/$VERSION/$FILE"; mv ".cache/$FILE.part" ".cache/$FILE"; }
+echo "$SHA  .cache/$FILE" | sha256sum -c --quiet
+tar -xzf ".cache/$FILE" -C ".cache/bundle/jdtls-$VERSION"
+
+# Node und die Sprachserver fuer Python, TypeScript, HTML, CSS, JSON, YAML und Bash
+NODE=$(grep -oP '"version": "\K[^"]+' scripts/servers/node.json)
+NODE_SHA=$(grep -oP '"linux": "\K[^"]+' scripts/servers/node.json)
+NODE_FILE="node-$NODE-linux-x64.tar.xz"
+[ -f ".cache/$NODE_FILE" ] || { curl -fSL -o ".cache/$NODE_FILE.part" "https://nodejs.org/dist/$NODE/$NODE_FILE"; mv ".cache/$NODE_FILE.part" ".cache/$NODE_FILE"; }
+echo "$NODE_SHA  .cache/$NODE_FILE" | sha256sum -c --quiet
+mkdir -p .cache/bundle/node
+tar -xJf ".cache/$NODE_FILE" -C .cache/bundle/node --strip-components=2 "node-$NODE-linux-x64/bin/node"
+(cd scripts/servers && npm ci --ignore-scripts --no-audit --no-fund --silent)
+node scripts/servers/pack.js .cache/bundle/servers
+
+mvn -q -B clean package -Dbuild.dir=build
+
+"$JAVA_HOME/bin/jlink" --add-modules ALL-MODULE-PATH --no-man-pages --no-header-files --compress zip-6 --output build/runtime
+if [ -f "$JAVA_HOME/lib/src.zip" ]; then cp "$JAVA_HOME/lib/src.zip" build/runtime/lib/; fi
+[ ! -d dist/nox ] || rm -r ./dist/nox
+JAR=$(basename build/app/nox-*.jar)
+"$JAVA_HOME/bin/jpackage" --type app-image --name nox --app-version 1.0.0 --vendor Nox \
+  --runtime-image build/runtime --input build/app --main-jar "$JAR" --main-class dev.nox.Launcher \
+  --app-content .cache/bundle --icon src/main/resources/dev/nox/icon/nox-256.png --dest dist \
+  --java-options '-Xmx1g' --java-options '-Dnox.bundle=$ROOTDIR/lib/bundle'
+echo "Fertig: dist/nox/bin/nox"
