@@ -1,0 +1,23 @@
+{
+  "id": "graphite",
+  "name": "Graphite",
+  "dark": true,
+  "bg": "#161616",
+  "surface": "#1d1d1d",
+  "raised": "#282828",
+  "border": "#383838",
+  "text": "#e4e4e4",
+  "muted": "#969696",
+  "accent": "#e0e0e0",
+  "accent2": "#9ab8d8",
+  "success": "#9ccc9c",
+  "warning": "#e0c080",
+  "danger": "#e88080",
+  "info": "#90b8e0",
+  "selection": "#ffffff30",
+  "cursor": "#ffffff",
+  "ansi": [
+    "#2c2c2c", "#e88080", "#9ccc9c", "#e0c080", "#90b0dc", "#c8a0d0", "#8cc8c8", "#d0d0d0", 
+    "#6c6c6c", "#f2a2a2", "#bce0bc", "#f0d8a4", "#b4ccec", "#dcc0e2", "#b0dede", "#ffffff"
+  ]
+}

@@ -1,0 +1,142 @@
+package dev.nox.terminal;
+
+import com.jediterm.core.util.TermSize;
+import com.jediterm.terminal.CursorShape;
+import com.jediterm.terminal.TerminalDisplay;
+import com.jediterm.terminal.emulator.mouse.MouseFormat;
+import com.jediterm.terminal.emulator.mouse.MouseMode;
+import com.jediterm.terminal.model.TerminalSelection;
+import dev.nox.terminal.ShellProfile.Kind;
+import javafx.application.Platform;
+import javafx.scene.input.KeyCode;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class TerminalTest {
+    @BeforeAll
+    static void startToolkit() {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // anderer Test war schneller
+        }
+    }
+
+    private static ShellProfile profile(Kind kind) {
+        return new ShellProfile("x", "X", "", kind, List.of("x"), Map.of());
+    }
+
+    @Test
+    void quotesPathsPerShell() {
+        assertEquals("'C:\\it''s'", profile(Kind.POWERSHELL).quote("C:\\it's"));
+        assertEquals("'C:\\a\u2019\u2019; calc'", profile(Kind.POWERSHELL).quote("C:\\a\u2019; calc"));
+        assertEquals("'C:/it'\\''s'", profile(Kind.BASH).quote("C:\\it's"));
+        assertEquals("\"C:\\a & b\"", profile(Kind.CMD).quote("C:\\a & b"));
+        assertEquals("C:\\a\\b.txt", profile(Kind.CMD).quoteIfNeeded("C:\\a\\b.txt"));
+        assertEquals("'C:\\$x'", profile(Kind.POWERSHELL).quoteIfNeeded("C:\\$x"));
+    }
+
+    @Test
+    void pastedTextCannotLeavePasteMode() {
+        assertEquals("a[201~b\rc", TerminalView.sanitizePaste("a\u001b[201~b\r\nc"));
+        assertEquals("tab\tok äöü", TerminalView.sanitizePaste("tab\tok äöü"));
+    }
+
+    @Test
+    void encodesKeys() {
+        assertArrayEquals(new byte[]{3}, TerminalView.encode(KeyCode.C, true, false, false));
+        assertArrayEquals(new byte[]{27, 'b'}, TerminalView.encode(KeyCode.B, false, true, false));
+        assertNull(TerminalView.encode(KeyCode.Q, false, false, false));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> realShellsReportFolderAndExitCode(@TempDir Path dir) throws Exception {
+        Path target = Files.createDirectory(dir.resolve("ä b; c's"));
+        ShellRegistry shells = new ShellRegistry();
+        shells.detect();
+        return shells.all().stream().filter(ShellProfile::integrated)
+                .map(p -> DynamicTest.dynamicTest(p.name(), () -> drive(p, dir.toRealPath(), target.toRealPath())));
+    }
+
+    private void drive(ShellProfile p, Path start, Path target) throws Exception {
+        TerminalSession s = onFx(() -> new TerminalSession(p, start, new TermSize(120, 30), 500, new NoDisplay()));
+        CompletableFuture<Integer> exit = new CompletableFuture<>();
+        CompletableFuture<TerminalSession.CommandResult> cd = new CompletableFuture<>();
+        onFx(() -> {
+            s.start(exit::complete);
+            return null;
+        });
+        await(s::isAtPrompt, "erster Prompt");
+        assertEquals(start, s.cwdProperty().get());
+
+        s.setOnCommandFinished(cd::complete);
+        assertTrue(onFx(() -> s.changeDirectory(target)));
+        await(() -> target.equals(s.cwdProperty().get()), "Ordnerwechsel, ist " + s.cwdProperty().get());
+        assertEquals(0, cd.get(5, TimeUnit.SECONDS).exitCode());
+
+        if (p.kind() != Kind.CMD) { // cmd kennt im Prompt keinen Exit-Code
+            CompletableFuture<TerminalSession.CommandResult> failed = new CompletableFuture<>();
+            s.setOnCommandFinished(failed::complete);
+            onFx(() -> s.runCommand("cmd.exe //c exit 7".replace("//", p.kind() == Kind.BASH ? "//" : "/")));
+            assertEquals(7, failed.get(15, TimeUnit.SECONDS).exitCode());
+        }
+        onFx(() -> {
+            s.send("exit\r");
+            return null;
+        });
+        assertNotNull(exit.get(15, TimeUnit.SECONDS));
+        onFx(() -> {
+            s.close();
+            return null;
+        });
+    }
+
+    private static <T> T onFx(java.util.concurrent.Callable<T> work) throws Exception {
+        CompletableFuture<T> f = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                f.complete(work.call());
+            } catch (Throwable t) {
+                f.completeExceptionally(t);
+            }
+        });
+        return f.get(20, TimeUnit.SECONDS);
+    }
+
+    private static void await(BooleanSupplier condition, String what) throws InterruptedException {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (!condition.getAsBoolean()) {
+            assertTrue(System.nanoTime() < end, "Zeitüberschreitung: " + what);
+            Thread.sleep(50);
+        }
+    }
+
+    private static final class NoDisplay implements TerminalDisplay {
+        public void setCursor(int x, int y) {}
+        public void setCursorShape(CursorShape s) {}
+        public void beep() {}
+        public void scrollArea(int top, int size, int dy) {}
+        public void setCursorVisible(boolean v) {}
+        public void useAlternateScreenBuffer(boolean u) {}
+        public String getWindowTitle() { return ""; }
+        public void setWindowTitle(String t) {}
+        public TerminalSelection getSelection() { return null; }
+        public void terminalMouseModeSet(MouseMode m) {}
+        public void setMouseFormat(MouseFormat f) {}
+        public boolean ambiguousCharsAreDoubleWidth() { return false; }
+    }
+}

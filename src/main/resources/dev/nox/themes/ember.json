@@ -1,0 +1,23 @@
+{
+  "id": "ember",
+  "name": "Ember",
+  "dark": true,
+  "bg": "#17110f",
+  "surface": "#201816",
+  "raised": "#2c211e",
+  "border": "#3f302b",
+  "text": "#f2e2d8",
+  "muted": "#a68c80",
+  "accent": "#ff9a5c",
+  "accent2": "#ffcf70",
+  "success": "#b5cf77",
+  "warning": "#ffcf70",
+  "danger": "#ff6f61",
+  "info": "#8fc1c9",
+  "selection": "#ff9a5c44",
+  "cursor": "#ffb888",
+  "ansi": [
+    "#33272a", "#ff6f61", "#b5cf77", "#ffc766", "#86abd6", "#dd94b5", "#85c7bd", "#e2cfc3", 
+    "#7b645b", "#ff9488", "#cfe39b", "#ffdc97", "#abc7ea", "#efb4cd", "#a9ded5", "#fff4ec"
+  ]
+}

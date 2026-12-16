@@ -1,0 +1,282 @@
+[
+  {
+    "id": "java", "name": "Java", "extensions": ["java", "jsh"], "lineComment": "//", "run": "java {file}",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "string", "use": "text-block" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "annotation", "use": "annotation" },
+      { "style": "keyword", "words": "abstract assert break case catch class const continue default do else enum exports extends final finally for goto if implements import instanceof interface module native new non-sealed open opens package permits private protected provides public record requires return sealed static strictfp super switch synchronized this throw throws to transient transitive try uses var void volatile when while with yield" },
+      { "style": "keyword", "words": "boolean byte char double float int long short" },
+      { "style": "constant", "words": "true false null" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "kotlin", "name": "Kotlin", "extensions": ["kt", "kts"], "lineComment": "//",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "string", "use": "text-block" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "annotation", "use": "annotation" },
+      { "style": "keyword", "words": "abstract actual as break by catch class companion const constructor continue crossinline data do else enum expect external final finally for fun get if import in infix init inline inner interface internal is lateinit noinline object open operator out override package private protected public reified return sealed set super suspend tailrec this throw try typealias val value var vararg when where while" },
+      { "style": "constant", "words": "true false null" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "groovy", "name": "Groovy", "extensions": ["groovy", "gradle"], "files": ["Jenkinsfile"], "lineComment": "//",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "string", "use": "text-block" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "annotation", "use": "annotation" },
+      { "style": "keyword", "words": "abstract as assert boolean break byte case catch char class continue def default do double else enum extends final finally float for if implements import in instanceof int interface long new package private protected public return short static super switch this throw throws trait try void while" },
+      { "style": "constant", "words": "true false null" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "javascript", "name": "JavaScript", "extensions": ["js", "mjs", "cjs", "jsx"], "lineComment": "//", "run": "node {file}",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "string", "use": "template-string" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "annotation", "use": "annotation" },
+      { "style": "keyword", "words": "as async await break case catch class const continue debugger default delete do else export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield" },
+      { "style": "constant", "words": "true false null undefined NaN Infinity" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "typescript", "name": "TypeScript", "extensions": ["ts", "tsx", "mts", "cts"], "lineComment": "//",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "string", "use": "template-string" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "annotation", "use": "annotation" },
+      { "style": "keyword", "words": "abstract as asserts async await break case catch class const continue debugger declare default delete do else enum export extends finally for from function get if implements import in infer instanceof interface is keyof let module namespace new of override private protected public readonly return satisfies set static super switch this throw try type typeof var void while with yield" },
+      { "style": "keyword", "words": "any bigint boolean never number object string symbol unknown" },
+      { "style": "constant", "words": "true false null undefined NaN Infinity" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "python", "name": "Python", "extensions": ["py", "pyw", "pyi"], "lineComment": "#", "run": "python {file}",
+    "rules": [
+      { "style": "comment", "use": "hash-comment" },
+      { "style": "string", "regex": "\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)|'''[\\s\\S]*?(?:'''|\\z)" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "annotation", "use": "annotation" },
+      { "style": "keyword", "words": "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return self try while with yield" },
+      { "style": "constant", "words": "True False None" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "json", "name": "JSON", "extensions": ["json", "jsonc", "json5", "webmanifest"],
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "attribute", "regex": "\"[^\"\\\\\\n]*+(?:\\\\.[^\"\\\\\\n]*+)*+\"(?=\\s*+:)" },
+      { "style": "string", "use": "double-string" },
+      { "style": "constant", "words": "true false null" },
+      { "style": "number", "regex": "-?\\b\\d++(?:\\.\\d++)?(?:[eE][+-]?\\d++)?\\b" }
+    ]
+  },
+  {
+    "id": "xml", "name": "XML / HTML", "extensions": ["xml", "html", "htm", "xhtml", "svg", "fxml", "xsd", "xsl", "wsdl", "csproj", "vue"],
+    "rules": [
+      { "style": "comment", "use": "xml-comment" },
+      { "style": "string", "regex": "<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|\\z)" },
+      { "style": "annotation", "regex": "<[?!][^>]*+>" },
+      { "style": "tag", "regex": "</?[a-zA-Z][\\w:.-]*+|/?>" },
+      { "style": "attribute", "regex": "\\b[a-zA-Z_:@][\\w:.-]*+(?=\\s*+=\\s*+[\"'])" },
+      { "style": "string", "regex": "(?<==)\\s*+(?:\"[^\"]*+\"?|'[^']*+'?)" },
+      { "style": "constant", "regex": "&#?\\w++;" }
+    ]
+  },
+  {
+    "id": "css", "name": "CSS", "extensions": ["css", "scss", "less"],
+    "rules": [
+      { "style": "comment", "regex": "/\\*[\\s\\S]*?(?:\\*/|\\z)" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "keyword", "regex": "@[\\w-]++|!important" },
+      { "style": "attribute", "regex": "(?<=[{;\\s])-?-?[a-zA-Z][\\w-]*+(?=\\s*+:[^:{]*+[;}\\n])" },
+      { "style": "number", "regex": "#[0-9a-fA-F]{3,8}\\b|-?\\b\\d++(?:\\.\\d++)?(?:px|em|rem|%|vh|vw|s|ms|deg|fr)?" },
+      { "style": "tag", "regex": "[.#][a-zA-Z_][\\w-]*+|::?[a-zA-Z-]++" },
+      { "style": "function", "use": "function" }
+    ]
+  },
+  {
+    "id": "markdown", "name": "Markdown", "extensions": ["md", "markdown"],
+    "rules": [
+      { "style": "string", "regex": "^```[\\s\\S]*?(?:^```|\\z)" },
+      { "style": "heading", "regex": "^#{1,6} [^\\n]*+" },
+      { "style": "string", "regex": "`[^`\\n]++`" },
+      { "style": "keyword", "regex": "\\*\\*[^*\\n]++\\*\\*|__[^_\\n]++__" },
+      { "style": "function", "regex": "!?\\[[^\\]\\n]*+\\]\\([^)\\n]*+\\)" },
+      { "style": "comment", "regex": "^>[^\\n]*+" },
+      { "style": "tag", "regex": "^\\s*+(?:[-*+]|\\d++\\.)(?= )" }
+    ]
+  },
+  {
+    "id": "yaml", "name": "YAML", "extensions": ["yml", "yaml"], "lineComment": "#",
+    "rules": [
+      { "style": "comment", "use": "hash-comment" },
+      { "style": "attribute", "regex": "^[ \\t-]*+[\\w./\"'$-]++(?=\\s*+:(?:\\s|$))" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "annotation", "regex": "[&*!][\\w!-]++" },
+      { "style": "constant", "words": "true false null yes no on off" },
+      { "style": "number", "regex": "(?<=[\\s\\[,])-?\\d++(?:\\.\\d++)?(?=[\\s,\\]]|$)" }
+    ]
+  },
+  {
+    "id": "ini", "name": "INI / Properties / TOML", "extensions": ["ini", "properties", "toml", "cfg", "conf", "editorconfig", "env"],
+    "files": [".gitconfig", ".gitignore", ".gitattributes", ".npmrc"], "lineComment": "#",
+    "rules": [
+      { "style": "comment", "regex": "^\\s*+[#;!][^\\n]*+" },
+      { "style": "heading", "regex": "^\\s*+\\[[^\\]\\n]++\\]{1,2}" },
+      { "style": "attribute", "regex": "^[^=:\\n\\[]++(?=[=:])" },
+      { "style": "string", "use": "double-string" },
+      { "style": "constant", "words": "true false" },
+      { "style": "number", "use": "number" }
+    ]
+  },
+  {
+    "id": "sql", "name": "SQL", "extensions": ["sql", "ddl"], "lineComment": "--",
+    "rules": [
+      { "style": "comment", "regex": "--[^\\n]*+|/\\*[\\s\\S]*?(?:\\*/|\\z)" },
+      { "style": "string", "regex": "'[^']*+(?:''[^']*+)*+'?" },
+      { "style": "keyword", "ignoreCase": true, "words": "add all alter and any as asc begin between by cascade case check column commit constraint create cross database declare default delete desc distinct drop else end exists fetch foreign from full function grant group having if in index inner insert intersect into is join key left like limit merge not null offset on or order outer partition primary procedure references return returns revoke right rollback select sequence set table then to transaction trigger truncate union unique update using values view when where while with" },
+      { "style": "type", "ignoreCase": true, "words": "bigint binary blob boolean char clob date datetime decimal double float int integer json number numeric real serial smallint text time timestamp uuid varchar varchar2" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" }
+    ]
+  },
+  {
+    "id": "shell", "name": "Shell", "extensions": ["sh", "bash", "zsh"], "files": [".bashrc", ".bash_profile", ".zshrc", ".profile"], "lineComment": "#", "run": "bash {file}",
+    "rules": [
+      { "style": "comment", "use": "hash-comment" },
+      { "style": "string", "regex": "\"[^\"\\\\]*+(?:\\\\[\\s\\S][^\"\\\\]*+)*+\"?|'[^']*+'?" },
+      { "style": "constant", "regex": "\\$\\{[^}\\n]*+\\}|\\$[\\w@#?*!$-]" },
+      { "style": "keyword", "words": "if then else elif fi for while until do done case esac in function return local export readonly declare unset shift exit break continue source set trap" },
+      { "style": "function", "words": "cd echo printf read test eval exec grep sed awk cat rm cp mv mkdir ls git curl" },
+      { "style": "number", "use": "number" }
+    ]
+  },
+  {
+    "id": "powershell", "name": "PowerShell", "extensions": ["ps1", "psm1", "psd1"], "lineComment": "#", "run": "& {file}",
+    "rules": [
+      { "style": "comment", "regex": "<#[\\s\\S]*?(?:#>|\\z)|(?<![\\w`])#[^\\n]*+" },
+      { "style": "string", "regex": "@\"[\\s\\S]*?(?:^\"@|\\z)|@'[\\s\\S]*?(?:^'@|\\z)" },
+      { "style": "string", "regex": "\"[^\"`]*+(?:`[\\s\\S][^\"`]*+)*+\"?|'[^']*+'?" },
+      { "style": "constant", "regex": "\\$(?:\\{[^}\\n]*+\\}|[\\w:]++|[?$^])" },
+      { "style": "keyword", "ignoreCase": true, "words": "begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using while" },
+      { "style": "function", "regex": "\\b[A-Za-z]++-[A-Za-z]++\\b" },
+      { "style": "attribute", "regex": "(?<=\\s)-[a-zA-Z]++\\b" },
+      { "style": "type", "regex": "\\[[\\w.]++(?:\\[\\])?\\]" },
+      { "style": "number", "use": "number" }
+    ]
+  },
+  {
+    "id": "batch", "name": "Batch", "extensions": ["bat", "cmd"], "lineComment": "REM", "run": "cmd /c {file}",
+    "rules": [
+      { "style": "comment", "regex": "(?i:^\\s*+(?:rem\\b|::)[^\\n]*+)" },
+      { "style": "string", "regex": "\"[^\"\\n]*+\"?" },
+      { "style": "constant", "regex": "%%?~?[\\w*]++%?|![\\w]++!" },
+      { "style": "tag", "regex": "^\\s*+:\\w++" },
+      { "style": "keyword", "ignoreCase": true, "words": "call cd copy defined del do echo else endlocal errorlevel exist exit for goto if in md mkdir move not pause popd pushd rd set setlocal shift start" },
+      { "style": "number", "use": "number" }
+    ]
+  },
+  {
+    "id": "c", "name": "C / C++", "extensions": ["c", "h", "cpp", "hpp", "cc", "cxx", "hh", "ino"], "lineComment": "//",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "annotation", "regex": "^\\s*+#\\s*+\\w++" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "keyword", "words": "alignas alignof auto break case catch class concept const consteval constexpr const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern final for friend goto if inline mutable namespace new noexcept operator override private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this throw try typedef typeid typename union using virtual volatile while" },
+      { "style": "keyword", "words": "bool char double float int long short signed unsigned void wchar_t size_t" },
+      { "style": "constant", "words": "true false nullptr NULL" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "csharp", "name": "C#", "extensions": ["cs"], "lineComment": "//",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "string", "use": "text-block" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "keyword", "words": "abstract as async await base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern finally fixed float for foreach get goto if implicit in init int interface internal is lock long namespace new object operator out override params private protected public readonly record ref required return sbyte sealed set short sizeof stackalloc static string struct switch this throw try typeof uint ulong unchecked unsafe ushort using var virtual void volatile when where while yield" },
+      { "style": "constant", "words": "true false null" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "go", "name": "Go", "extensions": ["go"], "lineComment": "//", "run": "go run {file}",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "string", "regex": "`[^`]*+`?" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "keyword", "words": "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var" },
+      { "style": "type", "words": "any bool byte complex128 complex64 error float32 float64 int int16 int32 int64 int8 rune string uint uint16 uint32 uint64 uint8 uintptr" },
+      { "style": "constant", "words": "true false nil iota" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "use": "function" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "rust", "name": "Rust", "extensions": ["rs"], "lineComment": "//",
+    "rules": [
+      { "style": "comment", "use": "slash-comment" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "regex": "'(?:[^'\\\\\\n]|\\\\.[^'\\n]*+)'" },
+      { "style": "annotation", "regex": "#!?\\[[^\\]\\n]*+\\]|'[a-z_]++\\b" },
+      { "style": "keyword", "words": "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self static struct super trait type unsafe use where while" },
+      { "style": "type", "words": "bool char f32 f64 i128 i16 i32 i64 i8 isize str u128 u16 u32 u64 u8 usize" },
+      { "style": "constant", "words": "true false" },
+      { "style": "number", "use": "number" },
+      { "style": "function", "regex": "\\b[a-zA-Z_]\\w*+!?(?=\\s*+\\()|\\b[a-z_]++!" },
+      { "style": "type", "use": "type" }
+    ]
+  },
+  {
+    "id": "dockerfile", "name": "Dockerfile", "extensions": ["dockerfile"], "files": ["Dockerfile", "Containerfile"], "lineComment": "#",
+    "rules": [
+      { "style": "comment", "regex": "^\\s*+#[^\\n]*+" },
+      { "style": "string", "use": "double-string" },
+      { "style": "string", "use": "single-string" },
+      { "style": "keyword", "regex": "(?i:^\\s*+(?:add|arg|cmd|copy|entrypoint|env|expose|from|healthcheck|label|onbuild|run|shell|stopsignal|user|volume|workdir)\\b)" },
+      { "style": "constant", "regex": "\\$\\{[^}\\n]*+\\}|\\$\\w++" },
+      { "style": "number", "use": "number" }
+    ]
+  }
+]

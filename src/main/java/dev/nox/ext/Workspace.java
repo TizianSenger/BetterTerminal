@@ -1,0 +1,55 @@
+package dev.nox.ext;
+
+import dev.nox.terminal.ShellProfile;
+import dev.nox.terminal.TerminalTab;
+import dev.nox.ui.NoxTab;
+import javafx.beans.property.ReadOnlyObjectProperty;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+
+/** Was Tabs, Panels und Erweiterungen mit dem Hauptfenster tun koennen. */
+public interface Workspace {
+    enum Tone { INFO, SUCCESS, WARNING, ERROR }
+
+    void openTab(NoxTab tab);
+
+    void closeTab(NoxTab tab);
+
+    List<NoxTab> tabs();
+
+    ReadOnlyObjectProperty<NoxTab> activeTabProperty();
+
+    /** Ordner, der gerade im Mittelpunkt steht; folgt dem aktiven Terminal. */
+    ReadOnlyObjectProperty<Path> directoryProperty();
+
+    /** Wechselt den Ordner. Nimmt das aktive Terminal mit, wenn es auf Eingabe wartet. */
+    void navigateTo(Path directory);
+
+    /** Oeffnet eine Datei mit dem passenden Betrachter oder Editor. */
+    void openFile(Path file);
+
+    /** @param line ab 1; 0 = Anfang */
+    void openFile(Path file, int line);
+
+    TerminalTab openTerminal(ShellProfile profile, Path directory);
+
+    /** Das aktive Terminal, sonst das zuletzt benutzte. */
+    Optional<TerminalTab> currentTerminal();
+
+    /** Fuehrt einen Befehl in einem freien Terminal dieses Ordners aus, notfalls in einem neuen.
+     * Der Befehl wird erst fuer die konkrete Shell gebaut, damit Pfade richtig maskiert sind. */
+    void runInTerminal(Path directory, Function<ShellProfile, String> command);
+
+    void toast(String message, Tone tone);
+
+    /** Rueckfrage mit zwei Knoepfen. */
+    boolean confirm(String title, String message, String yes);
+
+    /** Einzeilige Eingabe; leer = abgebrochen. */
+    Optional<String> prompt(String title, String message, String initial);
+
+    void openUrl(String url);
+}

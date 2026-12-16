@@ -1,0 +1,23 @@
+{
+  "id": "daylight",
+  "name": "Daylight",
+  "dark": false,
+  "bg": "#f7f8fc",
+  "surface": "#ffffff",
+  "raised": "#eceef7",
+  "border": "#d9ddea",
+  "text": "#232a3d",
+  "muted": "#626b84",
+  "accent": "#4a5be0",
+  "accent2": "#9a4fd0",
+  "success": "#1a7a43",
+  "warning": "#a36200",
+  "danger": "#cf2f4a",
+  "info": "#1674b8",
+  "selection": "#4a5be033",
+  "cursor": "#4a5be0",
+  "ansi": [
+    "#2b3247", "#c92a44", "#1c7f45", "#955900", "#2f55cf", "#8b3fc0", "#0c7688", "#8a92a8", 
+    "#5f6880", "#b01e37", "#146a38", "#7d4a00", "#2444b0", "#7430a4", "#086070", "#1c2233"
+  ]
+}

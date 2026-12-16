@@ -1,0 +1,23 @@
+{
+  "id": "aurora",
+  "name": "Aurora",
+  "dark": true,
+  "bg": "#0b1518",
+  "surface": "#101e22",
+  "raised": "#172a2f",
+  "border": "#23393f",
+  "text": "#d5ebe6",
+  "muted": "#7c9a98",
+  "accent": "#4fe0b5",
+  "accent2": "#7cc7ff",
+  "success": "#6be39a",
+  "warning": "#f2d06b",
+  "danger": "#ff8577",
+  "info": "#7cc7ff",
+  "selection": "#4fe0b544",
+  "cursor": "#7ff0cf",
+  "ansi": [
+    "#1d3035", "#ff8577", "#6be39a", "#f2d06b", "#6bb8ff", "#c49bff", "#4fdcd2", "#c0dad5", 
+    "#527074", "#ffa69b", "#96f0b8", "#f9e092", "#9acfff", "#d9bcff", "#88ece4", "#effbf8"
+  ]
+}

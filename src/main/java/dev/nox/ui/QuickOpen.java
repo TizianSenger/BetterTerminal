@@ -1,0 +1,157 @@
+package dev.nox.ui;
+
+import dev.nox.core.AppCommand;
+import dev.nox.core.CommandRegistry;
+import dev.nox.core.Fuzzy;
+import dev.nox.ext.AppContext;
+import dev.nox.files.FileTypes;
+import dev.nox.git.GitPanel;
+import dev.nox.git.GitService;
+import dev.nox.git.GitStatus;
+
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+
+/** Inhalte der Schnellauswahl: Befehle, Ordner, Dateien und Branches. */
+final class QuickOpen {
+    private static final int MAX_FILES = 20_000;
+    private static final Set<String> SKIPPED = Set.of("node_modules", "target", "build", "AppData");
+
+    private final AppContext app;
+    private final GitPanel git;
+
+    QuickOpen(AppContext app, GitPanel git) {
+        this.app = app;
+        this.git = git;
+    }
+
+    Function<String, List<PaletteItem>> commands() {
+        List<PaletteItem> items = app.commands.all().stream().map(this::command).toList();
+        return q -> Fuzzy.filter(q, items, PaletteItem::title, 80);
+    }
+
+    private PaletteItem command(AppCommand c) {
+        return new PaletteItem(c.title(), "", c.icon(), CommandRegistry.display(app.commands.shortcutOf(c)), c.action());
+    }
+
+    /** Verlauf nach Haeufigkeit, dazu Vervollstaendigung, sobald ein Pfad eingetippt wird. */
+    Function<String, List<PaletteItem>> folders(Path current) {
+        return q -> {
+            Set<Path> result = new LinkedHashSet<>(completePath(q, current));
+            result.addAll(Fuzzy.filter(q, app.history.ranked(300), Path::toString, 40));
+            return result.stream().map(p -> new PaletteItem(p.getFileName() == null ? p.toString() : p.getFileName().toString(),
+                    p.toString(), "fth-folder", "", () -> app.workspace().navigateTo(p))).toList();
+        };
+    }
+
+    static List<Path> completePath(String query, Path current) {
+        String q = query.trim();
+        if (q.startsWith("~")) q = System.getProperty("user.home") + q.substring(1);
+        int slash = Math.max(q.lastIndexOf('/'), q.lastIndexOf('\\'));
+        List<Path> found = new ArrayList<>();
+        if (slash < 0) return found;
+        try {
+            Path base = Path.of(q.substring(0, slash + 1));
+            if (!base.isAbsolute() && current != null) base = current.resolve(base);
+            base = base.normalize();
+            String start = q.substring(slash + 1).toLowerCase();
+            if (start.isEmpty() && Files.isDirectory(base)) found.add(base);
+            try (DirectoryStream<Path> s = Files.newDirectoryStream(base, Files::isDirectory)) {
+                for (Path p : s) {
+                    if (p.getFileName().toString().toLowerCase().startsWith(start)) found.add(p);
+                    if (found.size() >= 30) break;
+                }
+            }
+        } catch (IOException | InvalidPathException e) {
+            return found; // noch unfertige Eingabe
+        }
+        return found;
+    }
+
+    Path fileRoot(Path current) {
+        GitStatus s = app.git.status();
+        return s != null ? s.root() : current;
+    }
+
+    Function<String, List<PaletteItem>> files(Path base) {
+        List<String> cache = new ArrayList<>();
+        return q -> {
+            synchronized (cache) {
+                if (cache.isEmpty()) cache.addAll(list(base));
+            }
+            return Fuzzy.filter(q, cache, s -> s, 60).stream().map(rel -> {
+                Path p = base.resolve(rel);
+                int slash = rel.lastIndexOf('/');
+                return new PaletteItem(rel.substring(slash + 1), slash < 0 ? "" : rel.substring(0, slash),
+                        FileTypes.icon(p), "", () -> app.workspace().openFile(p));
+            }).toList();
+        };
+    }
+
+    private static List<String> list(Path base) {
+        if (Files.exists(base.resolve(".git"))) {
+            try {
+                return GitService.files(base);
+            } catch (IOException e) {
+                return walk(base);
+            }
+        }
+        return walk(base);
+    }
+
+    /** Ohne Repository nur begrenzt tief, damit C:\ nicht minutenlang durchlaufen wird. */
+    private static List<String> walk(Path root) {
+        List<String> files = new ArrayList<>();
+        try {
+            Files.walkFileTree(root, Set.of(), 6, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes a) {
+                    String n = d.getFileName() == null ? "" : d.getFileName().toString();
+                    boolean skip = !d.equals(root) && (n.startsWith(".") || SKIPPED.contains(n));
+                    return skip ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFile(Path f, BasicFileAttributes a) {
+                    if (a.isRegularFile()) files.add(root.relativize(f).toString().replace('\\', '/'));
+                    return files.size() >= MAX_FILES ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path f, IOException e) {
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+            return files;
+        }
+        return files;
+    }
+
+    Function<String, List<PaletteItem>> branches(GitStatus s) {
+        return q -> {
+            List<PaletteItem> items = new ArrayList<>();
+            items.add(new PaletteItem("Neuer Branch …", "", "fth-plus", "", git::createBranch));
+            try {
+                for (String b : GitService.branches(s.root())) {
+                    items.add(new PaletteItem(b, b.equals(s.branch()) ? "aktuell" : "", "fth-git-branch", "",
+                            () -> git.switchTo(b)));
+                }
+            } catch (IOException e) {
+                return items;
+            }
+            return Fuzzy.filter(q, items, PaletteItem::title, 60);
+        };
+    }
+}

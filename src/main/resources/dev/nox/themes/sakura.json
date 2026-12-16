@@ -1,0 +1,23 @@
+{
+  "id": "sakura",
+  "name": "Sakura",
+  "dark": true,
+  "bg": "#1b1420",
+  "surface": "#241b2b",
+  "raised": "#31253a",
+  "border": "#45354f",
+  "text": "#f3e4f0",
+  "muted": "#a78fa8",
+  "accent": "#ff8fc0",
+  "accent2": "#b69cff",
+  "success": "#9be0b4",
+  "warning": "#ffd08a",
+  "danger": "#ff7a8a",
+  "info": "#93c5ff",
+  "selection": "#ff8fc044",
+  "cursor": "#ffb0d3",
+  "ansi": [
+    "#36293f", "#ff7a8a", "#9be0b4", "#ffd08a", "#93b5ff", "#d99bff", "#8fdbe6", "#e3d0e0", 
+    "#755f7c", "#ff9fab", "#bcefcd", "#ffe0ae", "#b5cdff", "#e8bfff", "#b3eaf1", "#fff5fc"
+  ]
+}
