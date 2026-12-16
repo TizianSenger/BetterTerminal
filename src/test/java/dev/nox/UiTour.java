@@ -24,14 +24,9 @@ import java.util.Deque;
  * Draufschauen nach Umbauten.
  * Startklasse ist {@link Start}. Noetige Systemproperties: nox.home, tour.repo, tour.media, tour.out.
  */
-public final class UiTour extends NoxApp {
-    private record Step(double waitSeconds, String shot, Runnable action) {}
-
-    private final Deque<Step> steps = new ArrayDeque<>();
+public final class UiTour extends Tour {
     private final Path repo = Path.of(System.getProperty("tour.repo"));
     private final Path media = Path.of(System.getProperty("tour.media"));
-    private final Path out = Path.of(System.getProperty("tour.out"));
-    private Stage stage;
 
     /** Eigene Startklasse, aus demselben Grund wie {@link Launcher}. */
     public static final class Start {
@@ -42,7 +37,6 @@ public final class UiTour extends NoxApp {
 
     @Override
     public void start(Stage stage) {
-        this.stage = stage;
         super.start(stage);
         step(3.5, "01-home", () -> { });
         step(5, "02-terminal", () -> window.openTerminal(app.shells.resolve("powershell"), repo));
@@ -68,6 +62,21 @@ public final class UiTour extends NoxApp {
             if (window.activeTabProperty().get() instanceof dev.nox.viewer.MediaTab m && m.titleProperty().get().endsWith("mp4")) {
                 check("Video laeuft: " + m.status(), "PLAYING".equals(m.status()));
             }
+        });
+        step(2, "12a-markdown", () -> {
+            try {
+                Files.copy(Path.of("README.md"), repo.resolve("LIESMICH.md"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            window.openFile(repo.resolve("LIESMICH.md"));
+        });
+        step(3, "12b-pdf", () -> window.openFile(media.resolve("dokument.pdf")));
+        step(2, "12c-pdf-suche", () -> {
+            if (window.activeTabProperty().get() instanceof dev.nox.viewer.PdfTab p) p.search("the");
+        });
+        step(0.1, "12d-pdf-status", () -> {
+            if (window.activeTabProperty().get() instanceof dev.nox.viewer.PdfTab p) System.out.println("PDF: " + p.status());
         });
         step(2, "13-settings", () -> app.commands.run("settings.open"));
         for (String page : new String[]{"Terminal", "Editor", "Git", "Wetter", "Tastenkürzel"}) {
@@ -100,7 +109,7 @@ public final class UiTour extends NoxApp {
     private void interactionSteps() {
         Path file = repo.resolve("src/Neu.java");
         step(2.5, "30-edit-start", () -> {
-            app.settings.update(s -> s.appearance.theme = "nox-midnight");
+            app.settings.update(s -> s.appearance.theme = "nox-dark");
             try {
                 Files.writeString(file, "");
             } catch (java.io.IOException e) {
@@ -177,6 +186,17 @@ public final class UiTour extends NoxApp {
             var s = app.git.status();
             window.openTab(new dev.nox.git.DiffTab(app, "a.txt (diff)", "t", repo, () -> dev.nox.git.GitService.diff(repo, s.unstaged().get(0), false)));
         });
+        step(1, "43a-dashboard-edit", () -> {
+            app.commands.run("home.open");
+            ((dev.nox.home.HomeTab) window.activeTabProperty().get()).setEditing(true);
+            Node handle = window.lookupAll(".widget-handle").iterator().next();
+            String first = app.prefs().home.tiles.get(0).id;
+            handle.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.RIGHT, false, false, false, false));
+            check("Widget verschoben", app.prefs().home.tiles.get(1).id.equals(first));
+            int width = app.prefs().home.tiles.get(1).width;
+            handle.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.LEFT, true, false, false, false));
+            check("Widget verkleinert", app.prefs().home.tiles.get(1).width == width - 1);
+        });
         step(2, "44-narrow-home", () -> {
             stage.setWidth(1000);
             stage.setHeight(760);
@@ -200,35 +220,6 @@ public final class UiTour extends NoxApp {
 
     private int closing;
 
-    private static void check(String what, boolean ok) {
-        System.out.println((ok ? "OK      " : "FEHLER  ") + what);
-    }
-
-    private CodeArea area() {
-        return (CodeArea) window.lookup(".code-area");
-    }
-
-    private TerminalView view() {
-        return ((TerminalTab) window.activeTabProperty().get()).view();
-    }
-
-    private Node target() {
-        return window.activeTabProperty().get() instanceof TerminalTab ? view() : area();
-    }
-
-    private void keys(String text) {
-        for (char c : text.toCharArray()) target().fireEvent(new KeyEvent(KeyEvent.KEY_TYPED, String.valueOf(c), "", KeyCode.UNDEFINED, false, false, false, false));
-    }
-
-    private void altGr(String c) {
-        target().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.Q, false, true, true, false));
-        target().fireEvent(new KeyEvent(KeyEvent.KEY_TYPED, c, "", KeyCode.UNDEFINED, false, true, true, false));
-    }
-
-    private void press(KeyCode code, boolean ctrl) {
-        target().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, ctrl, false, false));
-    }
-
     private void type(String text) {
         window.currentTerminal().map(TerminalTab::view).map(TerminalView::session).ifPresent(s -> s.send(text));
     }
@@ -237,39 +228,4 @@ public final class UiTour extends NoxApp {
         window.lookupAll(".palette-backdrop").forEach(n -> n.setVisible(false));
     }
 
-    private void step(double wait, String shot, Runnable action) {
-        steps.add(new Step(wait, shot, action));
-    }
-
-    private void next() {
-        Step s = steps.poll();
-        if (s == null) {
-            window.shutdown();
-            Platform.exit();
-            return;
-        }
-        try {
-            s.action.run();
-        } catch (RuntimeException e) {
-            e.printStackTrace();
-        }
-        PauseTransition wait = new PauseTransition(Duration.seconds(s.waitSeconds));
-        wait.setOnFinished(e -> {
-            shoot(s.shot);
-            Platform.runLater(this::next);
-        });
-        wait.play();
-    }
-
-    private void shoot(String name) {
-        try {
-            Files.createDirectories(out);
-            ImageIO.write(SwingFXUtils.fromFXImage(stage.getScene().snapshot(null), null), "png", out.resolve(name + ".png").toFile());
-            System.out.println(name + " | Ordner=" + window.directoryProperty().get() + " | Git="
-                    + (app.git.status() == null ? "-" : app.git.status().branch() + " +" + app.git.status().localCommits()
-                    + " -" + app.git.status().incomingCommits()) + " | Tab=" + window.activeTabProperty().get().titleProperty().get());
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
 }

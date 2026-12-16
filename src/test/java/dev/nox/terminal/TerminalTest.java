@@ -29,11 +29,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class TerminalTest {
     @BeforeAll
     static void startToolkit() {
-        try {
-            Platform.startup(() -> Platform.setImplicitExit(false));
-        } catch (IllegalStateException alreadyRunning) {
-            // anderer Test war schneller
-        }
+        prompt.start();
+        dev.nox.Fx.start();
     }
 
     private static ShellProfile profile(Kind kind) {
@@ -58,9 +55,9 @@ class TerminalTest {
 
     @Test
     void encodesKeys() {
-        assertArrayEquals(new byte[]{3}, TerminalView.encode(KeyCode.C, true, false, false));
-        assertArrayEquals(new byte[]{27, 'b'}, TerminalView.encode(KeyCode.B, false, true, false));
-        assertNull(TerminalView.encode(KeyCode.Q, false, false, false));
+        assertArrayEquals(new byte[]{3}, KeyEncoder.encode(KeyCode.C, true, false, false));
+        assertArrayEquals(new byte[]{27, 'b'}, KeyEncoder.encode(KeyCode.B, false, true, false));
+        assertNull(KeyEncoder.encode(KeyCode.Q, false, false, false));
     }
 
     @TestFactory
@@ -72,8 +69,19 @@ class TerminalTest {
                 .map(p -> DynamicTest.dynamicTest(p.name(), () -> drive(p, dir.toRealPath(), target.toRealPath())));
     }
 
+    /** Was der Prompt-Server zuletzt gefragt wurde. */
+    private static volatile String asked = "";
+    private static final PromptServer prompt = new PromptServer((dir, branchShown) -> {
+        asked = dir + "|" + branchShown;
+        return "(NOXGIT)";
+    });
+
+    private static String screen(TerminalSession s) {
+        return s.buffer().getScreenLines();
+    }
+
     private void drive(ShellProfile p, Path start, Path target) throws Exception {
-        TerminalSession s = onFx(() -> new TerminalSession(p, start, new TermSize(120, 30), 500, new NoDisplay()));
+        TerminalSession s = onFx(() -> new TerminalSession(p, prompt.environment(), start, new TermSize(120, 30), 500, new NoDisplay()));
         CompletableFuture<Integer> exit = new CompletableFuture<>();
         CompletableFuture<TerminalSession.CommandResult> cd = new CompletableFuture<>();
         onFx(() -> {
@@ -83,6 +91,10 @@ class TerminalTest {
         await(s::isAtPrompt, "erster Prompt");
         assertEquals(start, s.cwdProperty().get());
 
+        if (p.kind() != Kind.CMD) {
+            await(() -> screen(s).contains("(NOXGIT)"), "Git-Infos im Prompt:\n" + screen(s));
+            assertEquals(start + "|" + (p.kind() == Kind.BASH), Path.of(asked.split("\\|")[0]) + "|" + asked.split("\\|")[1]);
+        }
         s.setOnCommandFinished(cd::complete);
         assertTrue(onFx(() -> s.changeDirectory(target)));
         await(() -> target.equals(s.cwdProperty().get()), "Ordnerwechsel, ist " + s.cwdProperty().get());

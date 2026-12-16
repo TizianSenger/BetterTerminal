@@ -1,0 +1,148 @@
+package dev.nox;
+
+import dev.nox.viewer.PdfTab;
+import javafx.scene.input.KeyCode;
+import javafx.stage.Stage;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+/** Macht die Bilder fuer docs/bilder, siehe scripts/docs-bilder.sh. */
+public final class DocsTour extends Tour {
+    private final Path repo = Path.of(System.getProperty("tour.repo"));
+
+    public static final class Start {
+        public static void main(String[] args) {
+            launch(DocsTour.class, args);
+        }
+    }
+
+    @Override
+    public void start(Stage stage) {
+        Path java = repo.resolve("src/main/java/demo/App.java");
+        Path crash = repo.resolve("src/main/java/demo/Rechner.java");
+        write(crash, """
+                package demo;
+
+                public class Rechner {
+                    public static void main(String[] args) {
+                        System.out.println(teile(10, 0));
+                    }
+
+                    static int teile(int a, int b) {
+                        return a / b;
+                    }
+                }
+                """);
+        write(java, """
+                package demo;
+
+                import java.util.List;
+
+                /** Begrüßt alle Gäste. */
+                public class App {
+                    record Gast(String name, int alter) {}
+
+                    public static void main(String[] args) {
+                        var gaeste = List.of(new Gast("Ada", 36), new Gast("Linus", 54));
+                        for (Gast gast : gaeste) {
+                            System.out.println("Hallo " + gast.name());
+                        }
+                        int anzahl = "zwei";
+                    }
+                }
+                """);
+        write(repo.resolve("ANLEITUNG.md"), """
+                # Gästeliste
+
+                Ein **kleines Beispiel** für die Vorschau.
+
+                ## Starten
+
+                ```java
+                var gast = new Gast("Ada", 36);
+                System.out.println(gast.name());
+                ```
+
+                - [x] Gäste anlegen
+                - [ ] Gäste einladen
+
+                | Name | Alter |
+                |------|------:|
+                | Ada | 36 |
+                | Linus | 54 |
+
+                > Mehr dazu in der [App](src/main/java/demo/App.java).
+                """);
+        pdf(repo.resolve("bericht.pdf"));
+        super.start(stage);
+
+        step(4, "startseite", () -> { });
+        step(5, "x-warten", () -> window.openTerminal(app.shells.resolve("powershell"), repo));
+        step(3, "terminal", () -> {
+            app.commands.run("git.panel");
+            window.currentTerminal().orElseThrow().view().session().send("git log --oneline --color\r");
+        });
+        step(1, "x-panel-zu", () -> app.commands.run("git.panel"));
+        await(120, "x-editor", () -> !app.lsp.diagnostics().getOrDefault(java, List.of()).isEmpty(), () -> window.openFile(java, 11));
+        step(1.5, "editor", () -> app.commands.run("problems.toggle"));
+        await(60, "x-lauf", () -> app.lastRun.get() != null && !app.lastRun.get().locations().isEmpty(), () -> {
+            app.commands.run("problems.toggle");
+            window.openFile(crash);
+            after(1.5, () -> press(KeyCode.F5, false));
+        });
+        step(1.5, "letzter-lauf", () -> { });
+        step(2, "markdown", () -> {
+            app.commands.run("problems.toggle");
+            window.openFile(repo.resolve("ANLEITUNG.md"));
+        });
+        step(2, "x-pdf", () -> window.openFile(repo.resolve("bericht.pdf")));
+        step(2, "pdf", () -> ((PdfTab) window.activeTabProperty().get()).search("Gast"));
+        next();
+    }
+
+    private static void write(Path p, String text) {
+        try {
+            Files.createDirectories(p.getParent());
+            Files.writeString(p, text);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void pdf(Path target) {
+        String[] lines = {"Der erste Gast kam kurz nach acht.", "Um neun waren alle da, vom jüngsten bis zum ältesten Gast.",
+                "", "Ergebnis", "Jeder Gast wurde begrüßt. Es gab keine Fehler."};
+        try (PDDocument d = new PDDocument()) {
+            for (int page = 1; page <= 3; page++) {
+                PDPage p = new PDPage(PDRectangle.A4);
+                d.addPage(p);
+                try (PDPageContentStream c = new PDPageContentStream(d, p)) {
+                    c.beginText();
+                    c.setFont(new PDType1Font(FontName.HELVETICA_BOLD), 22);
+                    c.newLineAtOffset(72, 750);
+                    c.showText("Bericht, Teil " + page);
+                    c.setFont(new PDType1Font(FontName.HELVETICA), 13);
+                    c.newLineAtOffset(0, -20);
+                    for (String line : lines) {
+                        c.newLineAtOffset(0, -22);
+                        c.showText(line);
+                    }
+                    c.endText();
+                }
+            }
+            d.save(target.toFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

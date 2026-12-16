@@ -139,14 +139,6 @@ class GitTest {
     }
 
     @Test
-    void shortensLongPaths() {
-        Path root = Path.of("x", "app");
-        assertEquals("app", GitSegment.displayPath(root, root));
-        assertEquals("app/src", GitSegment.displayPath(root, root.resolve("src")));
-        assertEquals("app/…/java/dev", GitSegment.displayPath(root, root.resolve("src/main/java/dev")));
-    }
-
-    @Test
     void formatsAge() {
         assertEquals("gerade eben", GitService.ago(100, 130));
         assertEquals("vor 5 min", GitService.ago(0, 300));

@@ -46,6 +46,6 @@ class CoreTest {
         Settings s = new SettingsStore(f).get();
         assertEquals(48, s.terminal.fontSize);
         assertEquals(Settings.CursorStyle.BAR, s.terminal.cursorStyle);
-        assertTrue(s.git.barEnabled);
+        assertTrue(s.git.promptEnabled);
     }
 }

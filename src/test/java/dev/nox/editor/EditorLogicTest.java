@@ -94,6 +94,6 @@ class EditorLogicTest {
         String text = "personList personName\n\n\n per\n personAge";
         int caret = text.indexOf(" per\n") + 4;
         assertEquals(List.of("personAge", "personName", "personList", "permits"),
-                Completion.suggest("per", text, caret, List.of("permits", "class")));
+                CompletionPopup.words("per", text, caret, List.of("permits", "class")).stream().map(CompletionPopup.Proposal::label).toList());
     }
 }
