@@ -16,7 +16,7 @@ public class Settings {
     /** Stand des Formats, fuer einmalige Umstellungen beim Update. */
     public int version = VERSION;
 
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     public Appearance appearance = new Appearance();
     public Terminal terminal = new Terminal();
     public Editor editor = new Editor();
@@ -31,7 +31,7 @@ public class Settings {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Appearance {
-        public String theme = "gimbal-dark";
+        public String theme = "gimbal-ink";
         public boolean animations = true;
     }
 

@@ -34,6 +34,11 @@ public abstract class GimbalTab {
         return Optional.empty();
     }
 
+    /** Angaben fuer die Horizon-Leiste unten rechts, etwa Zeile und Spalte; null = keine. */
+    public Node statusBar() {
+        return null;
+    }
+
     public void onShown() {}
 
     public void onHidden() {}

@@ -54,7 +54,7 @@ class LanguageUiTest {
                     .anyMatch(d -> d.getMessage().getLeft().toLowerCase(Locale.ROOT).contains(c.error())));
             Fx.await("Unterringelung", 90, () -> app.code().getStyleSpans(0, app.code().getLength()).stream()
                     .anyMatch(s -> s.getStyle().contains("diag-error")));
-            Fx.await("Zaehler in der Statuszeile", 5, () -> TestApp.text(app.active().content().lookup(".editor-status")).contains("error"));
+            Fx.await("Zaehler in der Statuszeile", 5, () -> TestApp.text(app.window.lookup(".horizon .editor-status")).contains("error"));
         }
         if (c.completion() == null) return;
 

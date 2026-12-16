@@ -55,7 +55,10 @@ class CoreTest {
         s.version = 1;
         s.appearance.theme = "nox-midnight";
         SettingsStore.migrate(s);
-        assertEquals("gimbal-dark", s.appearance.theme);
+        assertEquals("gimbal-ink", s.appearance.theme, "ueber Gimbal Dark zum neuen Standard");
+        s.appearance.theme = "gimbal-dark";
+        SettingsStore.migrate(s);
+        assertEquals("gimbal-dark", s.appearance.theme, "wer danach bewusst Dark waehlt, behaelt es");
         s.appearance.theme = "nox-light";
         SettingsStore.migrate(s);
         assertEquals("gimbal-light", s.appearance.theme);

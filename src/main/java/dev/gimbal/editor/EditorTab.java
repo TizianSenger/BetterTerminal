@@ -66,6 +66,8 @@ public final class EditorTab extends FileTab {
     private final TypingAssist typing;
     private final Label position = Ui.label("", "muted", "small");
     private final Label encoding = Ui.label("", "muted", "small");
+    /** Steht nicht im Editor, sondern in der Horizon-Leiste des Fensters. */
+    private final HBox status;
     private final PauseTransition highlightDelay = new PauseTransition(Duration.millis(90));
     private final Runnable unsubscribe;
 
@@ -93,19 +95,14 @@ public final class EditorTab extends FileTab {
         typing = new TypingAssist(area, language, () -> app.prefs().editor);
         support = new LanguageSupportView(app, intelligence, top);
 
-        Label path = Ui.label(file().toString(), "muted", "small");
-        path.setMinWidth(0);
         Label languageName = Ui.label(language.name(), "muted", "small");
         for (Label l : new Label[]{position, encoding, languageName}) l.setMinWidth(Label.USE_PREF_SIZE);
-        HBox status = new HBox(16, path, Ui.spacer(), support.problems(), support.state(), position, encoding, languageName);
-        path.visibleProperty().bind(status.widthProperty().greaterThan(560));
-        encoding.visibleProperty().bind(status.widthProperty().greaterThan(420));
+        status = new HBox(16, support.problems(), support.state(), position, encoding, languageName);
         encoding.managedProperty().bind(encoding.visibleProperty());
         status.setAlignment(Pos.CENTER_LEFT);
         status.getStyleClass().add("editor-status");
         root.setTop(top);
         root.setCenter("markdown".equals(language.id()) ? markdown(scroll) : scroll);
-        root.setBottom(status);
         root.getStyleClass().add("editor");
 
         area.setContextMenu(contextMenu());
@@ -477,6 +474,9 @@ public final class EditorTab extends FileTab {
 
     @Override
     public Node content() { return root; }
+
+    @Override
+    public Node statusBar() { return status; }
 
 
 

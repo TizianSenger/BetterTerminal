@@ -421,3 +421,16 @@
 
 /* Sprungmarken oben auf der Kuerzel-Seite */
 .key-jump .key-chip { -fx-font-size: 12px; -fx-padding: 3 10 3 10; -fx-border-color: -gimbal-border; -fx-border-radius: 12; -fx-background-radius: 12; }
+
+/* ------------------------------------------------ Horizon: die Leiste unten, Ort und Kontext des ganzen Fensters */
+
+.horizon { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-padding: 0 10 0 6; -fx-min-height: 28; -fx-pref-height: 28; -fx-max-height: 28; }
+.horizon .horizon-item { -fx-padding: 2 8 2 8; -fx-font-size: 12px; -fx-text-fill: -gimbal-muted; -fx-background-radius: 4; }
+.horizon .horizon-item:hover { -fx-text-fill: -gimbal-text; -fx-background-color: -gimbal-raised; }
+.horizon .horizon-item .ikonli-font-icon { -fx-icon-size: 13; }
+.horizon .horizon-branch .ikonli-font-icon { -fx-icon-color: -gimbal-accent; }
+.horizon .editor-status { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0 2 0 8; }
+.horizon .run-bar { -fx-border-insets: 6 0 6 4; -fx-padding: 0 0 0 8; }
+.horizon .run-bar .icon-button { -fx-padding: 3 5 3 5; }
+.horizon .run-bar .ikonli-font-icon { -fx-icon-size: 13; }
+.horizon .run-project { -fx-font-size: 12px; -fx-padding: 2 8 2 6; }

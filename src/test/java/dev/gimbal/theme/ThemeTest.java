@@ -21,7 +21,7 @@ class ThemeTest {
     @Test
     void builtInThemesAreReadable(@TempDir Path dir) {
         ThemeManager m = new ThemeManager(new SettingsStore(dir.resolve("s.json")), dir);
-        assertEquals(9, m.all().size());
+        assertEquals(10, m.all().size());
         for (Theme t : m.all()) {
             for (String surface : new String[]{t.bg(), t.surface(), t.raised()}) {
                 assertTrue(contrast(t.text(), surface) >= 7, t.name() + " Text");
@@ -39,6 +39,6 @@ class ThemeTest {
     @Test
     void skipsBrokenUserThemes(@TempDir Path dir) throws IOException {
         Files.writeString(dir.resolve("boese.json"), "{\"id\":\"x\",\"name\":\"X\",\"bg\":\"red;} .root{-fx-opacity:0\"}");
-        assertEquals(9, new ThemeManager(new SettingsStore(dir.resolve("s/s.json")), dir).all().size());
+        assertEquals(10, new ThemeManager(new SettingsStore(dir.resolve("s/s.json")), dir).all().size());
     }
 }

@@ -113,6 +113,7 @@ public final class MainWindow extends StackPane implements Workspace {
     private boolean gitOpenedLast;
     private final QuickOpen quickOpen;
     private final Runner runner;
+    private final Horizon horizon;
     private TerminalTab lastTerminal;
 
     public MainWindow(AppContext app, HostServices host) {
@@ -139,8 +140,8 @@ public final class MainWindow extends StackPane implements Workspace {
         gitButton = Ui.iconButton("fth-git-branch", "Git", () -> app.commands.run("git.panel"));
 
         strip = new TabStrip(tabs, active, this::closeTab, this::tabMenu, new TabDrop(),
-                Ui.iconButton("fth-plus", "New terminal", () -> openTerminal(null, null)), shellMenuButton(),
-                new RunBar(app, runner));
+                Ui.iconButton("fth-plus", "New terminal", () -> openTerminal(null, null)), shellMenuButton());
+        horizon = new Horizon(app, new RunBar(app, runner));
         for (int i = 0; i < panes.length; i++) {
             int pane = i;
             panes[i].setMinSize(0, 0);
@@ -161,6 +162,7 @@ public final class MainWindow extends StackPane implements Workspace {
         BorderPane root = new BorderPane(middle);
         root.setTop(strip);
         root.setLeft(rail());
+        root.setBottom(horizon);
         setAlignment(toasts, Pos.BOTTOM_RIGHT);
         dropZone.getStyleClass().add("drop-zone");
         dropZone.setManaged(false);
@@ -169,7 +171,11 @@ public final class MainWindow extends StackPane implements Workspace {
         getChildren().addAll(root, dropZone, toasts, palette);
 
         active.addListener((o, before, now) -> switchTab(now));
-        directory.addListener((o, before, now) -> runner.refresh(now));
+        directory.addListener((o, before, now) -> {
+            runner.refresh(now);
+            horizon.show(active.get(), now);
+        });
+        app.git.statusProperty().addListener((o, before, now) -> horizon.show(active.get(), directory.get()));
         app.settings.onChange(s -> arrangePanels(true));
         app.lsp.setEditor(edit -> new WorkspaceEdits(app).apply(edit).ok());
         watchIncomingCommits();
@@ -497,6 +503,7 @@ public final class MainWindow extends StackPane implements Workspace {
         if (now instanceof TerminalTab t) lastTerminal = t;
         else if (fresh) Ui.reveal(now.content(), 8, 0);
         now.directory().ifPresent(this::setDirectory);
+        horizon.show(now, directory.get());
         now.onShown();
     }
 

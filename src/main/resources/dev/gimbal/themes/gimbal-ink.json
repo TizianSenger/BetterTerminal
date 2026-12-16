@@ -1,0 +1,23 @@
+{
+  "id": "gimbal-ink",
+  "name": "Gimbal Ink",
+  "dark": true,
+  "bg": "#141b26",
+  "surface": "#0f141c",
+  "raised": "#1d2634",
+  "border": "#243041",
+  "text": "#dfe6ef",
+  "muted": "#8d9bb0",
+  "accent": "#4fd1a5",
+  "accent2": "#74aef0",
+  "success": "#8fd27e",
+  "warning": "#e6b660",
+  "danger": "#f08585",
+  "info": "#74aef0",
+  "selection": "#2f5d8a80",
+  "cursor": "#4fd1a5",
+  "ansi": [
+    "#1d2634", "#f08585", "#8fd27e", "#e6b660", "#74aef0", "#d79ad8", "#5fd0c8", "#c7d0db",
+    "#5c6b80", "#ff9f9f", "#a8e398", "#f2cd84", "#98c4f7", "#e5b4e6", "#86e0d9", "#f3f6f9"
+  ]
+}

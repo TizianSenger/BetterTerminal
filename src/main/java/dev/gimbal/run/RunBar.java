@@ -60,9 +60,9 @@ public final class RunBar extends HBox {
         if (!show) return;
         boolean projectRun = p != null && p.first(Kind.RUN).isPresent();
         if (p != null) {
-            project.setText(p.name());
+            project.setText(p.type()); // der Ort steht schon links daneben
             project.setGraphic(Ui.icon("fth-box"));
-            project.setTooltip(Ui.tooltip(p.type() + " project in " + p.root() + ". Click for all tasks."));
+            project.setTooltip(Ui.tooltip(p.type() + " project “" + p.name() + "” in " + p.root() + ". Click for all tasks."));
         } else {
             project.setText(f.name());
             project.setGraphic(Ui.icon("fth-file"));

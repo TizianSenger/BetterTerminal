@@ -113,12 +113,14 @@ public final class SettingsStore {
     /**
      * Einmalige Umstellungen. Version 2: neues Standard-Theme, wer bewusst ein anderes gewaehlt hatte, behaelt es.
      * Version 3: Die App heisst Gimbal statt Nox, die Theme-IDs wandern mit.
+     * Version 4: Gimbal Ink loest Gimbal Dark als Standard ab.
      */
     static void migrate(Settings s) {
         if (s.appearance != null && s.appearance.theme != null && s.appearance.theme.startsWith("nox-")) {
             s.appearance.theme = "gimbal-" + s.appearance.theme.substring(4);
         }
         if (s.version < 2 && s.appearance != null && "gimbal-midnight".equals(s.appearance.theme)) s.appearance.theme = "gimbal-dark";
+        if (s.version < 4 && s.appearance != null && "gimbal-dark".equals(s.appearance.theme)) s.appearance.theme = "gimbal-ink";
         s.version = Settings.VERSION;
     }
 

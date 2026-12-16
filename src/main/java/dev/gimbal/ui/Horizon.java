@@ -1,0 +1,86 @@
+package dev.gimbal.ui;
+
+import dev.gimbal.ext.AppContext;
+import dev.gimbal.git.GitStatus;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+
+import java.nio.file.Path;
+
+/**
+ * Die Leiste am unteren Fensterrand: wo man ist (Ordner oder Datei), auf welchem Branch, welches Projekt mit
+ * Starten/Bauen/Testen, und rechts die Angaben des aktiven Tabs, etwa Zeile und Spalte im Editor.
+ * Der Name: Ein Gimbal haelt den Horizont gerade, diese Leiste die Orientierung.
+ */
+final class Horizon extends HBox {
+    private final AppContext app;
+    private final Button place = new Button();
+    private final Button branch = new Button();
+    private final StackPane tabStatus = new StackPane();
+
+    Horizon(AppContext app, Node runControls) {
+        super(4);
+        this.app = app;
+        getStyleClass().add("horizon");
+        setAlignment(Pos.CENTER_LEFT);
+        setMinWidth(0);
+        place.getStyleClass().addAll("flat", "horizon-item", "horizon-place");
+        place.setMnemonicParsing(false);
+        place.setMinWidth(0);
+        place.setOnAction(e -> app.commands.run("palette.folders"));
+        branch.getStyleClass().addAll("flat", "horizon-item", "horizon-branch");
+        branch.setGraphic(Ui.icon("fth-git-branch"));
+        branch.setMnemonicParsing(false);
+        branch.setMinWidth(USE_PREF_SIZE);
+        branch.setOnAction(e -> app.commands.run("git.branch"));
+        tabStatus.setAlignment(Pos.CENTER_RIGHT);
+        tabStatus.setMinWidth(0);
+        getChildren().addAll(place, branch, runControls, Ui.spacer(), tabStatus);
+        app.git.statusProperty().addListener((o, a, s) -> showBranch(s));
+        showBranch(app.git.status());
+    }
+
+    /** Zeigt Ort und Statusangaben des aktiven Tabs. */
+    void show(GimbalTab tab, Path directory) {
+        Path where = tab instanceof FileTab f ? f.file() : directory;
+        place.setGraphic(Ui.icon(tab instanceof FileTab ? "fth-file" : "fth-folder"));
+        place.setText(where == null ? "" : shorten(where, root()));
+        place.setTooltip(Ui.tooltip(where == null ? "" : where + "\nClick to go to another folder"));
+        Node status = tab == null ? null : tab.statusBar();
+        if (status == null) tabStatus.getChildren().clear();
+        else tabStatus.getChildren().setAll(status);
+    }
+
+    private Path root() {
+        GitStatus s = app.git.status();
+        return s == null ? null : s.root();
+    }
+
+    private void showBranch(GitStatus s) {
+        boolean repo = s != null;
+        branch.setVisible(repo);
+        branch.setManaged(repo);
+        if (!repo) return;
+        StringBuilder text = new StringBuilder(s.branch());
+        if (s.localCommits() > 0) text.append("  ↑").append(s.localCommits());
+        if (s.incomingCommits() > 0) text.append("  ↓").append(s.incomingCommits());
+        branch.setText(text.toString());
+        branch.setTooltip(Ui.tooltip("Branch of " + s.root() + "\nClick to switch"));
+    }
+
+    /** Innerhalb des Repositorys ab dessen Ordner, sonst die letzten drei Teile des Pfads. */
+    static String shorten(Path p, Path root) {
+        if (root != null && p.startsWith(root)) {
+            Path name = root.getFileName();
+            Path rel = root.relativize(p);
+            String head = name == null ? root.toString() : name.toString();
+            return rel.toString().isEmpty() ? head : head + " › " + rel.toString().replace('\\', '/').replace("/", " › ");
+        }
+        int n = p.getNameCount();
+        if (n <= 3) return p.toString();
+        return "… › " + p.subpath(n - 3, n).toString().replace('\\', '/').replace("/", " › ");
+    }
+}
