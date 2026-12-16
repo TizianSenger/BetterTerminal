@@ -15,9 +15,9 @@ Für die Git-Funktionen muss [Git](https://git-scm.com) installiert sein. Ohne G
 
 ![Terminal mit Explorer und Git-Panel](bilder/terminal.png)
 
-- **Links außen**: Startseite, Explorer, Git, Dateisuche, unten Befehle und Einstellungen.
-- **Oben**: Tabs. Terminals, Dateien und Einstellungen liegen nebeneinander. `+` öffnet ein Terminal, der Pfeil daneben eine andere Shell.
-- **Mitte**: der aktive Tab.
+- **Links außen**: Startseite, Explorer, Projektsuche, Git, Dateisuche, unten Befehle und Einstellungen.
+- **Oben**: Tabs. Terminals, Dateien und Einstellungen liegen nebeneinander. `+` öffnet ein Terminal, der Pfeil daneben eine andere Shell. Ganz rechts stehen Projektname, Starten, Bauen und Testen, sobald Gimbal ein Projekt erkennt.
+- **Mitte**: der aktive Tab, mit `Alt+Shift+D` auch zwei nebeneinander.
 - **Rechts**: das Git-Panel, wenn es eingeblendet ist.
 
 Wird das Fenster schmal, klappen die Seitenleisten von selbst ein und kommen bei mehr Platz zurück.

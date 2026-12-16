@@ -61,7 +61,7 @@ public final class MeineErweiterung implements GimbalExtension {
 | `app.homeWidgets` | Widgets der Startseite |
 | `app.gitSegments` | Angaben im Git-Prompt |
 | `app.settingsPages` | Seiten in den Einstellungen |
-| `app.commands` | Befehle und Tastenkürzel |
+| `app.commands` | Befehle und Tastenkürzel; mit `AppCommand.Scope.EDITOR` oder `TERMINAL` gilt das Kürzel nur dort |
 | `app.shells`, `app.themes`, `app.languages`, `app.lsp` | Shells, Themes, Sprachen, Sprachserver |
 
 Icon-Namen stehen auf [feathericons.com](https://feathericons.com), mit dem Präfix `fth-`.

@@ -1,0 +1,130 @@
+package dev.gimbal.run;
+
+import dev.gimbal.core.Async;
+import dev.gimbal.ext.AppContext;
+import dev.gimbal.ext.Workspace.Tone;
+import dev.gimbal.run.ProjectDetector.Project;
+import dev.gimbal.run.ProjectTask.Kind;
+import dev.gimbal.terminal.RunResult;
+import dev.gimbal.terminal.TerminalTab;
+import dev.gimbal.ui.PaletteItem;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.value.ChangeListener;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+/** Startet, wiederholt und stoppt die Aufgaben des Projekts, in dem man gerade arbeitet. */
+public final class Runner {
+    private static final String NO_PROJECT = "No project found here. Gimbal knows Maven, Gradle, npm, Cargo, Go, .NET, Python and Make.";
+
+    private final AppContext app;
+    private final ReadOnlyObjectWrapper<Project> project = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyBooleanWrapper running = new ReadOnlyBooleanWrapper();
+    private final ChangeListener<Boolean> busyListener = (o, a, b) -> running.set(b);
+    private long detection;
+    private ProjectTask last;
+    private ProjectTask pending;
+    private TerminalTab terminal;
+
+    public Runner(AppContext app) {
+        this.app = app;
+        app.lastRun.addListener((o, before, run) -> finished(run));
+    }
+
+    /** Sucht das Projekt zu diesem Ordner, im Hintergrund. */
+    public void refresh(Path dir) {
+        long run = ++detection;
+        Async.run(() -> ProjectDetector.detect(dir), p -> {
+            if (run == detection) project.set(p.orElse(null));
+        });
+    }
+
+    public ReadOnlyObjectProperty<Project> projectProperty() { return project.getReadOnlyProperty(); }
+
+    /** True, solange die zuletzt gestartete Aufgabe laeuft. */
+    public ReadOnlyBooleanProperty runningProperty() { return running.getReadOnlyProperty(); }
+
+    public Optional<ProjectTask> lastTask() { return Optional.ofNullable(last); }
+
+    public void run(Kind kind) {
+        Project p = project.get();
+        if (p == null) {
+            app.workspace().toast(NO_PROJECT, Tone.INFO);
+            return;
+        }
+        Optional<ProjectTask> task = p.first(kind);
+        if (task.isPresent()) {
+            start(task.get());
+        } else {
+            app.workspace().toast("This " + p.type() + " project has no " + kind.name().toLowerCase(Locale.ROOT)
+                    + " task. Pick one from the list.", Tone.INFO);
+            choose();
+        }
+    }
+
+    public void choose() {
+        Project p = project.get();
+        if (p == null) {
+            app.workspace().toast(NO_PROJECT, Tone.INFO);
+            return;
+        }
+        app.workspace().choose("Run a task of " + p.name(), items(p));
+    }
+
+    List<PaletteItem> items(Project p) {
+        return p.tasks().stream().map(t -> new PaletteItem(t.name(), t.display() + "  ·  " + p.type(), icon(t.kind()), "",
+                () -> start(t))).toList();
+    }
+
+    public void again() {
+        if (last == null) choose();
+        else start(last);
+    }
+
+    public void stop() {
+        if (terminal != null && terminal.isRunningCommand()) terminal.view().session().send("\u0003");
+        else app.workspace().toast("Nothing is running.", Tone.INFO);
+    }
+
+    public void start(ProjectTask task) {
+        if (!app.workspace().saveAll()) return;
+        last = task;
+        pending = task;
+        if (terminal != null) terminal.busyProperty().removeListener(busyListener);
+        terminal = app.workspace().runInTerminal(task.dir(), task::command);
+        terminal.busyProperty().addListener(busyListener);
+        running.set(true);
+    }
+
+    private void finished(RunResult run) {
+        if (pending == null || run == null || !run.fromEditor()) return;
+        ProjectTask task = pending;
+        pending = null;
+        running.set(false);
+        String time = run.duration().toSeconds() >= 1 ? " in " + format(run.duration().toSeconds()) : "";
+        if (run.exitCode() == 0) {
+            app.workspace().toast("✓ " + task.name() + " succeeded" + time, Tone.SUCCESS);
+        } else if (run.exitCode() > 0) {
+            app.workspace().toast("✗ " + task.name() + " failed with exit code " + run.exitCode() + time, Tone.ERROR);
+        }
+    }
+
+    static String format(long seconds) {
+        return seconds >= 60 ? seconds / 60 + " min " + seconds % 60 + " s" : seconds + " s";
+    }
+
+    public static String icon(Kind kind) {
+        return switch (kind) {
+            case RUN -> "fth-play";
+            case BUILD -> "fth-package";
+            case TEST -> "fth-check-circle";
+            case OTHER -> "fth-terminal";
+        };
+    }
+}

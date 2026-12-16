@@ -70,6 +70,8 @@ public final class EditorTab extends FileTab {
 
     private TextFile source;
     private int pendingLine;
+    private int pendingColumn;
+    private int pendingLength;
     private long highlightRun;
     private Map<Integer, String> gutterMarks = Map.of();
     private final IntFunction<Node> lineNumbers = LineNumberFactory.get(area);
@@ -183,7 +185,7 @@ public final class EditorTab extends FileTab {
             updateModified();
             updatePosition();
             intelligence.loaded();
-            if (pendingLine > 0) goToLine(pendingLine);
+            if (pendingLine > 0) select(pendingLine, pendingColumn, pendingLength);
             else if (caret == 0) area.showParagraphAtTop(0); // sonst bleibt die Ansicht am Textende stehen
         }, t -> {
             app.workspace().toast(file().getFileName() + ": " + Texts.message(t), Tone.ERROR);
@@ -293,22 +295,32 @@ public final class EditorTab extends FileTab {
 
     // ---------------------------------------------------------------- Sprachserver
 
+    /** Die Kuerzel lassen sich aendern, deshalb entsteht das Menue bei jedem Oeffnen neu. */
     private ContextMenu contextMenu() {
-        ContextMenu m = new ContextMenu(
-                item("Fixes and refactorings …", "Alt+Enter", intelligence::actions),
-                item("Rename …", "F2", intelligence::rename),
-                item("Go to definition", "F12", () -> intelligence.definition(area.getCaretPosition())),
-                item("Find usages", "Shift+F12", intelligence::references),
-                item("Format", "Shift+Alt+F", intelligence::format),
-                item("Organize imports", "Shift+Alt+O", intelligence::organizeImports),
+        ContextMenu m = new ContextMenu();
+        m.setOnShowing(e -> m.getItems().setAll(
+                item("Fixes and refactorings …", "code.actions", intelligence::actions),
+                item("Rename …", "code.rename", intelligence::rename),
+                item("Go to definition", "code.definition", () -> intelligence.definition(area.getCaretPosition())),
+                item("Find usages", "code.references", intelligence::references),
+                item("Format", "code.format", intelligence::format),
+                item("Organize imports", "code.imports", intelligence::organizeImports),
                 new SeparatorMenuItem(),
-                item("Cut", "Ctrl+X", area::cut),
-                item("Copy", "Ctrl+C", area::copy),
-                item("Paste", "Ctrl+V", area::paste));
+                item("Toggle comment", "editor.comment", typing::toggleComment),
+                item("Search in project", "search.project", () -> app.commands.run("search.project")),
+                new SeparatorMenuItem(),
+                fixed("Cut", "Ctrl+X", area::cut),
+                fixed("Copy", "Ctrl+C", area::copy),
+                fixed("Paste", "Ctrl+V", area::paste)));
+        m.getItems().add(new SeparatorMenuItem()); // ohne Eintrag oeffnet sich ein ContextMenu gar nicht
         return m;
     }
 
-    private static MenuItem item(String text, String keys, Runnable action) {
+    private MenuItem item(String text, String command, Runnable action) {
+        return fixed(text, app.commands.displayShortcut(command), action);
+    }
+
+    private static MenuItem fixed(String text, String keys, Runnable action) {
         Label l = new Label(text);
         l.setMinWidth(210);
         MenuItem i = new CustomMenuItem(new HBox(l, Ui.label(keys, "muted")), true);
@@ -316,9 +328,21 @@ public final class EditorTab extends FileTab {
         return i;
     }
 
-    /** Fuer Befehlspalette und Erweiterungen: rename, actions, definition, references, format, imports, symbols, next, previous. */
+    /**
+     * Fuer Tastenkuerzel, Befehlspalette und Erweiterungen: save, find, replace, line, complete, duplicate, comment,
+     * moveUp, moveDown, rename, actions, definition, references, format, imports, symbols, next, previous.
+     */
     public void command(String name) {
         switch (name) {
+            case "save" -> save();
+            case "find" -> showFind(false);
+            case "replace" -> showFind(true);
+            case "line" -> askLine();
+            case "complete" -> intelligence.completeNow();
+            case "duplicate" -> typing.duplicateLine();
+            case "comment" -> typing.toggleComment();
+            case "moveUp" -> typing.moveLines(-1);
+            case "moveDown" -> typing.moveLines(1);
             case "rename" -> intelligence.rename();
             case "actions" -> intelligence.actions();
             case "definition" -> intelligence.definition(area.getCaretPosition());
@@ -357,15 +381,31 @@ public final class EditorTab extends FileTab {
     }
 
     public void goToLine(int line) {
+        select(line, 0, 0);
+    }
+
+    /** Springt an eine Stelle und markiert sie, z. B. einen Treffer der Projektsuche. @param line ab 1, column ab 0 */
+    public void select(int line, int column, int length) {
         if (source == null) {
             pendingLine = line;
+            pendingColumn = column;
+            pendingLength = length;
             return;
         }
         pendingLine = 0;
         int p = Math.max(0, Math.min(line - 1, area.getParagraphs().size() - 1));
-        area.moveTo(p, 0);
+        int lineLength = area.getParagraph(p).length();
+        int from = Math.min(Math.max(0, column), lineLength);
+        int to = Math.min(lineLength, from + Math.max(0, length));
+        area.moveTo(p, from);
+        if (to > from) area.selectRange(p, from, p, to);
         area.showParagraphAtCenter(p);
         area.requestFocus();
+    }
+
+    /** Markierter Text, z. B. als Vorschlag fuer die Projektsuche. */
+    public String selectedText() {
+        return area.getSelectedText();
     }
 
     // ---------------------------------------------------------------- Tastatur
@@ -375,25 +415,11 @@ public final class EditorTab extends FileTab {
             e.consume();
             return;
         }
+        // Alles mit Kuerzel laeuft ueber die Befehle (Einstellungen > Shortcuts); hier bleibt nur das Tippen selbst.
         boolean ctrl = e.isControlDown() && !e.isAltDown();
         boolean alt = e.isAltDown() && !e.isControlDown();
         KeyCode c = e.getCode();
-        if (ctrl && !e.isShiftDown() && c == KeyCode.S) save();
-        else if (ctrl && !e.isShiftDown() && c == KeyCode.F) showFind(false);
-        else if (ctrl && !e.isShiftDown() && c == KeyCode.H) showFind(true);
-        else if (ctrl && c == KeyCode.G && !e.isShiftDown()) askLine();
-        else if (ctrl && c == KeyCode.SPACE) intelligence.completeNow();
-        else if (alt && c == KeyCode.ENTER || ctrl && c == KeyCode.PERIOD) intelligence.actions();
-        else if (c == KeyCode.F2) intelligence.rename();
-        else if (c == KeyCode.F12 && e.isShiftDown()) intelligence.references();
-        else if (c == KeyCode.F12) intelligence.definition(area.getCaretPosition());
-        else if (c == KeyCode.F8) intelligence.nextProblem(e.isShiftDown() ? -1 : 1);
-        else if (alt && e.isShiftDown() && c == KeyCode.F) intelligence.format();
-        else if (alt && e.isShiftDown() && c == KeyCode.O) intelligence.organizeImports();
-        else if (ctrl && c == KeyCode.D && !e.isShiftDown()) typing.duplicateLine();
-        else if (ctrl && (c == KeyCode.NUMBER_SIGN || c == KeyCode.SLASH || c == KeyCode.DIVIDE)) typing.toggleComment();
-        else if (alt && (c == KeyCode.UP || c == KeyCode.DOWN)) typing.moveLines(c == KeyCode.UP ? -1 : 1);
-        else if (c == KeyCode.ESCAPE && top.getChildren().contains(findBar)) hideFind();
+        if (c == KeyCode.ESCAPE && top.getChildren().contains(findBar)) hideFind();
         else if (c == KeyCode.ENTER && !ctrl && !alt) typing.newLine();
         else if (c == KeyCode.TAB && !ctrl && !alt) typing.indent(e.isShiftDown());
         else if (c == KeyCode.BACK_SPACE && !ctrl && !alt && typing.deletePair()) e.consume(); // Klammerpaar entfernt

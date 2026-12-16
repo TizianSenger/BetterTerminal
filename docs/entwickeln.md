@@ -26,7 +26,9 @@ Das Paket baut immer für das System, auf dem das Skript läuft. `scripts/build-
 | Farben | `LanguageColorsTest`: ein Beispiel für jede eingebaute Sprache |
 | Sprachserver | `LanguageServerTest`: startet jeden Server, prüft Fehler und Vorschlag |
 | Oberfläche je Sprache | `LanguageUiTest`: öffnen, Unterringelung, Vorschlag übernehmen |
-| Oberfläche allgemein | `AppTest`: Einstellungen, Widgets, Markdown, PDF, Terminal, Ausführen |
+| Oberfläche allgemein | `AppTest`: Einstellungen, Widgets, Markdown, PDF, Bilder, Video, Diff, Terminal, Ausführen |
+| Arbeitsfläche | `WorkbenchTest`: Projektsuche, eigene Kürzel, geteilte Ansicht, Projekte bauen und testen |
+| Projekte und Suche | `ProjectDetectorTest`, `ProjectSearchTest`, `CommandRegistryTest` |
 | Aufbau | `ArchitectureTest`: untere Schichten kennen die oberen nicht |
 
 Die Tests starten echte Shells und öffnen kurz Fenster. Tests für Sprachserver laufen nur, wenn der Server da ist, sonst gelten sie als übersprungen. Die mitgelieferten holt `fetch-bundle.ps1`.
@@ -44,12 +46,15 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`.
 | `lsp` | Sprachserver starten und ansprechen |
 | `editor` | Editor, Farben, Vorschläge, Markdown, Problemliste |
 | `files`, `viewer` | Explorer; Bild, Video, PDF |
+| `search` | Suche im ganzen Projekt und ihr Panel |
+| `run` | Projekte erkennen, Aufgaben starten, bauen, testen |
 | `home`, `weather` | Dashboard, Widgets, Wetter |
 | `theme`, `settings`, `ui` | Themes, Einstellungsseiten, Hauptfenster |
 
 Zwei Regeln:
 
 - Die Oberfläche nur auf dem JavaFX-Thread anfassen, alles Langsame über `Async.run(...)`.
+- Jede Aktion mit Tastenkürzel ist ein `AppCommand`. Kürzel nie im Code abfragen, sonst lassen sie sich nicht ändern. Gilt eins nur im Editor oder Terminal, bekommt der Befehl `Scope.EDITOR` bzw. `Scope.TERMINAL`.
 - Farben nur als `-gimbal-*` aus dem Theme, nie fest im Code.
 
 ## Sprachserver aktualisieren

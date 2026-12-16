@@ -7,6 +7,7 @@ import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
@@ -22,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Tab-Leiste. Wird es eng, schrumpfen erst die Tabs; erst wenn alle ihre Mindestbreite haben, laesst sich
@@ -34,15 +36,19 @@ final class TabStrip extends HBox {
     private final ObservableList<GimbalTab> tabs;
     private final ObjectProperty<GimbalTab> active;
     private final Consumer<GimbalTab> onClose;
+    private final Function<GimbalTab, ContextMenu> menu;
+    private GimbalTab beside;
     private final HBox row = new HBox();
     private final ScrollPane scroll = new ScrollPane(row);
     private final HBox trailing;
     private final Map<GimbalTab, Header> headers = new LinkedHashMap<>();
 
-    TabStrip(ObservableList<GimbalTab> tabs, ObjectProperty<GimbalTab> active, Consumer<GimbalTab> onClose, Node... trailing) {
+    TabStrip(ObservableList<GimbalTab> tabs, ObjectProperty<GimbalTab> active, Consumer<GimbalTab> onClose,
+             Function<GimbalTab, ContextMenu> menu, Node... trailing) {
         this.tabs = tabs;
         this.active = active;
         this.onClose = onClose;
+        this.menu = menu;
         this.trailing = new HBox(trailing);
         this.trailing.setAlignment(Pos.CENTER);
         this.trailing.setMinWidth(USE_PREF_SIZE);
@@ -74,8 +80,17 @@ final class TabStrip extends HBox {
         Platform.runLater(this::fit);
     }
 
+    /** Markiert den Tab, der in der anderen Haelfte der geteilten Ansicht zu sehen ist; null = keiner. */
+    void setBeside(GimbalTab tab) {
+        beside = tab;
+        headers.forEach((t, h) -> h.setBeside(t == tab));
+    }
+
     private void select(GimbalTab tab) {
-        headers.forEach((t, h) -> h.setActive(t == tab));
+        headers.forEach((t, h) -> {
+            h.setActive(t == tab);
+            h.setBeside(t == beside);
+        });
         Header h = headers.get(tab);
         if (h != null) Platform.runLater(() -> scrollTo(h));
     }
@@ -165,6 +180,11 @@ final class TabStrip extends HBox {
             setOnMouseClicked(e -> {
                 if (e.getButton() == MouseButton.MIDDLE) onClose.accept(tab);
             });
+            setOnContextMenuRequested(e -> {
+                ContextMenu m = menu.apply(tab);
+                if (m != null) m.show(this, e.getScreenX(), e.getScreenY());
+                e.consume();
+            });
             setOnMouseDragged(e -> {
                 if (e.getButton() == MouseButton.PRIMARY) reorder(row.sceneToLocal(e.getSceneX(), e.getSceneY()).getX());
             });
@@ -185,6 +205,11 @@ final class TabStrip extends HBox {
             if (on) getStyleClass().add("active");
             current = on;
             showClose();
+        }
+
+        private void setBeside(boolean on) {
+            getStyleClass().remove("beside");
+            if (on) getStyleClass().add("beside");
         }
 
         /** In schmalen Tabs bekommt der Titel den Platz; schliessen geht dann im aktiven Tab oder per Mittelklick. */

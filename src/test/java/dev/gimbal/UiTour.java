@@ -123,9 +123,9 @@ public final class UiTour extends Tour {
             keys("foo(\"x\")");
             check("Klammern und Einrueckung", "class A {\n    foo(\"x\")\n}".equals(area().getText()));
             check("Tab als geaendert markiert", window.activeTabProperty().get().modifiedProperty().get());
-            press(KeyCode.SLASH, true);
+            press(commentKey(), true);
             check("Kommentar an", area().getText().contains("    // foo"));
-            press(KeyCode.SLASH, true);
+            press(commentKey(), true);
             press(KeyCode.D, true);
             check("Zeile verdoppelt", area().getText().split("foo", -1).length == 3);
             press(KeyCode.Z, true);
@@ -228,4 +228,11 @@ public final class UiTour extends Tour {
         window.lookupAll(".palette-backdrop").forEach(n -> n.setVisible(false));
     }
 
+
+    /** Die Kommentar-Taste haengt von der Tastatur ab (Ctrl+# oder Ctrl+/), also aus der Belegung lesen. */
+    private KeyCode commentKey() {
+        var combo = dev.gimbal.core.CommandRegistry.parse(app.commands.displayShortcut("editor.comment").isEmpty() ? ""
+                : app.commands.shortcutOf(app.commands.get("editor.comment").orElseThrow())).orElseThrow();
+        return ((javafx.scene.input.KeyCodeCombination) combo).getCode();
+    }
 }

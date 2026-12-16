@@ -35,6 +35,16 @@ public interface Workspace {
     /** @param line ab 1; 0 = Anfang */
     void openFile(Path file, int line);
 
+    /** Oeffnet die Datei und markiert eine Stelle. @param line ab 1, column ab 0 */
+    default void openFile(Path file, int line, int column, int length) {
+        openFile(file, line);
+    }
+
+    /** Speichert alle geaenderten Dateien, z. B. vor einem Build. False, wenn eine nicht gespeichert werden konnte. */
+    default boolean saveAll() {
+        return true;
+    }
+
     TerminalTab openTerminal(ShellProfile profile, Path directory);
 
     /** Das aktive Terminal, sonst das zuletzt benutzte. */
@@ -42,7 +52,7 @@ public interface Workspace {
 
     /** Fuehrt einen Befehl in einem freien Terminal dieses Ordners aus, notfalls in einem neuen.
      * Der Befehl wird erst fuer die konkrete Shell gebaut, damit Pfade richtig maskiert sind. */
-    void runInTerminal(Path directory, Function<ShellProfile, String> command);
+    TerminalTab runInTerminal(Path directory, Function<ShellProfile, String> command);
 
     void toast(String message, Tone tone);
 

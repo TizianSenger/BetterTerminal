@@ -22,6 +22,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -40,8 +41,10 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
+import java.util.Locale;
+import java.util.Map;
 
 /** Die eingebauten Einstellungsseiten. */
 public final class Pages {
@@ -372,11 +375,54 @@ public final class Pages {
 
     public static Node keys(AppContext app) {
         Form f = new Form(app.settings, "Shortcuts",
-                "Click a shortcut and press the new combination. Backspace removes it, Esc cancels.");
-        List<Node> rows = new ArrayList<>();
-        for (AppCommand c : app.commands.all()) rows.add(Form.row(c.title(), "", keyButton(app, c)));
-        f.section("Commands", rows.toArray(Node[]::new));
+                "Click a shortcut and press the new combination. Backspace removes it, Esc cancels. "
+                        + "Editor and terminal shortcuts only apply there and win over the general ones.");
+        TextField filter = new TextField();
+        filter.setPromptText("Filter, e.g. rename or F2");
+        filter.getStyleClass().add("keys-filter");
+        f.add(filter);
+        Map<Node, String> searchable = new LinkedHashMap<>();
+        for (AppCommand.Scope scope : AppCommand.Scope.values()) {
+            List<Node> rows = new ArrayList<>();
+            for (AppCommand c : app.commands.all()) {
+                if (c.scope() != scope) continue;
+                Node row = Form.row(c.title(), "", keyControls(app, c));
+                rows.add(row);
+                searchable.put(row, c.title() + " " + c.id());
+            }
+            if (!rows.isEmpty()) f.section(scope.title(), rows.toArray(Node[]::new));
+        }
+        f.section("All shortcuts", Form.row("Back to the defaults", "Removes every custom shortcut",
+                Ui.button("Reset all", "fth-rotate-ccw", () -> app.settings.update(s -> s.keybindings.clear()))));
+        filter.textProperty().addListener((o, a, q) -> {
+            String query = q.strip().toLowerCase(Locale.ROOT);
+            searchable.forEach((row, text) -> {
+                String keys = row.lookup(".key-button") instanceof Button b ? b.getText() : "";
+                boolean show = query.isEmpty() || (text + " " + keys).toLowerCase(Locale.ROOT).contains(query);
+                row.setVisible(show);
+                row.setManaged(show);
+            });
+        });
         return f;
+    }
+
+    /** Knopf fuer das Kuerzel und, wenn es vom Standard abweicht, einer zum Zuruecksetzen. */
+    private static Node keyControls(AppContext app, AppCommand c) {
+        Button reset = Ui.iconButton("fth-rotate-ccw", "Back to " + (c.defaultShortcut().isEmpty() ? "none"
+                : CommandRegistry.display(c.defaultShortcut())), () -> app.settings.update(s -> s.keybindings.remove(c.id())));
+        Runnable showReset = () -> {
+            boolean custom = app.prefs().keybindings.containsKey(c.id());
+            reset.setVisible(custom);
+            reset.setManaged(custom);
+        };
+        showReset.run();
+        Runnable unsubscribe = app.settings.onChange(s -> showReset.run());
+        reset.sceneProperty().addListener((o, a, scene) -> {
+            if (a != null && scene == null) unsubscribe.run();
+        });
+        HBox box = new HBox(4, reset, keyButton(app, c));
+        box.setAlignment(Pos.CENTER_RIGHT);
+        return box;
     }
 
     private static Node keyButton(AppContext app, AppCommand c) {
@@ -387,6 +433,10 @@ public final class Pages {
             b.setText(s.isEmpty() ? "None" : s);
         };
         show.run();
+        Runnable unsubscribe = app.settings.onChange(s -> show.run());
+        b.sceneProperty().addListener((o, a, scene) -> {
+            if (a != null && scene == null) unsubscribe.run();
+        });
         boolean[] capturing = {false};
         b.setOnAction(e -> {
             capturing[0] = true;
@@ -431,13 +481,20 @@ public final class Pages {
 
     private static void assign(AppContext app, AppCommand c, String combo) {
         KeyCombination wanted = CommandRegistry.parse(combo).orElse(null);
-        for (AppCommand other : app.commands.all()) {
-            if (wanted == null || other == c) continue;
-            if (Objects.equals(CommandRegistry.parse(app.commands.shortcutOf(other)).orElse(null), wanted)) {
-                app.workspace().toast(CommandRegistry.display(combo) + " is already used by “" + other.title() + "“.", Tone.WARNING);
+        if (wanted != null) {
+            var taken = app.commands.conflict(c, wanted);
+            if (taken.isPresent()) {
+                app.workspace().toast(CommandRegistry.display(combo) + " is already used by “" + taken.get().title() + "”.", Tone.WARNING);
                 return;
             }
         }
         app.settings.update(s -> s.keybindings.put(c.id(), combo));
+        if (wanted == null) return;
+        app.commands.shadowed(c, wanted).ifPresent(other -> {
+            AppCommand local = c.scope() == AppCommand.Scope.GLOBAL ? other : c;
+            AppCommand global = local == c ? other : c;
+            app.workspace().toast(CommandRegistry.display(combo) + " is also “" + global.title() + "”. "
+                    + local.scope().title() + ", “" + local.title() + "” wins.", Tone.INFO);
+        });
     }
 }

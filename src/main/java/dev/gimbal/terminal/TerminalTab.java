@@ -17,7 +17,6 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
@@ -77,12 +76,6 @@ public final class TerminalTab extends GimbalTab {
         view.setConfirmPaste(text -> app.workspace().confirm("Paste multiple lines",
                 "The text has multiple lines. Each line may run as a command right away.\n\n" + Texts.shorten(text.strip(), 400),
                 "Paste anyway"));
-        view.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.F && e.isControlDown() && e.isShiftDown()) {
-                openSearch();
-                e.consume();
-            }
-        });
         view.setOnDragOver(e -> {
             if (e.getDragboard().hasFiles()) e.acceptTransferModes(TransferMode.COPY);
             e.consume();

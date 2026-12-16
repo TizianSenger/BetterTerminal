@@ -1,5 +1,6 @@
 package dev.gimbal.core;
 
+import dev.gimbal.core.AppCommand.Scope;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 
@@ -8,6 +9,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /** Alle Befehle samt Tastenkuerzeln. */
@@ -32,6 +34,10 @@ public final class CommandRegistry {
         return commands.values();
     }
 
+    public Optional<AppCommand> get(String id) {
+        return Optional.ofNullable(commands.get(id));
+    }
+
     public void run(String id) {
         AppCommand c = commands.get(id);
         if (c != null) c.action().run();
@@ -42,11 +48,41 @@ public final class CommandRegistry {
         return settings.get().keybindings.getOrDefault(c.id(), c.defaultShortcut());
     }
 
-    public Optional<AppCommand> match(KeyEvent e) {
+    /** Lesbares Kuerzel eines Befehls, leer, wenn er keins hat oder es ihn nicht gibt. */
+    public String displayShortcut(String id) {
+        return get(id).map(c -> display(shortcutOf(c))).orElse("");
+    }
+
+    /**
+     * Befehl zur Taste. Steht der Fokus im Editor oder Terminal, gewinnen dessen Befehle,
+     * damit z. B. Strg+Umschalt+F im Terminal dort sucht und sonst im Projekt.
+     *
+     * @param context wo der Fokus steht; null = weder Editor noch Terminal
+     */
+    public Optional<AppCommand> match(KeyEvent e, Scope context) {
+        AppCommand global = null;
         for (Binding b : bindings) {
-            if (b.combo.match(e)) return Optional.of(b.command);
+            if (!b.combo.match(e)) continue;
+            if (b.command.scope() == context && context != Scope.GLOBAL) return Optional.of(b.command);
+            if (b.command.scope() == Scope.GLOBAL && global == null) global = b.command;
         }
-        return Optional.empty();
+        return Optional.ofNullable(global);
+    }
+
+    /** Befehl im selben Bereich, der dieses Kuerzel schon hat. */
+    public Optional<AppCommand> conflict(AppCommand c, KeyCombination combo) {
+        return commands.values().stream()
+                .filter(o -> o != c && o.scope() == c.scope())
+                .filter(o -> Objects.equals(parse(shortcutOf(o)).orElse(null), combo))
+                .findFirst();
+    }
+
+    /** Befehl in einem anderen Bereich mit demselben Kuerzel; dort hat einer von beiden Vorrang. */
+    public Optional<AppCommand> shadowed(AppCommand c, KeyCombination combo) {
+        return commands.values().stream()
+                .filter(o -> o != c && o.scope() != c.scope() && (o.scope() == Scope.GLOBAL || c.scope() == Scope.GLOBAL))
+                .filter(o -> Objects.equals(parse(shortcutOf(o)).orElse(null), combo))
+                .findFirst();
     }
 
     private void rebuild() {

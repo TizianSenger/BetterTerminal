@@ -386,3 +386,33 @@
 .pdf-pages { -fx-padding: 14 0 30 0; }
 .pdf-page { -fx-background-color: white; }
 .pdf-scroll { -fx-background-color: -gimbal-border; }
+
+/* ------------------------------------------------ Geteilte Ansicht */
+
+.content-split { -fx-background-color: -gimbal-bg; -fx-padding: 0; -fx-background-insets: 0; }
+.content-split > .split-pane-divider { -fx-background-color: -gimbal-border; -fx-padding: 0 1 0 1; }
+/* Die Haelfte mit dem Fokus traegt oben eine feine Akzentlinie, die andere nicht */
+.content-pane { -fx-border-color: transparent; -fx-border-width: 2 0 0 0; }
+.content-pane.focused-pane { -fx-border-color: -gimbal-accent transparent transparent transparent; }
+.tab.beside { -fx-border-color: -gimbal-muted -gimbal-border transparent transparent; }
+.tab.beside .label { -fx-text-fill: -gimbal-text; }
+
+/* ------------------------------------------------ Projektsuche */
+
+.search-option { -fx-background-color: transparent; -fx-text-fill: -gimbal-muted; -fx-padding: 3 6 3 6; -fx-font-size: 12px; -fx-font-family: "Cascadia Mono", "Consolas", monospace; }
+.search-option:selected { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; -fx-border-color: -gimbal-accent; -fx-border-radius: 3; -fx-background-radius: 3; }
+.search-results .list-cell { -fx-padding: 2 10 2 8; }
+.search-results .list-cell.search-hit { -fx-padding: 1 10 1 30; }
+.search-count { -fx-font-size: 11px; -fx-text-fill: -gimbal-muted; -fx-background-color: -gimbal-raised; -fx-background-radius: 8; -fx-padding: 0 6 0 6; }
+.search-text { -fx-fill: -gimbal-text; -fx-font-size: 12px; }
+.search-match { -fx-fill: -gimbal-accent; -fx-font-weight: bold; }
+.search-line { -fx-min-width: 26; -fx-alignment: center-right; }
+
+/* ------------------------------------------------ Starten, Bauen, Testen */
+
+.run-bar { -fx-padding: 0 0 0 8; -fx-border-color: transparent transparent transparent -gimbal-border; -fx-border-width: 0 0 0 1; -fx-border-insets: 7 0 7 6; }
+.run-project { -fx-padding: 3 8 3 6; -fx-font-size: 12px; -fx-max-width: 180; }
+.run-bar .icon-button:disabled { -fx-opacity: 0.35; }
+.run-stop:disabled .ikonli-font-icon { -fx-icon-color: -gimbal-muted; }
+.run-stop .ikonli-font-icon { -fx-icon-color: -gimbal-danger; }
+.keys-filter { -fx-max-width: 360; }

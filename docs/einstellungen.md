@@ -8,12 +8,26 @@ Neun Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweiter
 
 ## Tastenkürzel
 
-Änderbar unter **Settings → Shortcuts**:
+Jeder Befehl hat ein Kürzel, das du unter **Settings → Shortcuts** ändern kannst: auf das Kürzel klicken und die neue Kombination drücken. `Backspace` entfernt es, der Pfeil daneben stellt die Voreinstellung wieder her. Das Feld oben filtert die Liste, etwa nach `rename` oder `F2`.
+
+Die Liste ist in drei Bereiche geteilt:
+
+- **Everywhere** gilt im ganzen Fenster.
+- **In the editor** gilt nur, wenn der Cursor im Editor steht, etwa `F2` für Umbenennen.
+- **In the terminal** gilt nur im Terminal.
+
+Im Editor und im Terminal gehen deren Kürzel vor. Deshalb kann `Ctrl+Shift+F` im Terminal die Ausgabe durchsuchen und überall sonst das Projekt. Belegst du ein Kürzel doppelt, warnt Gimbal.
+
+Die wichtigsten Voreinstellungen:
 
 | Kürzel | Aktion |
 |---|---|
 | `Ctrl+Shift+P` | alle Befehle |
 | `Ctrl+P` | Datei suchen |
+| `Ctrl+Shift+F` | im Projekt suchen |
+| `Shift+F10` / `Ctrl+F9` / `Ctrl+Shift+F10` | Projekt starten / bauen / testen |
+| `Alt+Shift+D` | Ansicht teilen |
+| `F6` | andere Hälfte |
 | `Ctrl+Shift+O` | zu Ordner springen |
 | `Ctrl+Shift+T` / `W` | Terminal öffnen / Tab schließen |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | nächster / voriger Tab |
@@ -27,7 +41,7 @@ Neun Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweiter
 | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` | Schriftgröße |
 | `Ctrl+,` | Einstellungen |
 
-Die Kürzel im [Editor](editor.md) und im [Terminal](terminal.md) sind fest.
+Die Kürzel für den [Editor](editor.md), etwa Umbenennen und Formatieren, stehen dort. Was zum Starten und Testen gehört, steht unter [Starten, bauen, testen](ausfuehren.md).
 
 ## Wo Gimbal etwas ablegt
 

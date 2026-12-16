@@ -6,9 +6,11 @@ Gimbal soll zwei Dinge in einem sein: ein Terminal, das Windows Terminal überfl
 
 | Für das Terminal | Für die IDE |
 |---|---|
-| Geteilte Ansicht | Debugger mit Haltepunkten |
-| Tabs nach dem Neustart wiederherstellen | Suche im ganzen Projekt |
-| Eigene Profile mit Startbefehl und Farbe | Projekte starten, nicht nur einzelne Dateien |
-| Als Standard-Terminal in Windows eintragen | Tests aus dem Editor starten |
+| Tabs nach dem Neustart wiederherstellen | Debugger mit Haltepunkten |
+| Eigene Profile mit Startbefehl und Farbe | Ersetzen im ganzen Projekt |
+| Als Standard-Terminal in Windows eintragen | Einzelne Tests aus dem Editor starten |
+| Mehr als zwei Hälften, auch übereinander | |
+
+Seit Dezember 2026 da: Suche im ganzen Projekt, geteilte Ansicht, Projekte starten, bauen und testen sowie eigene Kürzel für alle Befehle.
 
 Das ist eine Ideenliste, kein Zeitplan.

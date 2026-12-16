@@ -323,15 +323,19 @@ class AppTest {
         Fx.run(() -> app.settings.update(s -> s.files.gitPanelVisible = false));
     }
 
+    /** Ob die Seitenleiste mit diesem Inhalt offen und breit genug ist. */
     private static boolean width(String selector) {
         Node n = window.lookup(selector);
-        return n != null && n.getParent().isVisible() && n.getParent().getLayoutBounds().getWidth() > 100;
+        while (n != null && !"SlidePanel".equals(n.getClass().getSimpleName())) n = n.getParent();
+        return n != null && n.isVisible() && n.getLayoutBounds().getWidth() > 100;
     }
 
     @Test
     void everyCommandHasUniqueShortcut() {
-        List<String> keys = app.commands.all().stream().map(app.commands::shortcutOf).filter(s -> !s.isBlank()).toList();
+        // Je Bereich eindeutig; Editor und Terminal duerfen ein allgemeines Kuerzel fuer sich umdeuten
+        List<String> keys = app.commands.all().stream().filter(c -> !app.commands.shortcutOf(c).isBlank())
+                .map(c -> c.scope() + " " + app.commands.shortcutOf(c)).toList();
         assertEquals(keys.size(), keys.stream().distinct().count(), keys.toString());
-        keys.forEach(k -> assertTrue(dev.gimbal.core.CommandRegistry.parse(k).isPresent(), k));
+        keys.forEach(k -> assertTrue(dev.gimbal.core.CommandRegistry.parse(k.substring(k.indexOf(' ') + 1)).isPresent(), k));
     }
 }

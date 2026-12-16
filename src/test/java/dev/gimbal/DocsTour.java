@@ -107,6 +107,20 @@ public final class DocsTour extends Tour {
         });
         step(2, "x-pdf", () -> window.openFile(repo.resolve("bericht.pdf")));
         step(2, "pdf", () -> ((PdfTab) window.activeTabProperty().get()).search("Gast"));
+        step(2.5, "suche", () -> {
+            window.openFile(java);
+            app.commands.run("search.project");
+            window.searchPanel().focus("gast");
+        });
+        dev.gimbal.terminal.RunResult[] before = {null};
+        await(180, "x-build", () -> app.lastRun.get() != before[0], () -> {
+            app.commands.run("explorer.toggle");
+            before[0] = app.lastRun.get();
+            window.split(window.currentTerminal().orElseThrow());
+            app.commands.run("view.focusOther");
+            app.commands.run("run.build");
+        });
+        step(2, "geteilt", () -> { });
         next();
     }
 

@@ -4,6 +4,8 @@
 
 Dateien öffnest du per Doppelklick im Explorer, mit `Ctrl+P` oder per `Ctrl+Klick` im Terminal.
 
+Alle Kürzel auf dieser Seite sind die Voreinstellung. Unter **Settings → Shortcuts** legst du eigene fest, etwa für Umbenennen oder die Projektsuche.
+
 ## Schreiben
 
 | Aktion | Kürzel |
@@ -13,7 +15,7 @@ Dateien öffnest du per Doppelklick im Explorer, mit `Ctrl+P` oder per `Ctrl+Kli
 | Gehe zu Zeile | `Ctrl+G` |
 | Zeile verdoppeln | `Ctrl+D` |
 | Zeilen verschieben | `Alt+↑` / `Alt+↓` |
-| Kommentar an/aus | `Ctrl+#` oder `Ctrl+/` |
+| Kommentar an/aus | `Ctrl+#` (deutsche Tastatur), sonst `Ctrl+/` |
 | Ein-/Ausrücken | `Tab` / `Shift+Tab` |
 
 Zeichensatz und Zeilenenden einer Datei bleiben beim Speichern erhalten. Wurde die Datei inzwischen von einem anderen Programm geändert, fragt Gimbal vor dem Überschreiben.
@@ -25,7 +27,7 @@ Diese Funktionen kommen vom Sprachserver. Welche Sprache was kann, steht unter [
 | Aktion | Kürzel |
 |---|---|
 | Vorschläge | beim Tippen oder `Ctrl+Space` |
-| Korrekturen und Umbauten | `Alt+Enter` oder `Ctrl+.` |
+| Korrekturen und Umbauten | `Alt+Enter` |
 | Umbenennen, in allen Dateien | `F2` |
 | Zur Definition | `F12` oder `Ctrl+Klick` |
 | Verwendungen suchen | `Shift+F12` |
@@ -42,11 +44,38 @@ Umbenennen ändert offene Dateien im Editor, sie müssen noch gespeichert werden
 - `F8` springt zum nächsten Problem, `Shift+F8` zum vorigen.
 - `Ctrl+Shift+M` öffnet die Liste **Problems** mit Datei und Zeile.
 
+## Im ganzen Projekt suchen
+
+![Projektsuche mit Treffern](bilder/suche.png)
+
+`Ctrl+Shift+F` öffnet links die Suche. Ist im Editor Text markiert, sucht Gimbal gleich danach.
+
+- Gesucht wird beim Tippen, im Git-Repository oder sonst im aktuellen Ordner.
+- In Repositories zählen die Dateien, die Git kennt. Was in `.gitignore` steht, bleibt draußen. Sonst überspringt Gimbal Ordner wie `node_modules`, `target` und `build`.
+- **Aa** beachtet Groß- und Kleinschreibung, **ab** sucht nur ganze Wörter, **.\*** erlaubt reguläre Ausdrücke.
+- **Files to include** und **Files to exclude** nehmen Muster wie `*.java`, `src/` oder `src/**/*.ts`, mehrere mit Komma getrennt.
+- Ein Klick auf einen Treffer öffnet die Datei und markiert die Stelle. Ein Klick auf den Dateinamen klappt die Treffer ein.
+- Binärdateien und Dateien über 4 MB werden übersprungen. Nach 5000 Treffern hört die Suche auf.
+
+Im Terminal sucht `Ctrl+Shift+F` in der Ausgabe. Dort hat das Terminal Vorrang.
+
+## Nebeneinander arbeiten
+
+`Alt+Shift+D` teilt die Ansicht. Rechts erscheint der zuletzt benutzte andere Tab, sonst ein neues Terminal. So hast du zum Beispiel Code und Terminal oder zwei Dateien nebeneinander.
+
+| Aktion | Kürzel |
+|---|---|
+| Teilen / wieder zusammenlegen | `Alt+Shift+D` |
+| In die andere Hälfte wechseln | `F6` oder Klick |
+| Tab in die andere Hälfte schieben | `Alt+Shift+M` oder Rechtsklick auf den Tab |
+
+Beide Hälften teilen sich die Tab-Leiste. Der Tab mit dem Fokus ist wie gewohnt hervorgehoben, der in der anderen Hälfte hat oben eine graue Linie. Ein Klick auf einen Tab zeigt ihn in der Hälfte, in der du gerade arbeitest. Die Trennlinie lässt sich ziehen.
+
 ## Ausführen
 
 `F5` speichert die Datei und startet sie im Terminal. Das geht für Java, JavaScript, Python, Go, Bash, PowerShell und Batch. Bricht das Programm ab, öffnet sich **Last run** mit den Fehlerstellen.
 
-`F5` startet genau diese eine Datei. Ganze Projekte startest du im Terminal, z. B. mit `mvn compile exec:java`.
+Ganze Projekte startest, baust und testest du mit den Knöpfen rechts oben, siehe [Starten, bauen, testen](ausfuehren.md).
 
 ## Was es nicht gibt
 

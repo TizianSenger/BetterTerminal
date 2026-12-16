@@ -13,7 +13,8 @@ Die Oberfläche ist englisch. Diese Anleitung nennt Schaltflächen, Menüs und T
 | [Erste Schritte](erste-schritte.md) | Starten, Oberfläche, die ersten fünf Minuten |
 | [Terminal](terminal.md) | Tabs, Shells, Suche, Links, Fehlerstellen |
 | [Git](git.md) | Infos im Prompt, Commit, Push, Branches, Diff |
-| [Editor](editor.md) | Schreiben, Fehler finden, umbenennen, ausführen |
+| [Editor](editor.md) | Schreiben, Fehler finden, umbenennen, im Projekt suchen, nebeneinander arbeiten |
+| [Starten, bauen, testen](ausfuehren.md) | Projekte mit einem Klick starten, bauen und testen |
 | [Sprachen](sprachen.md) | Was für welche Programmiersprache geht |
 | [Dateien ansehen](dateien.md) | Explorer, Markdown, PDF, Bilder, Video |
 | [Startseite](startseite.md) | Widgets anordnen |

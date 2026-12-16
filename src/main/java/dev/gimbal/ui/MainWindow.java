@@ -1,6 +1,7 @@
 package dev.gimbal.ui;
 
 import dev.gimbal.core.AppCommand;
+import dev.gimbal.core.AppCommand.Scope;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Fuzzy;
 import dev.gimbal.core.Settings;
@@ -14,12 +15,18 @@ import dev.gimbal.ext.Workspace;
 import dev.gimbal.files.FileExplorer;
 import dev.gimbal.files.FileTypes;
 import dev.gimbal.git.GitPanel;
+import dev.gimbal.git.GitStatus;
 import dev.gimbal.home.HomeTab;
+import dev.gimbal.run.ProjectTask.Kind;
+import dev.gimbal.run.RunBar;
+import dev.gimbal.run.Runner;
+import dev.gimbal.search.SearchPanel;
 import dev.gimbal.settings.SettingsTab;
 import dev.gimbal.terminal.RunResult;
 import dev.gimbal.terminal.ShellProfile;
 import dev.gimbal.terminal.TerminalTab;
 import javafx.application.HostServices;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleObjectProperty;
@@ -31,7 +38,10 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.SplitPane;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -42,14 +52,25 @@ import javafx.scene.layout.VBox;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
-/** Das Hauptfenster: Seitenleisten, Tabs, Git-Leiste, Palette und Hinweise. */
+/**
+ * Das Hauptfenster: Seitenleisten, Tabs, Git-Leiste, Palette und Hinweise.
+ *
+ * <p>Die Ansicht laesst sich teilen. Beide Haelften teilen sich eine Tab-Leiste; jede zeigt einen Tab. Der aktive Tab
+ * ist der in der Haelfte mit dem Fokus, der in der anderen ist in der Leiste markiert.
+ */
 public final class MainWindow extends StackPane implements Workspace {
     /** So viel Breite soll dem Inhalt neben den Seitenleisten mindestens bleiben. */
     private static final double MIN_CONTENT = 420;
+
+    private enum Left { EXPLORER, SEARCH }
 
     private final AppContext app;
     private final HostServices host;
@@ -57,11 +78,24 @@ public final class MainWindow extends StackPane implements Workspace {
     private final SimpleObjectProperty<GimbalTab> active = new SimpleObjectProperty<>();
     private final ReadOnlyObjectWrapper<Path> directory = new ReadOnlyObjectWrapper<>();
 
-    private final StackPane stage = new StackPane();
+    private final StackPane[] panes = {new StackPane(), new StackPane()};
+    private final GimbalTab[] shown = new GimbalTab[2];
+    private final SplitPane split = new SplitPane();
+    /** Zuletzt benutzte Tabs zuerst; daraus fuellt sich eine Haelfte, die frei wird. */
+    private final Deque<GimbalTab> recent = new ArrayDeque<>();
+    private int focused;
+    private boolean splitOn;
+    /** Wo in jeder Haelfte zuletzt der Fokus stand. */
+    private final Node[] lastFocus = new Node[2];
+
     private final VBox center = new VBox();
     private final ToastLayer toasts = new ToastLayer();
     private final CommandPalette palette = new CommandPalette();
+    private final TabStrip strip;
     private final FileExplorer explorer;
+    private final SearchPanel search;
+    private final StackPane leftContent = new StackPane();
+    private Left leftView = Left.EXPLORER;
     private final GitPanel gitPanel;
     private final SlidePanel explorerHolder;
     private final SlidePanel gitHolder;
@@ -69,10 +103,12 @@ public final class MainWindow extends StackPane implements Workspace {
     private final SlidePanel problemsHolder;
     private final HBox middle;
     private final Button explorerButton;
+    private final Button searchButton;
     private final Button gitButton;
     /** Zuletzt geoeffnete Seitenleiste; die andere weicht zuerst, wenn es eng wird. */
     private boolean gitOpenedLast;
     private final QuickOpen quickOpen;
+    private final Runner runner;
     private TerminalTab lastTerminal;
 
     public MainWindow(AppContext app, HostServices host) {
@@ -81,10 +117,13 @@ public final class MainWindow extends StackPane implements Workspace {
         app.attach(this);
 
         explorer = new FileExplorer(app);
+        search = new SearchPanel(app, this::projectRoot);
+        leftContent.getChildren().setAll(explorer);
         gitPanel = new GitPanel(app);
         quickOpen = new QuickOpen(app, gitPanel);
+        runner = new Runner(app);
         Settings.Files f = app.prefs().files;
-        explorerHolder = new SlidePanel(explorer, SlidePanel.Edge.LEFT, 180, f.explorerWidth,
+        explorerHolder = new SlidePanel(leftContent, SlidePanel.Edge.LEFT, 180, f.explorerWidth,
                 w -> app.settings.updateQuietly(s -> s.files.explorerWidth = w));
         gitHolder = new SlidePanel(gitPanel, SlidePanel.Edge.RIGHT, 230, f.gitPanelWidth,
                 w -> app.settings.updateQuietly(s -> s.files.gitPanelWidth = w));
@@ -92,13 +131,23 @@ public final class MainWindow extends StackPane implements Workspace {
         problemsHolder = new SlidePanel(problems,
                 SlidePanel.Edge.BOTTOM, 90, f.problemsHeight, h -> app.settings.updateQuietly(s -> s.files.problemsHeight = h));
         explorerButton = Ui.iconButton("fth-folder", "Explorer", () -> app.commands.run("explorer.toggle"));
+        searchButton = Ui.iconButton("fth-search", "Search in project", () -> showLeft(Left.SEARCH, true));
         gitButton = Ui.iconButton("fth-git-branch", "Git", () -> app.commands.run("git.panel"));
 
-        TabStrip strip = new TabStrip(tabs, active, this::closeTab,
-                Ui.iconButton("fth-plus", "New terminal", () -> openTerminal(null, null)), shellMenuButton());
-        stage.setMinSize(0, 0);
-        VBox.setVgrow(stage, Priority.ALWAYS);
-        center.getChildren().addAll(stage, problemsHolder);
+        strip = new TabStrip(tabs, active, this::closeTab, this::tabMenu,
+                Ui.iconButton("fth-plus", "New terminal", () -> openTerminal(null, null)), shellMenuButton(),
+                new RunBar(app, runner));
+        for (int i = 0; i < panes.length; i++) {
+            int pane = i;
+            panes[i].setMinSize(0, 0);
+            panes[i].getStyleClass().add("content-pane");
+            panes[i].addEventFilter(MouseEvent.MOUSE_PRESSED, e -> focusPane(pane));
+        }
+        split.getItems().setAll(panes[0]);
+        split.getStyleClass().add("content-split");
+        split.setMinSize(0, 0);
+        VBox.setVgrow(split, Priority.ALWAYS);
+        center.getChildren().addAll(split, problemsHolder);
 
         middle = new HBox(explorerHolder, center, gitHolder);
         HBox.setHgrow(center, Priority.ALWAYS);
@@ -111,15 +160,17 @@ public final class MainWindow extends StackPane implements Workspace {
         setAlignment(toasts, Pos.BOTTOM_RIGHT);
         getChildren().addAll(root, toasts, palette);
 
-        active.addListener((o, before, now) -> switchTab(before, now));
-        app.settings.onChange(s -> {
-            arrangePanels(true);
-        });
+        active.addListener((o, before, now) -> switchTab(now));
+        directory.addListener((o, before, now) -> runner.refresh(now));
+        app.settings.onChange(s -> arrangePanels(true));
         app.lsp.setEditor(edit -> new WorkspaceEdits(app).apply(edit).ok());
         watchIncomingCommits();
         app.lastRun.addListener((o, before, run) -> showRun(run));
         registerCommands();
         addEventFilter(KeyEvent.KEY_PRESSED, this::onShortcut);
+        sceneProperty().addListener((o, before, scene) -> {
+            if (scene != null) scene.focusOwnerProperty().addListener((x, a, node) -> keepFocus(node));
+        });
     }
 
     /**
@@ -145,7 +196,8 @@ public final class MainWindow extends StackPane implements Workspace {
         }
         explorerHolder.setOpen(left, animate);
         gitHolder.setOpen(right, animate);
-        mark(explorerButton, left);
+        mark(explorerButton, left && leftView == Left.EXPLORER);
+        mark(searchButton, left && leftView == Left.SEARCH);
         mark(gitButton, right);
     }
 
@@ -154,14 +206,35 @@ public final class MainWindow extends StackPane implements Workspace {
         if (on) b.getStyleClass().add("on");
     }
 
-    private void toggleExplorer() {
+    /** Explorer und Suche teilen sich die linke Leiste. Mit toggle schliesst ein zweiter Klick sie wieder. */
+    private void showLeft(Left view, boolean toggle) {
+        boolean open = app.prefs().files.explorerVisible;
         gitOpenedLast = false;
-        app.settings.update(s -> s.files.explorerVisible = !explorerHolder.isOpen());
+        if (toggle && open && leftView == view) {
+            app.settings.update(s -> s.files.explorerVisible = false);
+            return;
+        }
+        leftView = view;
+        leftContent.getChildren().setAll(view == Left.SEARCH ? search : explorer);
+        if (open) arrangePanels(false);
+        else app.settings.update(s -> s.files.explorerVisible = true);
+        if (view == Left.SEARCH) search.focus(null);
     }
 
     private void toggleGit() {
         gitOpenedLast = true;
         app.settings.update(s -> s.files.gitPanelVisible = !gitHolder.isOpen());
+    }
+
+    private void searchInProject() {
+        showLeft(Left.SEARCH, false);
+        search.focus(active.get() instanceof EditorTab e ? e.selectedText() : null);
+    }
+
+    /** Wo die Projektsuche sucht: im Git-Repository, sonst im aktuellen Ordner. */
+    private Path projectRoot() {
+        GitStatus s = app.git.status();
+        return s != null ? s.root() : directory.get();
     }
 
     /** Der Prompt zeigt den Stand vom letzten Befehl. Neue Commits vom Server sollen trotzdem auffallen. */
@@ -178,12 +251,18 @@ public final class MainWindow extends StackPane implements Workspace {
         problems.showLastRun();
         if (run.fromEditor()) problemsHolder.setOpen(true, true);
         else if (!problemsHolder.isOpen()) {
-            toast(Texts.count(run.locations().size(), "error location", "error locations") + " found in the output. Show with Ctrl+Shift+M.", Tone.INFO);
+            String keys = app.commands.displayShortcut("problems.toggle");
+            toast(Texts.count(run.locations().size(), "error location", "error locations") + " found in the output."
+                    + (keys.isEmpty() ? "" : " Show with " + keys + "."), Tone.INFO);
         }
     }
 
     private void code(String command) {
-        if (active.get() instanceof EditorTab e) e.command(command);
+        editor(e -> e.command(command));
+    }
+
+    private void editor(Consumer<EditorTab> action) {
+        if (active.get() instanceof EditorTab e) action.accept(e);
         else toast("Open a file in the editor first.", Tone.INFO);
     }
 
@@ -193,8 +272,9 @@ public final class MainWindow extends StackPane implements Workspace {
         VBox rail = new VBox(4,
                 Ui.iconButton("fth-home", "Home", () -> app.commands.run("home.open")),
                 explorerButton,
+                searchButton,
                 gitButton,
-                Ui.iconButton("fth-search", "Find file", () -> app.commands.run("file.find")),
+                Ui.iconButton("fth-file", "Find file", () -> app.commands.run("file.find")),
                 gap,
                 Ui.iconButton("fth-command", "Commands", () -> app.commands.run("palette.commands")),
                 Ui.iconButton("fth-settings", "Settings", () -> app.commands.run("settings.open")));
@@ -218,6 +298,21 @@ public final class MainWindow extends StackPane implements Workspace {
         return b;
     }
 
+    private ContextMenu tabMenu(GimbalTab tab) {
+        ContextMenu m = new ContextMenu();
+        m.getItems().add(Ui.menuItem(paneOf(tab) >= 0 && splitOn ? "Move to other side" : "Open to the side", "fth-columns",
+                () -> toOtherSide(tab)));
+        if (splitOn) m.getItems().add(Ui.menuItem("Close split", "fth-square", this::unsplit));
+        m.getItems().add(new SeparatorMenuItem());
+        m.getItems().add(Ui.menuItem("Close", "fth-x", () -> closeTab(tab)));
+        m.getItems().add(Ui.menuItem("Close others", "fth-x-square", () -> {
+            for (GimbalTab t : List.copyOf(tabs)) {
+                if (t != tab) closeTab(t);
+            }
+        }));
+        return m;
+    }
+
     private void registerCommands() {
         add("tab.new", "New terminal", "fth-plus", "Ctrl+Shift+T", () -> openTerminal(null, null));
         add("tab.close", "Close tab", "fth-x", "Ctrl+Shift+W", () -> closeTab(active.get()));
@@ -227,19 +322,16 @@ public final class MainWindow extends StackPane implements Workspace {
                 () -> openPalette("Search commands", quickOpen.commands()));
         add("palette.folders", "Go to folder", "fth-corner-down-right", "Ctrl+Shift+O",
                 () -> openPalette("Search folders or type a path", quickOpen.folders(directory.get())));
-        add("file.find", "Find file", "fth-search", "Ctrl+P", () -> {
+        add("file.find", "Find file", "fth-file", "Ctrl+P", () -> {
             Path base = quickOpen.fileRoot(directory.get());
             if (base != null) openPalette("Find a file in " + base, quickOpen.files(base));
         });
-        add("file.run", "Run current file", "fth-play", "F5", () -> {
-            if (active.get() instanceof EditorTab e) e.run();
-        });
+        add("search.project", "Search in project", "fth-search", "Ctrl+Shift+F", this::searchInProject);
+        add("file.run", "Run current file", "fth-play", "F5", () -> editor(EditorTab::run));
         add("home.open", "Home", "fth-home", "Ctrl+Shift+H", () -> openTab(new HomeTab(app)));
         add("settings.open", "Settings", "fth-settings", "Ctrl+Comma", () -> openTab(new SettingsTab(app)));
-        add("explorer.toggle", "Toggle explorer", "fth-sidebar", "Ctrl+Shift+E",
-                this::toggleExplorer);
-        add("git.panel", "Toggle Git panel", "fth-git-branch", "Ctrl+Shift+G",
-                this::toggleGit);
+        add("explorer.toggle", "Toggle explorer", "fth-sidebar", "Ctrl+Shift+E", () -> showLeft(Left.EXPLORER, true));
+        add("git.panel", "Toggle Git panel", "fth-git-branch", "Ctrl+Shift+G", this::toggleGit);
         add("git.branch", "Git: switch branch", "fth-git-merge", "Ctrl+Shift+B", () -> {
             if (app.git.status() == null) toast("This is not a Git repository.", Tone.INFO);
             else openPalette("Choose branch", quickOpen.branches(app.git.status()));
@@ -249,22 +341,66 @@ public final class MainWindow extends StackPane implements Workspace {
         add("git.push", "Git: push", "fth-upload", "", gitPanel::push);
         add("problems.toggle", "Toggle problems", "fth-alert-triangle", "Ctrl+Shift+M",
                 () -> problemsHolder.setOpen(!problemsHolder.isOpen(), true));
-        add("code.actions", "Code: fixes and refactorings (Alt+Enter)", "fth-tool", "", () -> code("actions"));
-        add("code.rename", "Code: rename (F2)", "fth-edit-2", "", () -> code("rename"));
-        add("code.definition", "Code: go to definition (F12)", "fth-corner-down-right", "", () -> code("definition"));
-        add("code.references", "Code: find usages (Shift+F12)", "fth-list", "", () -> code("references"));
-        add("code.symbols", "Code: go to symbol", "fth-hash", "Ctrl+Shift+S", () -> code("symbols"));
-        add("code.format", "Code: format (Shift+Alt+F)", "fth-align-left", "", () -> code("format"));
-        add("code.imports", "Code: organize imports (Shift+Alt+O)", "fth-package", "", () -> code("imports"));
-        add("code.next", "Code: next problem (F8)", "fth-chevrons-down", "", () -> code("next"));
+
+        add("run.run", "Run: start project", "fth-play", "Shift+F10", () -> runner.run(Kind.RUN));
+        add("run.build", "Run: build project", "fth-package", "Ctrl+F9", () -> runner.run(Kind.BUILD));
+        add("run.test", "Run: test project", "fth-check-circle", "Ctrl+Shift+F10", () -> runner.run(Kind.TEST));
+        add("run.choose", "Run: choose task …", "fth-list", "Alt+Shift+F10", runner::choose);
+        add("run.again", "Run: repeat last task", "fth-rotate-ccw", "Ctrl+F5", runner::again);
+        add("run.stop", "Run: stop", "fth-square", "Ctrl+F2", runner::stop);
+
+        add("view.split", "View: split or join", "fth-columns", "Alt+Shift+D", () -> {
+            if (splitOn) unsplit();
+            else split(null);
+        });
+        add("view.focusOther", "View: switch to other side", "fth-repeat", "F6", () -> {
+            if (splitOn) focusPane(1 - focused);
+            else toast("The view is not split. Split it with " + app.commands.displayShortcut("view.split") + ".", Tone.INFO);
+        });
+        add("view.moveOther", "View: move tab to other side", "fth-shuffle", "Alt+Shift+M", () -> {
+            if (active.get() != null) toOtherSide(active.get());
+        });
+
+        Scope ed = Scope.EDITOR;
+        add("editor.save", "Editor: save", "fth-save", "Ctrl+S", ed, () -> code("save"));
+        add("editor.find", "Editor: find", "fth-search", "Ctrl+F", ed, () -> code("find"));
+        add("editor.replace", "Editor: replace", "fth-repeat", "Ctrl+H", ed, () -> code("replace"));
+        add("editor.line", "Editor: go to line", "fth-hash", "Ctrl+G", ed, () -> code("line"));
+        add("editor.complete", "Editor: show suggestions", "fth-zap", "Ctrl+Space", ed, () -> code("complete"));
+        add("editor.duplicate", "Editor: duplicate line", "fth-copy", "Ctrl+D", ed, () -> code("duplicate"));
+        add("editor.comment", "Editor: toggle comment", "fth-message-square", commentKey(), ed, () -> code("comment"));
+        add("editor.moveUp", "Editor: move line up", "fth-arrow-up", "Alt+Up", ed, () -> code("moveUp"));
+        add("editor.moveDown", "Editor: move line down", "fth-arrow-down", "Alt+Down", ed, () -> code("moveDown"));
+        add("code.actions", "Code: fixes and refactorings", "fth-tool", "Alt+Enter", ed, () -> code("actions"));
+        add("code.rename", "Code: rename symbol", "fth-edit-2", "F2", ed, () -> code("rename"));
+        add("code.definition", "Code: go to definition", "fth-corner-down-right", "F12", ed, () -> code("definition"));
+        add("code.references", "Code: find usages", "fth-list", "Shift+F12", ed, () -> code("references"));
+        add("code.symbols", "Code: go to symbol", "fth-hash", "Ctrl+Shift+S", ed, () -> code("symbols"));
+        add("code.format", "Code: format", "fth-align-left", "Shift+Alt+F", ed, () -> code("format"));
+        add("code.imports", "Code: organize imports", "fth-package", "Shift+Alt+O", ed, () -> code("imports"));
+        add("code.next", "Code: next problem", "fth-chevrons-down", "F8", ed, () -> code("next"));
+        add("code.previous", "Code: previous problem", "fth-chevrons-up", "Shift+F8", ed, () -> code("previous"));
         add("code.restart", "Code: restart language servers", "fth-refresh-cw", "", () -> app.lsp.restart());
+
+        add("terminal.find", "Terminal: find", "fth-search", "Ctrl+Shift+F", Scope.TERMINAL, () -> {
+            if (active.get() instanceof TerminalTab t) t.openSearch();
+        });
         add("font.bigger", "Larger font", "fth-zoom-in", "Ctrl+Plus", () -> zoom(1));
         add("font.smaller", "Smaller font", "fth-zoom-out", "Ctrl+Minus", () -> zoom(-1));
         add("font.reset", "Reset font size", "fth-type", "Ctrl+0", () -> zoom(0));
     }
 
+    /** Auf deutschen Tastaturen liegt der Kommentar auf #, sonst auf /. */
+    private static String commentKey() {
+        return "de".equals(Locale.getDefault().getLanguage()) ? "Ctrl+Number Sign" : "Ctrl+Slash";
+    }
+
     private void add(String id, String title, String icon, String shortcut, Runnable action) {
-        app.commands.register(new AppCommand(id, title, icon, shortcut, action));
+        add(id, title, icon, shortcut, Scope.GLOBAL, action);
+    }
+
+    private void add(String id, String title, String icon, String shortcut, Scope scope, Runnable action) {
+        app.commands.register(new AppCommand(id, title, icon, shortcut, scope, action));
     }
 
     private void onShortcut(KeyEvent e) {
@@ -272,10 +408,26 @@ public final class MainWindow extends StackPane implements Workspace {
         Node focus = getScene().getFocusOwner();
         // In den Einstellungen wird gerade ein neues Kuerzel aufgenommen
         if (focus != null && focus.getProperties().get("gimbal.capturing") instanceof boolean[] c && c[0]) return;
-        app.commands.match(e).ifPresent(c -> {
+        app.commands.match(e, context(focus)).ifPresent(c -> {
             e.consume();
             c.action().run();
         });
+    }
+
+    /** Wo der Fokus steht: im Editor oder Terminal des aktiven Tabs, sonst nirgends Besonderes. */
+    private Scope context(Node focus) {
+        GimbalTab tab = active.get();
+        if (tab == null || !inside(focus, tab.content())) return null;
+        if (tab instanceof EditorTab) return Scope.EDITOR;
+        if (tab instanceof TerminalTab) return Scope.TERMINAL;
+        return null;
+    }
+
+    private static boolean inside(Node node, Node parent) {
+        for (Node n = node; n != null; n = n.getParent()) {
+            if (n == parent) return true;
+        }
+        return false;
     }
 
     private void openPalette(String placeholder, Function<String, List<PaletteItem>> provider) {
@@ -309,22 +461,180 @@ public final class MainWindow extends StackPane implements Workspace {
         else openTerminal(null, dir);
     }
 
-    private void switchTab(GimbalTab before, GimbalTab now) {
-        if (before != null) before.onHidden();
+    private void switchTab(GimbalTab now) {
         if (now == null) {
-            stage.getChildren().clear();
+            if (shown[focused] != null) shown[focused].onHidden();
+            show(focused, null);
             return;
         }
-        Node content = now.content();
-        stage.getChildren().setAll(content);
+        if (now == shown[focused]) {
+            activated(now, false);
+            return;
+        }
+        if (splitOn && now == shown[1 - focused]) {
+            focused = 1 - focused;
+            markFocus();
+            activated(now, false);
+            return;
+        }
+        if (shown[focused] != null) shown[focused].onHidden();
+        show(focused, now);
+        activated(now, true);
+    }
+
+    private void activated(GimbalTab now, boolean fresh) {
+        recent.remove(now);
+        recent.addFirst(now);
         if (now instanceof TerminalTab t) lastTerminal = t;
-        else Ui.reveal(content, 8, 0);
+        else if (fresh) Ui.reveal(now.content(), 8, 0);
         now.directory().ifPresent(this::setDirectory);
         now.onShown();
     }
 
+    /** Zeigt den Tab in einer Haelfte; aus der anderen verschwindet er dabei von selbst. */
+    private void show(int pane, GimbalTab tab) {
+        shown[pane] = tab;
+        if (tab == null) panes[pane].getChildren().clear();
+        else panes[pane].getChildren().setAll(tab.content());
+        markFocus();
+    }
+
+    private void markFocus() {
+        for (int i = 0; i < panes.length; i++) {
+            panes[i].getStyleClass().remove("focused-pane");
+            if (splitOn && i == focused) panes[i].getStyleClass().add("focused-pane");
+        }
+        strip.setBeside(splitOn ? shown[1 - focused] : null);
+    }
+
+    private int paneOf(GimbalTab tab) {
+        if (tab == null) return -1;
+        if (shown[0] == tab) return 0;
+        return splitOn && shown[1] == tab ? 1 : -1;
+    }
+
+    /**
+     * Die Haelfte wechselt nur per Klick oder Befehl. Holt sich ein Tab nebenan den Fokus selbst, etwa ein
+     * Terminal beim Start, geht er zurueck; sonst landete das Tippen dort, wo man nicht hinschaut.
+     */
+    private void keepFocus(Node node) {
+        if (!splitOn || node == null) return;
+        if (inside(node, panes[focused])) {
+            lastFocus[focused] = node;
+        } else if (inside(node, panes[1 - focused])) {
+            int pane = focused;
+            Node back = lastFocus[pane];
+            Platform.runLater(() -> {
+                if (!splitOn || focused != pane) return;
+                if (back != null && inside(back, panes[pane])) back.requestFocus();
+                else if (active.get() != null) active.get().onShown();
+            });
+        }
+    }
+
+    private void focusPane(int pane) {
+        if (!splitOn || pane == focused || shown[pane] == null) return;
+        focused = pane;
+        markFocus();
+        active.set(shown[pane]);
+    }
+
+    /** Zuletzt benutzter Tab, der gerade nicht zu sehen ist. */
+    private Optional<GimbalTab> recentHidden() {
+        return recent.stream().filter(t -> tabs.contains(t) && paneOf(t) < 0).findFirst();
+    }
+
+    /**
+     * Teilt die Ansicht. Rechts erscheint der angegebene Tab, sonst der zuletzt benutzte andere, sonst ein neues
+     * Terminal; dort liegt danach der Fokus.
+     */
+    public void split(GimbalTab right) {
+        if (splitOn) return;
+        GimbalTab tab = right != null && right != shown[0] ? right : recentHidden().orElse(null);
+        if (tab == null) tab = createTerminal(null, directory.get());
+        if (!tabs.contains(tab)) tabs.add(tabs.indexOf(shown[0]) + 1, tab);
+        splitOn = true;
+        focused = 0;
+        split.getItems().setAll(panes[0], panes[1]);
+        split.setDividerPositions(0.5);
+        show(1, tab);
+        focused = 1;
+        markFocus();
+        if (active.get() == tab) activated(tab, true);
+        else active.set(tab);
+    }
+
+    /** Hebt die Teilung auf; sichtbar bleibt der Tab der aktiven Haelfte. */
+    public void unsplit() {
+        if (!splitOn) return;
+        GimbalTab keep = shown[focused];
+        GimbalTab gone = shown[1 - focused];
+        splitOn = false;
+        if (gone != null && gone != keep) gone.onHidden();
+        shown[1] = null;
+        focused = 0;
+        show(0, keep);
+        panes[1].getChildren().clear();
+        split.getItems().setAll(panes[0]);
+        markFocus();
+        if (keep == null) return;
+        if (active.get() == keep) keep.onShown();
+        else active.set(keep);
+    }
+
+    public boolean isSplit() {
+        return splitOn;
+    }
+
+    /** Ohne Teilung: teilen, mit dem Tab rechts. Geteilt: die Haelften tauschen ihren Tab bzw. er wandert hinueber. */
+    private void toOtherSide(GimbalTab tab) {
+        if (!tabs.contains(tab)) return;
+        if (!splitOn) {
+            GimbalTab stay = tab == shown[0] ? recentHidden().orElse(null) : shown[0];
+            if (stay == null) {
+                toast("Open a second tab first, then it can go to the other side.", Tone.INFO);
+                return;
+            }
+            if (tab == shown[0]) {
+                tab.onHidden();
+                show(0, stay);
+                stay.onShown();
+            }
+            split(tab);
+            return;
+        }
+        int from = paneOf(tab);
+        if (from < 0) {
+            // Ein verdeckter Tab kommt in die Haelfte ohne Fokus
+            int other = 1 - focused;
+            shown[other].onHidden();
+            show(other, tab);
+            focusPane(other);
+            return;
+        }
+        int to = 1 - from;
+        GimbalTab displaced = shown[to];
+        if (displaced == null) return;
+        show(to, tab);
+        show(from, displaced);
+        displaced.onShown();
+        focused = to;
+        markFocus();
+        if (active.get() == tab) activated(tab, false);
+        else active.set(tab);
+    }
+
     private void cycle(int by) {
-        if (!tabs.isEmpty()) active.set(tabs.get(Math.floorMod(tabs.indexOf(active.get()) + by, tabs.size())));
+        if (tabs.isEmpty()) return;
+        int i = Math.max(0, tabs.indexOf(active.get()));
+        GimbalTab beside = splitOn ? shown[1 - focused] : null;
+        for (int step = 1; step <= tabs.size(); step++) {
+            GimbalTab t = tabs.get(Math.floorMod(i + by * step, tabs.size()));
+            if (t != beside) {
+                active.set(t);
+                return;
+            }
+        }
     }
 
     @Override
@@ -344,16 +654,59 @@ public final class MainWindow extends StackPane implements Workspace {
         active.set(tab);
     }
 
+    /** Zeigt den Tab, ohne der Arbeit den Fokus zu nehmen: bei geteilter Ansicht in der anderen Haelfte. */
+    private void reveal(GimbalTab tab) {
+        if (!splitOn) {
+            openTab(tab);
+            return;
+        }
+        if (paneOf(tab) >= 0) return;
+        if (!tabs.contains(tab)) tabs.add(tab);
+        int other = 1 - focused;
+        if (shown[other] != null) shown[other].onHidden();
+        show(other, tab);
+        tab.onShown();
+        if (active.get() != null) active.get().onShown(); // Fokus zurueck
+    }
+
     @Override
     public void closeTab(GimbalTab tab) {
         if (!tabs.contains(tab) || !tab.confirmClose()) return;
         int i = tabs.indexOf(tab);
         if (i < 0) return; // hat sich waehrend der Rueckfrage selbst beendet
-        if (active.get() == tab) active.set(tabs.size() == 1 ? null : tabs.get(i == tabs.size() - 1 ? i - 1 : i + 1));
+        recent.remove(tab);
+        int pane = paneOf(tab);
+        if (pane >= 0) {
+            GimbalTab other = splitOn ? shown[1 - pane] : null;
+            GimbalTab next = neighbour(i, tab, other);
+            if (next == null && splitOn) {
+                focused = 1 - pane; // die andere Haelfte bleibt
+                unsplit();
+            } else if (pane == focused) {
+                active.set(next);
+            } else {
+                tab.onHidden();
+                show(pane, next);
+                next.onShown();
+                if (active.get() != null) active.get().onShown();
+            }
+        }
         tabs.remove(tab);
         if (lastTerminal == tab) lastTerminal = null;
         tab.dispose();
         if (tabs.isEmpty()) openTab(new HomeTab(app));
+    }
+
+    /** Nachfolger fuer einen geschlossenen Tab: der rechte Nachbar, sonst der linke, aber keiner, der schon zu sehen ist. */
+    private GimbalTab neighbour(int index, GimbalTab closing, GimbalTab visible) {
+        for (int d = 1; d < tabs.size(); d++) {
+            for (int j : new int[]{index + d, index - d}) {
+                if (j < 0 || j >= tabs.size()) continue;
+                GimbalTab t = tabs.get(j);
+                if (t != closing && t != visible) return t;
+            }
+        }
+        return null;
     }
 
     /** Fragt bei ungespeicherten Dateien und laufenden Befehlen nach. */
@@ -366,6 +719,14 @@ public final class MainWindow extends StackPane implements Workspace {
         long running = tabs.stream().filter(t -> t instanceof TerminalTab x && x.isRunningCommand()).count();
         String message = running == 1 ? "A command is still running in one terminal." : running + " terminals still have commands running.";
         return running == 0 || confirm("Quit Gimbal", message + " Quit anyway?", "Quit");
+    }
+
+    @Override
+    public boolean saveAll() {
+        for (GimbalTab t : List.copyOf(tabs)) {
+            if (t instanceof EditorTab e && e.modifiedProperty().get() && !e.save()) return false;
+        }
+        return true;
     }
 
     public void shutdown() {
@@ -410,21 +771,31 @@ public final class MainWindow extends StackPane implements Workspace {
 
     @Override
     public void openFile(Path file, int line) {
+        if (open(file) instanceof EditorTab e && line > 0) e.goToLine(line);
+    }
+
+    @Override
+    public void openFile(Path file, int line, int column, int length) {
+        if (open(file) instanceof EditorTab e) e.select(line, column, length);
+    }
+
+    /** Oeffnet die Datei im passenden Tab; null, wenn sie keinen bekommt. */
+    private GimbalTab open(Path file) {
         if (Files.isDirectory(file)) {
             navigateTo(file);
-            return;
+            return null;
         }
         if (!Files.isRegularFile(file)) {
             toast("File not found: " + file, Tone.WARNING);
-            return;
+            return null;
         }
         if (FileTypes.isProgram(file)) {
             toast("Gimbal doesn't start programs on click. Use the context menu to insert the path into the terminal.", Tone.INFO);
-            return;
+            return null;
         }
         if (FileTypes.isForeign(file)) {
             openExternally(file);
-            return;
+            return null;
         }
         GimbalTab tab = tabs.stream().filter(t -> ("file:" + file).equals(t.key())).findFirst().orElse(null);
         if (tab == null) {
@@ -433,10 +804,10 @@ public final class MainWindow extends StackPane implements Workspace {
                     .reduce((a, b) -> b).orElseThrow();
             tab = opener.open().apply(app, file);
         }
-        if (tab == null) return;
+        if (tab == null) return null;
         app.recentFiles.visit(file);
         openTab(tab);
-        if (line > 0 && tab instanceof EditorTab e) e.goToLine(line);
+        return tab;
     }
 
     private void openExternally(Path file) {
@@ -450,6 +821,12 @@ public final class MainWindow extends StackPane implements Workspace {
 
     @Override
     public TerminalTab openTerminal(ShellProfile profile, Path dir) {
+        TerminalTab tab = createTerminal(profile, dir);
+        openTab(tab);
+        return tab;
+    }
+
+    private TerminalTab createTerminal(ShellProfile profile, Path dir) {
         ShellProfile p = profile != null ? profile : app.shells.resolve(app.prefs().terminal.defaultShell);
         TerminalTab tab = new TerminalTab(app, p, dir != null ? dir : directory.get());
         tab.setOnDirectory(d -> {
@@ -461,7 +838,6 @@ public final class MainWindow extends StackPane implements Workspace {
             app.git.refresh();
             explorer.refresh();
         });
-        openTab(tab);
         return tab;
     }
 
@@ -473,15 +849,18 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     @Override
-    public void runInTerminal(Path dir, Function<ShellProfile, String> command) {
+    public TerminalTab runInTerminal(Path dir, Function<ShellProfile, String> command) {
         for (GimbalTab t : tabs) {
             if (t instanceof TerminalTab x && x.isIdle() && x.directory().filter(dir::equals).isPresent()) {
-                active.set(x);
+                reveal(x);
                 x.run(command);
-                return;
+                return x;
             }
         }
-        openTerminal(null, dir).runWhenReady(command);
+        TerminalTab tab = createTerminal(null, dir);
+        tab.runWhenReady(command);
+        reveal(tab);
+        return tab;
     }
 
     // ---------------------------------------------------------------- Sonstiges
@@ -515,4 +894,19 @@ public final class MainWindow extends StackPane implements Workspace {
 
     @Override
     public ReadOnlyObjectProperty<Path> directoryProperty() { return directory.getReadOnlyProperty(); }
+
+    /** Fuer Tests: der Tab, der gerade in der anderen Haelfte steht. */
+    public Optional<GimbalTab> besideTab() {
+        return splitOn ? Optional.ofNullable(shown[1 - focused]) : Optional.empty();
+    }
+
+    /** Fuer Tests: die Projektsuche. */
+    public SearchPanel searchPanel() {
+        return search;
+    }
+
+    /** Fuer Tests: Starten, Bauen, Testen. */
+    public Runner runner() {
+        return runner;
+    }
 }

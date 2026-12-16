@@ -69,6 +69,7 @@ final class TestApp {
     void reset() throws Exception {
         assertNoErrors();
         Fx.run(() -> {
+            window.unsplit();
             app.commands.run("home.open");
             for (GimbalTab t : window.tabs()) {
                 if (t instanceof HomeTab) continue;
