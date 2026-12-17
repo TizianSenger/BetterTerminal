@@ -1,6 +1,6 @@
 package dev.gimbal.viewer;
 
-import java.util.Locale;
+import dev.gimbal.core.Texts;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.image.Image;
 import org.apache.pdfbox.Loader;
@@ -97,11 +97,11 @@ final class PdfDocument {
     CompletableFuture<List<Hit>> search(String query) {
         return run(() -> {
             List<Hit> hits = new ArrayList<>();
-            String q = query.toLowerCase(Locale.ROOT);
+            String q = Texts.lower(query);
             for (int page = 0; page < document.getNumberOfPages() && hits.size() < MAX_HITS; page++) {
                 PageText text = new PageText();
                 text.read(document, page);
-                String all = text.chars.toString().toLowerCase(Locale.ROOT);
+                String all = Texts.lower(text.chars.toString());
                 for (int at = all.indexOf(q); at >= 0; at = all.indexOf(q, at + q.length())) {
                     List<Box> boxes = text.boxes(at, Math.min(at + q.length(), text.positions.size()));
                     if (!boxes.isEmpty()) hits.add(new Hit(page, boxes));

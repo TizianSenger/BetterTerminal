@@ -191,6 +191,27 @@ class AppTest {
     }
 
     @Test
+    void notesTypedJustBeforeClosingAreKept() throws Exception {
+        Fx.run(() -> {
+            app.settings.update(s -> s.home.tiles = new java.util.ArrayList<>(List.of(new Settings.Tile("notes", 2, 2, 0, 0))));
+            HomeTab home = new HomeTab(app);
+            app.commands.run("settings.open");
+            window.tabs().stream().filter(HomeTab.class::isInstance).forEach(window::closeTab);
+            window.openTab(home);
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            ((javafx.scene.control.TextArea) home.content().lookup(".plain-area")).setText("schnell noch");
+            home.dispose();
+            app.settings.update(s -> s.home.tiles = null);
+        });
+        assertEquals("schnell noch", Files.readString(app.dirs.root().resolve("notes.txt")));
+        Fx.run(() -> {
+            window.tabs().stream().filter(HomeTab.class::isInstance).forEach(window::closeTab);
+            app.commands.run("home.open");
+        });
+    }
+
+    @Test
     void bottomBarHidesToAStripAndComesBack() throws Exception {
         Fx.run(() -> {
             Node bar = stage.getScene().getRoot().lookup(".horizon");
@@ -272,6 +293,17 @@ class AppTest {
             assertEquals("getippt alt", code().getText());
             code().replaceText("alt"); // wieder unveraendert, damit der Tab ohne Rueckfrage schliesst
         });
+    }
+
+    @Test
+    void openFileFollowsChangesMadeByGit() throws Exception {
+        Path f = file("zweig.txt", "main");
+        Fx.run(() -> window.openFile(f));
+        Fx.await("geladen", 5, () -> "main".equals(code().getText()));
+        Files.writeString(f, "anderer Branch");
+        Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        Fx.run(window::refreshShown);
+        Fx.await("neuer Stand ohne Tab-Wechsel", 5, () -> "anderer Branch".equals(code().getText()));
     }
 
     @Test

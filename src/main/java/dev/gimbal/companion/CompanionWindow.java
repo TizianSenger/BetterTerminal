@@ -75,6 +75,7 @@ final class CompanionWindow {
     /** onClick = null: nur Geplauder, darf von echten Meldungen verdrängt werden. */
     private record Notice(String text, Runnable onClick, boolean success) { }
 
+    private static final int MAX_WAITING = 5;
     static final int MIN_SIZE = 80;
     static final int MAX_SIZE = 420;
 
@@ -343,7 +344,8 @@ final class CompanionWindow {
         onEdt(() -> {
             Notice n = new Notice(label + (success ? " is done" : " failed"), onClick, success);
             boolean busy = onArrive != null || notice != null && notice.onClick != null;
-            if (focusMode || busy) {
+            if (focusMode || busy || suspended) { // im Vollbild saehe sie niemand
+                if (waiting.size() >= MAX_WAITING) waiting.removeFirst();
                 waiting.addLast(n);
             } else if (talks) {
                 hideBubble();
@@ -489,7 +491,7 @@ final class CompanionWindow {
     }
 
     private void nextNotice() {
-        if (!focusMode && notice == null && !waiting.isEmpty()) {
+        if (!focusMode && !suspended && notice == null && !waiting.isEmpty()) {
             Notice n = waiting.removeFirst();
             if (n.onClick == null) showBubble(n, 8);
             else announce(n);
@@ -537,6 +539,7 @@ final class CompanionWindow {
         if ((sizeClock += dt) > .2) {
             sizeClock = 0;
             resize(sizeOn(monitor())); // auf einem anderen Monitor gilt vielleicht eine andere Groesse
+            if (grab == null && !flying && !rolling) comeBack();
         }
 
         State s = gesture != null ? gesture : activity;
@@ -653,6 +656,26 @@ final class CompanionWindow {
         posY = y;
         window.setLocation((int) Math.round(x), (int) Math.round(y));
         if (bubble.isVisible()) placeBubble();
+    }
+
+    /** Wurde sein Monitor abgesteckt, kommt er auf den naechsten. */
+    private void comeBack() {
+        List<Monitor> all = monitors();
+        Point at = visibleSpot(all, posX, posY, size);
+        if (at == null) return;
+        moveTo(at.x, at.y);
+        host.settled(at.x, at.y);
+    }
+
+    /** Null, wenn die Mitte der Figur schon auf einem Monitor liegt. */
+    static Point visibleSpot(List<Monitor> monitors, double x, double y, int size) {
+        double middleX = x + size / 2.0;
+        double middleY = y + size / 2.0;
+        for (GraphicsDevice d : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            if (d.getDefaultConfiguration().getBounds().contains(middleX, middleY)) return null; // auch ueber der Taskleiste
+        }
+        Rectangle r = nearest(monitors, middleX, middleY).free;
+        return new Point((int) Math.max(r.x, Math.min(r.x + r.width - size, x)), (int) Math.max(r.y, Math.min(r.y + r.height - size, y)));
     }
 
     private void rollTo(double x, double y, Runnable arrived) {

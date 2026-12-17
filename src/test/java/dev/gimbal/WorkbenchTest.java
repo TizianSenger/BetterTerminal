@@ -180,6 +180,33 @@ class WorkbenchTest {
         });
     }
 
+    @Test
+    void closingATerminalEndsItsBuild() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.io.File.separatorChar == '\\');
+        java.util.List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Runnable stop = app.work.add(new dev.gimbal.ext.WorkEvents.Listener() {
+            @Override
+            public void started(dev.gimbal.ext.WorkEvents.Task task) { seen.add("start " + task); }
+
+            @Override
+            public void finished(dev.gimbal.ext.WorkEvents.Finished f) { seen.add("ende " + f.task()); }
+        });
+        try {
+            Fx.run(() -> window.openTerminal(app.shells.resolve("powershell"), dir.toRealPath()));
+            Fx.await("Terminal bereit", 60, () -> active() instanceof TerminalTab t && t.isIdle());
+            Fx.run(() -> ((TerminalTab) active()).run(shell -> "function make { Start-Sleep 30 }; make"));
+            Fx.await("Build laeuft", 20, () -> seen.contains("start BUILD"));
+            Fx.run(() -> {
+                TerminalTab t = (TerminalTab) active();
+                t.busyProperty().set(false); // sonst kaeme die Rueckfrage
+                window.closeTab(t);
+            });
+            assertEquals(java.util.List.of("start BUILD", "ende BUILD"), seen);
+        } finally {
+            stop.run();
+        }
+    }
+
     private static java.util.List<String> stripTitles() {
         // aus den Labels, nicht aus gezeichnetem Text: frisch aufgebaute Tabs sind noch nicht gezeichnet
         return window.lookupAll(".tab-strip .tab").stream()

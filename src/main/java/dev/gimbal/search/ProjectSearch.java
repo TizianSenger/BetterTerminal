@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -88,7 +89,14 @@ public final class ProjectSearch {
             String text = read(file);
             if (text == null) continue;
             searched++;
-            List<Hit> hits = search(text, pattern, MAX_HITS - total);
+            List<Hit> hits;
+            try {
+                hits = search(new Stoppable(text, cancelled), text, pattern, MAX_HITS - total);
+            } catch (StackOverflowError e) {
+                continue; // Ausdruck zu verschachtelt fuer diese Datei
+            } catch (CancellationException e) {
+                break;
+            }
             if (hits.isEmpty()) continue;
             found.add(new FileHits(file, hits));
             total += hits.size();
@@ -99,8 +107,42 @@ public final class ProjectSearch {
 
     /** Treffer in einem Text, hoechstens limit Stueck. Leere Treffer (z. B. bei "a*") zaehlen nicht. */
     static List<Hit> search(String text, Pattern pattern, int limit) {
+        return search(text, text, pattern, limit);
+    }
+
+    /**
+     * Text, der das Suchen abbricht, sobald die Suche ueberholt ist. Ausdruecke wie {@code (a+)+$} rechnen sonst an einer
+     * einzigen Zeile ewig weiter, auch wenn laengst etwas anderes gesucht wird.
+     */
+    private static final class Stoppable implements CharSequence {
+        private final CharSequence text;
+        private final BooleanSupplier cancelled;
+        private int reads;
+
+        Stoppable(CharSequence text, BooleanSupplier cancelled) {
+            this.text = text;
+            this.cancelled = cancelled;
+        }
+
+        @Override
+        public char charAt(int index) {
+            if ((++reads & 0xFFFF) == 0 && cancelled.getAsBoolean()) throw new CancellationException();
+            return text.charAt(index);
+        }
+
+        @Override
+        public int length() { return text.length(); }
+
+        @Override
+        public CharSequence subSequence(int start, int end) { return text.subSequence(start, end); }
+
+        @Override
+        public String toString() { return text.toString(); }
+    }
+
+    private static List<Hit> search(CharSequence searched, String text, Pattern pattern, int limit) {
         List<Hit> hits = new ArrayList<>();
-        Matcher m = pattern.matcher(text);
+        Matcher m = pattern.matcher(searched);
         int line = 1;
         int lineStart = 0;
         int scanned = 0;
@@ -184,7 +226,8 @@ public final class ProjectSearch {
             for (int i = 0; i < Math.min(bytes.length, 8000); i++) {
                 if (bytes[i] == 0) return null;
             }
-            return new String(bytes, StandardCharsets.UTF_8);
+            String text = new String(bytes, StandardCharsets.UTF_8);
+            return text.startsWith("\uFEFF") ? text.substring(1) : text; // der Editor zaehlt die Markierung nicht mit
         } catch (IOException e) {
             return null;
         }
@@ -250,6 +293,7 @@ public final class ProjectSearch {
                 re.append(Pattern.quote(String.valueOf(c)));
             }
         }
+        if (inGroup) re.append(')'); // "{a,b" beim Tippen
         return Pattern.compile(re.toString(), Pattern.CASE_INSENSITIVE);
     }
 

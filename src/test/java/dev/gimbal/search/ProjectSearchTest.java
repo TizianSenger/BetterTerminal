@@ -16,6 +16,21 @@ import java.util.regex.PatternSyntaxException;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProjectSearchTest {
+    @Test
+    void endlessExpressionStopsWhenTheSearchIsOver(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("a.txt"), "a".repeat(60) + "b");
+        long end = System.nanoTime() + 500_000_000L;
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () ->
+                ProjectSearch.run(dir, new ProjectSearch.Query("(a+)+$", false, false, true, "", ""), () -> System.nanoTime() > end));
+    }
+
+    @Test
+    void unfinishedGlobAndByteOrderMark(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("a.txt"), "\uFEFFhallo");
+        var r = ProjectSearch.run(dir, new ProjectSearch.Query("hallo", false, false, false, "*.{txt,md", ""), () -> false);
+        assertEquals(0, r.files().get(0).hits().get(0).column());
+    }
+
     @TempDir
     Path dir;
 

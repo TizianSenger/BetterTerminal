@@ -233,6 +233,7 @@ public final class MainWindow extends StackPane implements Workspace {
             horizon.show(active.get(), now);
         });
         app.git.statusProperty().addListener((o, before, now) -> {
+            refreshShown(); // Branch-Wechsel und Pull aendern auch die Datei, die gerade offen ist
             horizon.show(active.get(), directory.get());
             boolean conflict = now != null && !now.conflicts().isEmpty();
             if (conflict != (before != null && !before.conflicts().isEmpty())) app.work.tell(l -> l.conflict(conflict));
@@ -1085,6 +1086,11 @@ public final class MainWindow extends StackPane implements Workspace {
 
     // ---------------------------------------------------------------- Ordner
 
+    /** Sichtbare Dateien neu lesen, wenn sie sich ausserhalb geaendert haben. Verdeckte tun das beim Zeigen. */
+    public void refreshShown() {
+        for (GimbalTab t : shown) if (t instanceof EditorTab e) e.reloadIfChanged();
+    }
+
     private void setDirectory(Path dir) {
         directory.set(dir);
         app.git.setDirectory(dir);
@@ -1202,6 +1208,7 @@ public final class MainWindow extends StackPane implements Workspace {
             if (active.get() != tab) return;
             app.git.refresh();
             explorer.refresh();
+            refreshShown();
         });
         return tab;
     }

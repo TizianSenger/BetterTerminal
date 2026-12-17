@@ -102,7 +102,7 @@ public final class GitMonitor {
         if (last != null && now - last < interval) return;
         lastFetch.put(root, now);
         Async.run(() -> {
-            if (GitService.hasRemote(root)) GitService.fetch(root, false);
+            if (GitService.hasRemote(root)) GitService.quietFetch(root);
             return null;
         }, x -> refresh(), t -> LOG.log(Level.FINE, "Automatischer Abruf fehlgeschlagen: " + root, t));
     }

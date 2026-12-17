@@ -9,6 +9,7 @@ import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitStatus;
 import dev.gimbal.terminal.ShellRegistry;
+import dev.gimbal.ui.FileTab;
 import dev.gimbal.ui.Ui;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
@@ -298,12 +299,31 @@ public final class FileExplorer extends BorderPane {
                 Path target = child(folder, name);
                 // Nur Gross-/Kleinschreibung zu aendern ist erlaubt, eine andere Datei zu ersetzen nicht.
                 if (Files.exists(target) && !Files.isSameFile(target, p)) throw new FileAlreadyExistsException(name);
+                List<FileTab> open = openTabs(p);
+                if (!closeAll(open)) return;
                 Files.move(p, target);
+                for (FileTab t : open) app.workspace().openFile(t.file().equals(p) ? target : target.resolve(p.relativize(t.file())));
                 refresh();
             } catch (IOException | RuntimeException e) {
                 app.workspace().toast("Renaming failed: " + describe(e), Tone.ERROR);
             }
         });
+    }
+
+    /** Offene Tabs dieser Datei oder, bei einem Ordner, aller Dateien darin. */
+    private List<FileTab> openTabs(Path p) {
+        return app.workspace().tabs().stream().filter(FileTab.class::isInstance).map(FileTab.class::cast)
+                .filter(t -> t.file().startsWith(p)).toList();
+    }
+
+    /**
+     * Ein Tab haengt an seinem Pfad: Bliebe er offen, legte das naechste Speichern die alte Datei neu an.
+     *
+     * @return false, wenn der Nutzer bei einer ungespeicherten Datei abgebrochen hat
+     */
+    private boolean closeAll(List<FileTab> open) {
+        open.forEach(app.workspace()::closeTab);
+        return open.stream().noneMatch(app.workspace().tabs()::contains);
     }
 
     /** Nur einfache Namen, damit niemand versehentlich aus dem Ordner herausschreibt. */

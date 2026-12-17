@@ -1,5 +1,6 @@
 package dev.gimbal.git;
 
+import dev.gimbal.core.Texts;
 import dev.gimbal.core.Async;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ui.GimbalTab;
@@ -37,7 +38,7 @@ public final class DiffTab extends GimbalTab {
 
     @Override
     public void onShown() {
-        Async.run(source, this::show, t -> show(t.getMessage()));
+        Async.run(source, this::show, t -> show(Texts.message(t)));
     }
 
     private void show(String diff) {

@@ -55,6 +55,8 @@ public final class PdfTab extends FileTab {
     private String searched = "";
     private double zoom = 1;
     private boolean fitWidth = true;
+    /** Offene Frage nach dem Passwort; null = keine. */
+    private Runnable askPassword;
 
     public PdfTab(AppContext app, Path file) {
         super(file, "fth-book-open");
@@ -161,8 +163,10 @@ public final class PdfTab extends FileTab {
                 return;
             }
             root.setCenter(message("The PDF is password protected."));
-            app.workspace().prompt("Password", password == null ? Texts.name(file()) + " is protected." : "Wrong password.", "")
+            // Wiederhergestellte Tabs fragen erst, wenn man sie ansieht, nicht schon beim Start der App
+            askPassword = () -> app.workspace().prompt("Password", password == null ? Texts.name(file()) + " is protected." : "Wrong password.", "")
                     .ifPresent(this::open);
+            if (root.getScene() != null) ask();
         });
     }
 
@@ -333,7 +337,16 @@ public final class PdfTab extends FileTab {
 
 
     @Override
-    public void onShown() { scroll.requestFocus(); }
+    public void onShown() {
+        scroll.requestFocus();
+        Platform.runLater(this::ask);
+    }
+
+    private void ask() {
+        Runnable question = askPassword;
+        askPassword = null;
+        if (question != null) question.run();
+    }
 
     @Override
     public void dispose() { pdf.close(); }

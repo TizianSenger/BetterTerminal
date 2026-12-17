@@ -17,6 +17,13 @@ public final class Texts {
         return name == null ? p.toString() : name.toString();
     }
 
+    /** Kleinbuchstaben, Zeichen fuer Zeichen: toLowerCase macht aus manchen zwei, und Treffer stuenden daneben. */
+    public static String lower(String s) {
+        StringBuilder out = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) out.append(Character.toLowerCase(s.charAt(i)));
+        return out.toString();
+    }
+
     public static String shorten(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max).stripTrailing() + " …";
     }

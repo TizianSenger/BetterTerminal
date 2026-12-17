@@ -74,6 +74,19 @@ class GitTest {
     }
 
     @Test
+    void quietFetchAvoidsRepositoriesThatCouldRunPrograms() throws Exception {
+        assertTrue(GitService.harmless(repo), "gewoehnlicher Klon");
+        for (String key : new String[]{"core.sshCommand", "remote.origin.uploadpack", "credential.helper", "core.hooksPath", "include.path"}) {
+            git(repo, "config", key, "boese");
+            assertFalse(GitService.harmless(repo), key);
+            git(repo, "config", "--unset", key);
+        }
+        assertTrue(GitService.harmless(repo));
+        Files.writeString(Files.createDirectories(repo.resolve(".git/hooks")).resolve("reference-transaction"), "#!/bin/sh\n");
+        assertFalse(GitService.harmless(repo), "Hook, der beim Abrufen laeuft");
+    }
+
+    @Test
     void readsRenames() throws Exception {
         git(repo, "mv", "a.txt", "umbenannt.txt");
         GitStatus.Change c = GitService.status(repo).staged().get(0);
@@ -94,7 +107,7 @@ class GitTest {
         Files.writeString(repo.resolve("d.txt"), "d");
         GitService.stage(repo, List.of("d.txt"));
         GitService.commit(repo, "Nachricht mit \"Anführung\" und\n\nzweitem Absatz");
-        GitService.fetch(repo, false);
+        GitService.quietFetch(repo);
 
         GitStatus s = GitService.status(repo);
         assertEquals("origin/main", s.upstream());

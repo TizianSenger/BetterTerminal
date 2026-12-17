@@ -153,7 +153,7 @@ public final class GitPanel extends BorderPane {
 
     private void addGroup(String title, List<Change> changes, GitStatus s, boolean staged, String tone) {
         if (changes.isEmpty()) return;
-        List<String> paths = changes.stream().map(Change::path).toList();
+        List<String> paths = changes.stream().flatMap(c -> pathsOf(c, staged).stream()).toList();
         Button all = staged
                 ? Ui.iconButton("fth-minus", "Unstage all", () -> act(() -> GitService.unstage(s.root(), paths), null))
                 : Ui.iconButton("fth-plus", "Stage all", () -> act(() -> GitService.stage(s.root(), paths), null));
@@ -170,6 +170,11 @@ public final class GitPanel extends BorderPane {
         lists.getChildren().add(group);
     }
 
+    /** Eine Umbenennung besteht aus zwei Haelften; zurueckgenommen werden muessen beide. */
+    private static List<String> pathsOf(Change c, boolean unstage) {
+        return unstage && c.index() == 'R' && c.originalPath() != null ? List.of(c.path(), c.originalPath()) : List.of(c.path());
+    }
+
     private Node changeRow(Change c, Path root, boolean staged, String tone) {
         int slash = c.path().lastIndexOf('/', c.path().length() - 2);
         Label name = Ui.label(c.path().substring(slash + 1), "file-name");
@@ -178,7 +183,7 @@ public final class GitPanel extends BorderPane {
         char code = staged ? c.index() : c.kind() == GitStatus.Kind.UNTRACKED ? 'N' : c.worktree();
         Label letter = Ui.label(String.valueOf(code), "status-letter", "tone-" + tone);
         Button move = staged
-                ? Ui.iconButton("fth-minus", "Unstage", () -> act(() -> GitService.unstage(root, List.of(c.path())), null))
+                ? Ui.iconButton("fth-minus", "Unstage", () -> act(() -> GitService.unstage(root, pathsOf(c, true)), null))
                 : Ui.iconButton("fth-plus", "Stage", () -> act(() -> GitService.stage(root, List.of(c.path())), null));
         move.getStyleClass().add("row-action");
         HBox row = new HBox(8, letter, name, dir, Ui.spacer(), move);
@@ -265,7 +270,7 @@ public final class GitPanel extends BorderPane {
 
     public void fetch() {
         GitStatus s = app.git.status();
-        if (s != null) act(() -> GitService.fetch(s.root(), true), "Fetched");
+        if (s != null) act(() -> GitService.fetch(s.root()), "Fetched");
     }
 
     public void pull() {

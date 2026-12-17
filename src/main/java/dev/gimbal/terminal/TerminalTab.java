@@ -60,6 +60,8 @@ public final class TerminalTab extends GimbalTab {
     private boolean fromEditor;
     private boolean started;
     private boolean disposed;
+    /** Was gerade laeuft; OTHER = nichts Besonderes. */
+    private WorkEvents.Task runningTask = WorkEvents.Task.OTHER;
     private boolean visible;
 
     public TerminalTab(AppContext app, ShellProfile profile, Path directory) {
@@ -138,6 +140,7 @@ public final class TerminalTab extends GimbalTab {
             session.setOnCommandStarted(() -> {
                 commandMark = view.mark();
                 WorkEvents.Task task = CommandInsight.taskOf(view.commandStarted());
+                runningTask = task;
                 app.work.tell(l -> l.started(task));
             });
             session.setOnCommandFinished(this::commandFinished);
@@ -188,7 +191,9 @@ public final class TerminalTab extends GimbalTab {
     }
 
     private void tellFinished(TerminalSession.CommandResult r, String command, boolean away) {
-        WorkEvents.Task task = CommandInsight.taskOf(command);
+        // Was als Build gemeldet wurde, endet auch als Build, selbst wenn die Zeile jetzt anders gelesen wird
+        WorkEvents.Task task = runningTask == WorkEvents.Task.OTHER ? CommandInsight.taskOf(command) : runningTask;
+        runningTask = WorkEvents.Task.OTHER;
         Optional<CommandInsight.Tests> tests = task == WorkEvents.Task.TEST
                 ? CommandInsight.tests(view.linesSince(commandMark, 20_000)) : Optional.empty();
         CommandBlocks.State state = CommandBlocks.stateOf(r.exitCode(), profile.kind() != ShellProfile.Kind.CMD);
@@ -433,6 +438,11 @@ public final class TerminalTab extends GimbalTab {
     @Override
     public void dispose() {
         disposed = true;
+        if (runningTask != WorkEvents.Task.OTHER) { // mitten im Build geschlossen: sonst wartete der Companion ewig auf das Ende
+            WorkEvents.Finished cut = new WorkEvents.Finished(runningTask, "", false, false, 0, -1, -1, false, () -> { });
+            runningTask = WorkEvents.Task.OTHER;
+            app.work.tell(l -> l.finished(cut));
+        }
         unsubscribe.run();
         app.themes.currentProperty().removeListener(themeListener);
         if (view.session() != null) view.session().close();

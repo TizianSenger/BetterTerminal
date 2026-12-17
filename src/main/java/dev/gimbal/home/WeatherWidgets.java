@@ -88,7 +88,7 @@ final class WeatherWidgets {
             getStyleClass().remove("flush");
             if (app.prefs().weather.city.isBlank()) {
                 getChildren().setAll(view == View.NOW ? chooser() : message("No location chosen yet."));
-            } else if (!app.weather.errorProperty().get().isEmpty()) {
+            } else if (data == null && !app.weather.errorProperty().get().isEmpty()) {
                 VBox box = new VBox(8, message(app.weather.errorProperty().get()),
                         Ui.button("Try again", null, () -> app.weather.refresh(app.prefs().weather)));
                 getChildren().setAll(box);

@@ -48,6 +48,7 @@ public record AppDirs(Path root) {
     public Path settingsFile() { return root.resolve("settings.json"); }
     public Path historyFile() { return root.resolve("directories.json"); }
     public Path tabsFile() { return root.resolve("tabs.json"); }
+    public Path logs() { return root.resolve("logs"); }
     public Path themes() { return root.resolve("themes"); }
     public Path languages() { return root.resolve("languages"); }
 }

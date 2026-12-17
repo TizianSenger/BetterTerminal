@@ -10,7 +10,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -110,11 +112,31 @@ public final class GitService {
         check(r);
     }
 
-    /** @param interactive false unterdrueckt Anmeldefenster, fuer den automatischen Abruf im Hintergrund */
-    public static void fetch(Path root, boolean interactive) throws IOException {
-        Map<String, String> env = interactive ? Map.of() : Map.of("GCM_INTERACTIVE", "never",
-                "GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
-        run(root, NETWORK_TIMEOUT, env, "fetch", "--quiet");
+    public static void fetch(Path root) throws IOException {
+        run(root, NETWORK_TIMEOUT, "fetch", "--quiet");
+    }
+
+    /** Eintraege in .git/config, die beim Abrufen ein Programm starten oder das Ziel umbiegen koennen. */
+    private static final Pattern RUNS_PROGRAMS = Pattern.compile("(?i)core\\.(sshcommand|gitproxy|hookspath|askpass)|credential\\..*|"
+            + "remote\\..*\\.(uploadpack|vcs|proxy)|protocol\\..*|url\\..*|http\\..*|ssh\\..*|include(if)?\\..*|extensions\\.worktreeconfig");
+
+    /**
+     * Abruf im Hintergrund, ohne Anmeldefenster. Er laeuft schon, wenn man in einen Ordner nur hineinwechselt. Deshalb
+     * nicht in Repositorys, deren eigene Einstellungen dabei Programme starten koennten, etwa aus einem fremden Archiv.
+     */
+    static void quietFetch(Path root) throws IOException {
+        if (!harmless(root)) return;
+        Map<String, String> env = new HashMap<>(Map.of("GCM_INTERACTIVE", "never", "GIT_ALLOW_PROTOCOL", "file:git:http:https:ssh"));
+        boolean ownSsh = System.getenv("GIT_SSH_COMMAND") != null || System.getenv("GIT_SSH") != null
+                || exec(root, LOCAL_TIMEOUT, Map.of(), List.of("config", "--get", "core.sshCommand"), "").exit == 0;
+        if (!ownSsh) env.put("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
+        run(root, NETWORK_TIMEOUT, env, "fetch", "--quiet", "--no-recurse-submodules", "--no-auto-maintenance");
+    }
+
+    static boolean harmless(Path root) throws IOException {
+        String hooks = run(root, LOCAL_TIMEOUT, "rev-parse", "--git-path", "hooks").strip();
+        return !Files.exists(root.resolve(hooks).resolve("reference-transaction")) && run(root, LOCAL_TIMEOUT, "config", "--local", "--name-only", "--list").lines()
+                .noneMatch(name -> RUNS_PROGRAMS.matcher(name).matches());
     }
 
     public static void pull(Path root) throws IOException {
@@ -177,17 +199,17 @@ public final class GitService {
     }
 
     public static String show(Path root, String hash) throws IOException {
-        return run(root, LOCAL_TIMEOUT, "show", "--no-ext-diff", "--no-color", "--stat", "--patch", hash);
+        return run(root, LOCAL_TIMEOUT, "show", "--no-ext-diff", "--no-textconv", "--no-color", "--stat", "--patch", hash);
     }
 
     public static String diff(Path root, GitStatus.Change change, boolean staged) throws IOException {
         if (change.kind() == GitStatus.Kind.UNTRACKED) {
             if (change.path().endsWith("/")) return "New folder: " + change.path();
             // git diff --no-index endet bei Unterschieden mit Code 1
-            return exec(root, LOCAL_TIMEOUT, Map.of(), List.of("diff", "--no-ext-diff", "--no-color", "--no-index",
+            return exec(root, LOCAL_TIMEOUT, Map.of(), List.of("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-index",
                     "--", "/dev/null", change.path()), "").out;
         }
-        List<String> args = new ArrayList<>(List.of("diff", "--no-ext-diff", "--no-color"));
+        List<String> args = new ArrayList<>(List.of("diff", "--no-ext-diff", "--no-textconv", "--no-color"));
         if (staged) args.add("--cached");
         args.add("--");
         args.add(change.path());

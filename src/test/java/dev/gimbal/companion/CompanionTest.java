@@ -37,6 +37,15 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /** Der Roboter im eigenen Fenster: Zustaende, Groesse je Monitor, Farben, An und Aus. */
 class CompanionTest {
+    @Test
+    void comesBackWhenItsMonitorIsGone() {
+        List<CompanionWindow.Monitor> monitors = CompanionWindow.monitors();
+        java.awt.Rectangle free = monitors.get(0).free();
+        assertNull(CompanionWindow.visibleSpot(monitors, free.x + 10, free.y + 10, 200), "steht gut");
+        java.awt.Point back = CompanionWindow.visibleSpot(monitors, 90_000, 90_000, 200);
+        assertTrue(monitors.stream().anyMatch(m -> m.free().contains(back.x, back.y, 200, 200)), "ganz zu sehen: " + back);
+    }
+
     @BeforeAll
     static void screen() {
         assumeFalse(GraphicsEnvironment.isHeadless());

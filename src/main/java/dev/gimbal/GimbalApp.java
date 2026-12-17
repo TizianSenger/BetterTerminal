@@ -68,7 +68,10 @@ public class GimbalApp extends Application {
         stage.setMinHeight(360);
         stage.setScene(scene);
         stage.setMaximized(prefs.maximized);
-        stage.focusedProperty().addListener((o, a, focused) -> app.git.setWindowFocused(focused));
+        stage.focusedProperty().addListener((o, a, focused) -> {
+            app.git.setWindowFocused(focused);
+            if (focused) window.refreshShown();
+        });
         stage.setOnCloseRequest(e -> {
             if (window.confirmExit()) rememberSize(stage, scene);
             else e.consume();

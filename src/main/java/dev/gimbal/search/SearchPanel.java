@@ -154,7 +154,7 @@ public final class SearchPanel extends BorderPane {
             show(r.files());
             status.setText(ProjectSearch.describe(r));
         }, t -> {
-            if (generation.get() == run) status.setText("Search failed: " + t.getMessage());
+            if (generation.get() == run) status.setText("Search failed: " + Texts.message(t));
         });
     }
 

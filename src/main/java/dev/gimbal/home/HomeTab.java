@@ -60,7 +60,10 @@ public final class HomeTab extends GimbalTab {
         column.getStyleClass().add("home");
         column.getChildren().add(head);
         ChangeListener<Object> refresh = (o, a, b) -> showHead(date);
-        Timeline minute = new Timeline(new KeyFrame(Duration.seconds(20), e -> showHead(date)));
+        Timeline minute = new Timeline(new KeyFrame(Duration.seconds(20), e -> {
+            app.weather.keepFresh(app.prefs().weather); // die Seite bleibt oft den ganzen Tag offen
+            showHead(date);
+        }));
         minute.setCycleCount(Animation.INDEFINITE);
         head.sceneProperty().addListener((o, a, scene) -> {
             if (scene == null) {
@@ -148,6 +151,10 @@ public final class HomeTab extends GimbalTab {
     public void setEditing(boolean on) {
         if (editing != on) toggleEditing();
     }
+
+    /** Nimmt die Widgets aus dem Fenster; dabei speichern die Notizen, was gerade erst getippt wurde. */
+    @Override
+    public void dispose() { scroll.setContent(null); }
 
     @Override
     public Node content() { return scroll; }

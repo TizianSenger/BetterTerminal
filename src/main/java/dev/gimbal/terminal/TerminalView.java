@@ -1,6 +1,5 @@
 package dev.gimbal.terminal;
 
-import java.util.Locale;
 import com.jediterm.core.input.InputEvent;
 import com.jediterm.core.input.MouseEvent.Type;
 import com.jediterm.core.input.MouseWheelEvent;
@@ -19,6 +18,7 @@ import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jediterm.terminal.model.TextBufferChangesListener;
 import com.jediterm.terminal.util.CharUtils;
 import dev.gimbal.core.Settings;
+import dev.gimbal.core.Texts;
 import dev.gimbal.core.Settings.CursorStyle;
 import dev.gimbal.terminal.CommandBlocks.Block;
 import dev.gimbal.theme.Theme;
@@ -885,7 +885,7 @@ public final class TerminalView extends Region {
     private List<Match> find(String query) {
         List<Match> found = new ArrayList<>();
         if (session == null || query.isEmpty()) return found;
-        String q = query.toLowerCase(Locale.ROOT);
+        String q = Texts.lower(query);
         TerminalTextBuffer buffer = session.buffer();
         buffer.lock();
         try {
@@ -893,7 +893,7 @@ public final class TerminalView extends Region {
             long row = base() - buffer.getHistoryLinesCount();
             while (row < end) {
                 LogicalLine line = logicalLine(row);
-                String text = line.text.toLowerCase(Locale.ROOT);
+                String text = Texts.lower(line.text);
                 for (int at = text.indexOf(q); at >= 0; at = text.indexOf(q, at + q.length())) {
                     Cell last = line.cell(at + q.length() - 1);
                     found.add(new Match(line.cell(at), new Cell(last.row, last.col + 1)));

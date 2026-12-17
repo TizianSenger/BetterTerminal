@@ -182,7 +182,9 @@ public final class ProjectDetector {
         List<ProjectTask> own = new ArrayList<>();
         for (String name : names) {
             Kind kind = name.equals(run) ? Kind.RUN : "build".equals(name) ? Kind.BUILD : "test".equals(name) ? Kind.TEST : Kind.OTHER;
-            String args = "npm".equals(tool) || "bun".equals(tool) ? "run " + name : name;
+            if (!name.matches("[^\"'`$%&|<>;^!\\p{Cntrl}]+")) continue; // laesst sich nicht in jeder Shell gleich schreiben
+            String word = name.matches("[\\w:.@/+-]+") ? name : '"' + name + '"';
+            String args = "npm".equals(tool) || "bun".equals(tool) ? "run " + word : word;
             own.add(new ProjectTask(name, kind, tool, args, dir));
         }
         own.sort((a, b) -> a.kind().compareTo(b.kind()));

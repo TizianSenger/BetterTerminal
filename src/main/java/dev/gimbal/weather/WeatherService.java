@@ -31,6 +31,7 @@ import java.util.function.Consumer;
  */
 public final class WeatherService {
     private static final long MAX_AGE_MS = 15 * 60_000;
+    private static final long RETRY_MS = 2 * 60_000;
 
     public record Place(String name, String region, String country, double latitude, double longitude) {
         public String display() {
@@ -46,6 +47,14 @@ public final class WeatherService {
     private final ReadOnlyStringWrapper error = new ReadOnlyStringWrapper("");
     private String loadedFor = "";
     private long loadedAt;
+    /** Ort, zu dem data gehoert. */
+    private String dataFor = "";
+
+    /** Regelmaessig aufrufen, solange das Wetter zu sehen ist. Ohne Netz wird nur alle paar Minuten neu versucht. */
+    public void keepFresh(Settings.Weather prefs) {
+        if (!error.get().isEmpty() && System.currentTimeMillis() - loadedAt < RETRY_MS) return;
+        refresh(prefs);
+    }
 
     /** Laedt, wenn ein Ort gewaehlt ist und die Daten fehlen, veraltet sind oder zu einem anderen Ort gehoeren. */
     public void refresh(Settings.Weather prefs) {
@@ -56,7 +65,7 @@ public final class WeatherService {
         }
         String key = prefs.city + "@" + prefs.latitude + "," + prefs.longitude;
         if (key.equals(loadedFor) && System.currentTimeMillis() - loadedAt < MAX_AGE_MS) return;
-        if (!key.equals(loadedFor)) data.set(null);
+        if (!key.equals(dataFor)) data.set(null); // gleicher Ort: bis zur Antwort lieber das alte Wetter
         loadedFor = key;
         loadedAt = System.currentTimeMillis();
         error.set("");
@@ -67,7 +76,9 @@ public final class WeatherService {
                 + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max"
                 + "&timezone=auto&forecast_days=8", prefs.latitude, prefs.longitude);
         Async.run(() -> parse(city, get(url)), d -> {
-            if (key.equals(loadedFor)) data.set(d);
+            if (!key.equals(loadedFor)) return;
+            dataFor = key;
+            data.set(d);
         }, t -> {
             if (!key.equals(loadedFor)) return;
             loadedFor = "";

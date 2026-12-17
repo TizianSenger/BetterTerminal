@@ -245,7 +245,7 @@ public final class EditorTab extends FileTab {
     }
 
     /** Aenderungen von aussen uebernehmen, aber nur, wenn hier nichts Ungespeichertes liegt. */
-    private void reloadIfChanged() {
+    public void reloadIfChanged() {
         if (source == null || modifiedProperty().get() || !Files.exists(file()) || !source.changedOnDisk(file())) return;
         load();
     }
