@@ -14,6 +14,7 @@ Die Oberfläche ist englisch. Diese Anleitung nennt Schaltflächen, Menüs und T
 | [Terminal](terminal.md) | Tabs, Shells, Suche, Links, Fehlerstellen |
 | [Git](git.md) | Infos im Prompt, Commit, Push, Branches, Diff |
 | [Editor](editor.md) | Schreiben, Fehler finden, umbenennen, im Projekt suchen, nebeneinander arbeiten |
+| [Vim-Modus](vim.md) | Vim-Tasten im Editor, ein- und ausschaltbar |
 | [Starten, bauen, testen](ausfuehren.md) | Projekte mit einem Klick starten, bauen und testen |
 | [Sprachen](sprachen.md) | Was für welche Programmiersprache geht |
 | [Dateien ansehen](dateien.md) | Explorer, Markdown, PDF, Bilder, Video |

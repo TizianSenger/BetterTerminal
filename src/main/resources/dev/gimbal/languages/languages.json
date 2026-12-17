@@ -102,7 +102,7 @@
     ]
   },
   {
-    "id": "html", "name": "HTML", "extensions": ["html", "htm", "xhtml", "vue"],
+    "id": "html", "name": "HTML", "extensions": ["html", "htm", "xhtml", "vue"], "blockComment": ["<!--", "-->"],
     "rules": [
       { "style": "comment", "use": "xml-comment" },
       { "style": "string", "regex": "<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|\\z)" },
@@ -113,7 +113,7 @@
       { "style": "constant", "regex": "&#?\\w++;" }
     ]
   },  {
-    "id": "xml", "name": "XML", "extensions": ["xml", "svg", "fxml", "xsd", "xsl", "wsdl", "csproj"],
+    "id": "xml", "name": "XML", "extensions": ["xml", "svg", "fxml", "xsd", "xsl", "wsdl", "csproj"], "blockComment": ["<!--", "-->"],
     "rules": [
       { "style": "comment", "use": "xml-comment" },
       { "style": "string", "regex": "<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|\\z)" },
@@ -125,7 +125,7 @@
     ]
   },
   {
-    "id": "css", "name": "CSS", "extensions": ["css", "scss", "less"],
+    "id": "css", "name": "CSS", "extensions": ["css", "scss", "less"], "blockComment": ["/*", "*/"],
     "rules": [
       { "style": "comment", "regex": "/\\*[\\s\\S]*?(?:\\*/|\\z)" },
       { "style": "string", "use": "double-string" },
@@ -138,7 +138,7 @@
     ]
   },
   {
-    "id": "markdown", "name": "Markdown", "extensions": ["md", "markdown"],
+    "id": "markdown", "name": "Markdown", "extensions": ["md", "markdown"], "blockComment": ["<!--", "-->"],
     "rules": [
       { "style": "string", "regex": "^```[\\s\\S]*?(?:^```|\\z)" },
       { "style": "heading", "regex": "^#{1,6} [^\\n]*+" },

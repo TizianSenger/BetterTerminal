@@ -28,10 +28,10 @@ Der Prompt zeigt den Stand, als er gezeichnet wurde. `Enter` aktualisiert ihn.
 
 ## Git-Panel
 
-`Ctrl+Shift+G` oder ein Klick auf den Branch unten öffnet es, das `×` oben rechts schließt es.
+`Ctrl+Shift+G`, das Branch-Symbol links unten oder ein Klick auf den Branch in der unteren Leiste öffnet und schließt es.
 
 - `+` und `−` neben einer Datei stagen sie oder nehmen sie zurück.
-- Ein Klick auf eine Datei zeigt den Unterschied, ein Doppelklick öffnet sie.
+- Ein Klick auf eine Datei zeigt den Unterschied, ein Doppelklick öffnet sie. Oben rechts wechselst du zwischen untereinander (**Unified**) und nebeneinander (**Side by side**).
 - Der Kreispfeil neben einer Datei verwirft ihre Änderungen, der neben der Überschrift alle. Der bisherige Stand landet im Papierkorb. Was gestagt ist, bleibt.
 - Nachricht eingeben, `Ctrl+Enter` erstellt den Commit.
 - **Amend last commit** ersetzt den letzten Commit, etwa für eine bessere Nachricht oder eine vergessene Datei. Liegt er schon auf dem Server, fragt Gimbal vorher nach.

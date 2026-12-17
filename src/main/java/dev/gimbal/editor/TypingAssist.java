@@ -73,7 +73,7 @@ final class TypingAssist {
         return true;
     }
 
-    private String indentUnit() {
+    String indentUnit() {
         Settings.Editor e = prefs.get();
         return e.insertSpaces ? " ".repeat(e.tabSize) : "\t";
     }
@@ -148,7 +148,11 @@ final class TypingAssist {
 
     void toggleComment() {
         String mark = language.lineComment();
-        if (mark == null || !area.isEditable()) return;
+        if (!area.isEditable()) return;
+        if (mark == null) {
+            if (!language.blockComment().isEmpty()) toggleBlockComment(language.blockComment().get(0), language.blockComment().get(1));
+            return;
+        }
         boolean allCommented = true;
         int indent = Integer.MAX_VALUE;
         for (int i = firstSelectedLine(); i <= lastSelectedLine(); i++) {
@@ -171,8 +175,37 @@ final class TypingAssist {
         }
     }
 
+    /** Ohne Auswahl gilt die Zeile; die Einrueckung bleibt davor. */
+    private void toggleBlockComment(String open, String close) {
+        int start = area.getSelection().getStart();
+        int end = area.getSelection().getEnd();
+        if (start == end) {
+            start = area.getAbsolutePosition(area.getCurrentParagraph(), 0);
+            end = start + area.getParagraphLength(area.getCurrentParagraph());
+        }
+        String text = area.getText(start, end);
+        String inner = text.strip();
+        if (inner.isEmpty()) return;
+        int from = start + text.indexOf(inner);
+        boolean commented = inner.startsWith(open) && inner.endsWith(close) && inner.length() >= open.length() + close.length();
+        if (!commented && inner.contains(close)) return; // verschachteln geht nicht
+        String now = commented ? inner.substring(open.length(), inner.length() - close.length()).strip() : open + " " + inner + " " + close;
+        boolean selected = area.getSelection().getLength() > 0;
+        area.replaceText(from, from + inner.length(), now);
+        if (selected) area.selectRange(from, from + now.length());
+        else area.moveTo(from + now.length());
+    }
+
+    /** Verdoppelt die Auswahl, sonst die Zeile. */
     void duplicateLine() {
         if (!area.isEditable()) return;
+        if (area.getSelection().getLength() > 0) {
+            int end = area.getSelection().getEnd();
+            String text = area.getSelectedText();
+            area.insertText(end, text);
+            area.selectRange(end, end + text.length());
+            return;
+        }
         int line = area.getCurrentParagraph();
         int column = area.getCaretColumn();
         area.insertText(line, area.getParagraphLength(line), "\n" + area.getText(line));

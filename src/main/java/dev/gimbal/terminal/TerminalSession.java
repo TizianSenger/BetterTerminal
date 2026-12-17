@@ -62,6 +62,9 @@ public final class TerminalSession {
     /** Befehl, den Gimbal selbst abgeschickt hat; leer, wenn getippt wurde. */
     private String submitted = "";
     private String submitting = "";
+    /** Letzter Befehl laut Verlauf der Shell, mehrzeilige ganz. */
+    private String historyEntry = "";
+    private boolean endedAtPrompt;
     private boolean submittingSoon;
     private Consumer<CommandResult> onCommandFinished = r -> {};
     private Runnable onPrompt = () -> {};
@@ -120,6 +123,7 @@ public final class TerminalSession {
             } finally {
                 int exit = code;
                 Platform.runLater(() -> {
+                    endedAtPrompt = atPrompt;
                     atPrompt = false;
                     running.set(false);
                     onExit.accept(exit);
@@ -130,6 +134,11 @@ public final class TerminalSession {
 
     /** {@code OSC 1341;gimbal-prompt;<exit>;<ordner>}. Ein Ordnername darf selbst Semikolons enthalten. */
     private void onShellMessage(List<String> args) {
+        if (args.size() >= 2 && "gimbal-command".equals(args.get(0))) {
+            String command = unescape(String.join(";", args.subList(1, args.size())));
+            Platform.runLater(() -> historyEntry = command);
+            return;
+        }
         if (args.size() < 3 || !"gimbal-prompt".equals(args.get(0))) return;
         int exit = parseInt(args.get(1));
         String dir = String.join(";", args.subList(2, args.size()));
@@ -153,6 +162,21 @@ public final class TerminalSession {
         });
     }
 
+    /** Umbrueche kommen als {@code \n}, Schraegstriche doppelt. */
+    static String unescape(String s) {
+        StringBuilder out = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' && i + 1 < s.length()) {
+                char n = s.charAt(++i);
+                out.append(n == 'n' ? '\n' : n);
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
+
     private static int parseInt(String s) {
         try {
             return Integer.parseInt(s.trim());
@@ -163,7 +187,7 @@ public final class TerminalSession {
 
     /** Schickt Eingaben an die Shell. */
     public void send(String text) {
-        if (text.isEmpty()) return;
+        if (text.isEmpty() || !isAlive()) return;
         noteInputStart();
         if (text.indexOf('\r') >= 0) markCommandStarted();
         starter.sendString(text, false);
@@ -218,7 +242,7 @@ public final class TerminalSession {
             submittingSoon = false;
             if (!isAlive()) return;
             submitting = command.strip();
-            send(command + "\r");
+            send(command.replace("\r\n", "\n").replace('\n', '\r') + "\r"); // jede Zeile wie mit Enter getippt
             submitting = "";
         });
         gap.play();
@@ -242,6 +266,9 @@ public final class TerminalSession {
     long inputRow() { return inputRow; }
     int inputColumn() { return inputColumn; }
     String submitted() { return submitted; }
+    String historyEntry() { return historyEntry; }
+    /** Ob die Shell gerade auf Eingabe wartete, als sie endete, etwa bei Strg+D. */
+    boolean endedAtPrompt() { return endedAtPrompt; }
 
     public ShellProfile profile() { return profile; }
     public TerminalTextBuffer buffer() { return buffer; }

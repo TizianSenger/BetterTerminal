@@ -7,6 +7,7 @@
 - Doppelklick auf einen Ordner wechselt hinein, der Pfeil davor klappt ihn nur auf.
 - Rechtsklick: neu anlegen, umbenennen, Pfad kopieren, Terminal hier öffnen, in den Papierkorb.
 - `F2` benennt um, `Entf` löscht in den Papierkorb, `Rücktaste` geht eine Ebene hoch.
+- Ist eine Java-Datei im Editor offen und der Sprachserver bereit, benennt Umbenennen auch die Klasse und alle Verweise um. Sonst ändert sich nur der Dateiname, und Gimbal sagt es dazu.
 - Farben zeigen den Git-Stand: `M` geändert, `N` neu.
 
 Programme wie `.exe` startet Gimbal nie per Klick.

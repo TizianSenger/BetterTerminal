@@ -215,3 +215,8 @@ Optisch:
   - **Ersetzen im ganzen Projekt:** mit Vorschau, einzeln oder alles, und mit **Undo**.
   - **Nur ein Gimbal je Profil:** Ein zweiter Start holt das offene Fenster nach vorn.
   - **Dabei behoben:** `git commit --amend` im Terminal aktualisierte den Verlauf im Panel nicht; ein Klick auf `+` oder `−` neben einer Datei öffnete auch ihren Unterschied; die Projektsuche fand Umlaute in alten Windows-Dateien nicht und übersah Ungespeichertes.
+- **17.12.2026, Vim und Ideen für Terminal und Editor:**
+  - **Vim-Modus** im Editor, ab Werk aus. Umschalten mit `Alt+Shift+V` oder unten rechts, wo auch der Modus steht. Siehe [docs/vim.md](docs/vim.md). Der Kern (`editor/Vim`) kennt kein JavaFX und wird mit Tastenfolgen getestet.
+  - **Oberfläche:** fester Git-Knopf in der linken Leiste, der das Panel auch bei schmalem Fenster öffnet; Run, Build und Test stehen oben rechts neben den Tabs statt unten.
+  - **Editor:** Abschnitte einklappen, Kommentare in HTML, XML, CSS und Markdown, Auswahl verdoppeln, Unterschiede nebeneinander, Java-Datei umbenennen zieht Klasse und Verweise mit.
+  - **Terminal:** Bricht die Shell ab, bleibt die letzte Ausgabe stehen; mehrzeilige Befehle werden ganz wiederholt; beim Markieren scrollt es am Rand weiter; Eingabefenster für Chinesisch, Japanisch und Koreanisch.

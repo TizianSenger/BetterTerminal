@@ -13,10 +13,15 @@ Alle Kürzel auf dieser Seite sind die Voreinstellung. Unter **Settings → Shor
 | Speichern | `Ctrl+S` |
 | Suchen / Ersetzen | `Ctrl+F` / `Ctrl+H` |
 | Gehe zu Zeile | `Ctrl+G` |
-| Zeile verdoppeln | `Ctrl+D` |
+| Zeile oder Auswahl verdoppeln | `Ctrl+D` |
+| Abschnitt ein-/ausklappen | Pfeil neben der Zeilennummer oder `Ctrl+Shift+-` |
 | Zeilen verschieben | `Alt+↑` / `Alt+↓` |
 | Kommentar an/aus | `Ctrl+#` (deutsche Tastatur), sonst `Ctrl+/` |
 | Ein-/Ausrücken | `Tab` / `Shift+Tab` |
+
+In HTML, XML, CSS und Markdown setzt das Kürzel für Kommentare `<!-- -->` oder `/* */` um die Zeile oder Auswahl. Alles auf einmal klappst du mit den Befehlen **Editor: fold all** und **unfold all** ein und aus.
+
+Wer Vim gewohnt ist, schaltet mit `Alt+Shift+V` den [Vim-Modus](vim.md) ein.
 
 Zeichensatz und Zeilenenden einer Datei bleiben beim Speichern erhalten. Wurde die Datei inzwischen von einem anderen Programm geändert, fragt Gimbal vor dem Überschreiben.
 
@@ -105,7 +110,7 @@ Beide Hälften teilen sich die Tab-Leiste. Der Tab mit dem Fokus ist wie gewohnt
 
 `F5` speichert die Datei und startet sie im Terminal. Das geht für Java, JavaScript, Python, Go, Bash, PowerShell und Batch. Bricht das Programm ab, öffnet sich **Last run** mit den Fehlerstellen.
 
-Ganze Projekte startest, baust und testest du mit den Knöpfen in der Leiste unten, siehe [Starten, bauen, testen](ausfuehren.md).
+Ganze Projekte startest, baust und testest du mit den Knöpfen oben rechts, siehe [Starten, bauen, testen](ausfuehren.md).
 
 ## Was es nicht gibt
 

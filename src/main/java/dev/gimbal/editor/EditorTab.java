@@ -17,6 +17,7 @@ import dev.gimbal.ui.Ui;
 import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -72,6 +73,10 @@ public final class EditorTab extends FileTab {
     private final VBox top = new VBox();
     private final LanguageSupportView support;
     private final TypingAssist typing;
+    private final VimKeys vim;
+    private final Folding folding;
+    /** ":q!": ohne Rueckfrage schliessen. */
+    private boolean discard;
     private final Label position = Ui.label("", "muted", "small");
     private final Label encoding = Ui.label("", "muted", "small");
     /** Steht nicht im Editor, sondern in der Horizon-Leiste des Fensters. */
@@ -90,7 +95,8 @@ public final class EditorTab extends FileTab {
     private int pendingLength;
     private long highlightRun;
     private Map<Integer, String> gutterMarks = Map.of();
-    private final IntFunction<Node> lineNumbers = LineNumberFactory.get(area);
+    // Das eigene Pluszeichen der Bibliothek fuer Eingeklapptes entfaellt, dafuer steht der Pfeil
+    private final IntFunction<Node> lineNumbers = LineNumberFactory.get(area, digits -> "%1$" + digits + "s", folded -> false, style -> style);
 
     public EditorTab(AppContext app, Path file) {
         super(file, "fth-file-text");
@@ -104,8 +110,10 @@ public final class EditorTab extends FileTab {
         scroll.getStyleClass().add("editor-scroll");
         findBar = new FindBar(area, this::hideFind);
         intelligence = new EditorIntelligence(app, this, area, file(), language, this::highlight);
+        folding = new Folding(area, language);
         area.setParagraphGraphicFactory(this::gutter);
         typing = new TypingAssist(area, language, () -> app.prefs().editor);
+        vim = new VimKeys(app, this, area, typing);
         support = new LanguageSupportView(app, intelligence, top);
 
         Label languageName = Ui.label(language.name(), "muted", "small");
@@ -116,6 +124,7 @@ public final class EditorTab extends FileTab {
         status.getStyleClass().add("editor-status");
         root.setTop(top);
         root.setCenter("markdown".equals(language.id()) ? markdown(scroll) : scroll);
+        root.setBottom(vim.line());
         root.getStyleClass().add("editor");
 
         area.setContextMenu(contextMenu());
@@ -136,7 +145,10 @@ public final class EditorTab extends FileTab {
         modifiedProperty().addListener((o, a, modified) -> {
             if (!modified) forgetDraft();
         });
-        area.caretPositionProperty().addListener((o, a, b) -> updatePosition());
+        area.caretPositionProperty().addListener((o, a, b) -> {
+            updatePosition();
+            reveal(area.getCurrentParagraph());
+        });
         highlightDelay.setOnFinished(e -> highlight());
 
         applySettings(null);
@@ -196,6 +208,7 @@ public final class EditorTab extends FileTab {
 
     private void applySettings(Settings ignored) {
         EditorStyle.apply(area, app.prefs());
+        vim.setOn(app.prefs().editor.vim);
     }
 
     // ---------------------------------------------------------------- Laden und Speichern
@@ -305,7 +318,7 @@ public final class EditorTab extends FileTab {
 
     @Override
     public boolean confirmClose() {
-        if (!modifiedProperty().get()) return true;
+        if (discard || !modifiedProperty().get()) return true;
         return switch (Dialogs.askSave(root.getScene(), Texts.name(file()))) {
             case SAVE -> save();
             case DISCARD -> true;
@@ -356,14 +369,61 @@ public final class EditorTab extends FileTab {
         mark.getStyleClass().add("gutter-mark");
         String style = line < area.getParagraphs().size() ? intelligence.gutterStyle(line) : null;
         if (style != null) mark.getStyleClass().add(style);
-        return new HBox(mark, number);
+        HBox box = new HBox(mark, number, foldButton(line));
+        // Die Bibliothek verbirgt nur den Text eingeklappter Zeilen, nicht ihre Nummer
+        box.setVisible(line >= area.getParagraphs().size() || !area.isFolded(line));
+        return box;
+    }
+
+    /** Klappt auf, was diese Zeile verbirgt, etwa vor einem Sprung zu einem Treffer. */
+    void reveal(int line) {
+        int opened = folding.reveal(line);
+        if (opened >= 0) renumber();
+    }
+
+    private Node foldButton(int line) {
+        boolean closed = line < area.getParagraphs().size() && folding.closed(line);
+        Label arrow = new Label(closed ? "▸" : "▾");
+        arrow.getStyleClass().addAll("fold-arrow", closed ? "closed" : "open");
+        arrow.setVisible(closed || folding.starts(line));
+        arrow.setOnMousePressed(e -> {
+            e.consume();
+            toggleFold(line);
+        });
+        return arrow;
+    }
+
+    private void toggleFold(int line) {
+        int start = folding.toggle(line);
+        if (start >= 0) renumber();
+    }
+
+    private void renumber() {
+        for (int i = 0; i < area.getParagraphs().size(); i++) area.recreateParagraphGraphic(i);
+    }
+
+    private void foldAll(boolean close) {
+        if (close) folding.closeAll();
+        else folding.openAll();
+        renumber();
+    }
+
+    /** Eine Zeile weiter, ueber einen eingeklappten Abschnitt hinweg. False, wenn dort nichts eingeklappt ist. */
+    boolean stepOverFold(int by) {
+        int line = folding.beyond(area.getCurrentParagraph(), by);
+        if (line < 0) return false;
+        area.moveTo(line, Math.min(area.getCaretColumn(), area.getParagraphLength(line)));
+        area.requestFollowCaret();
+        return true;
     }
 
     private void refreshGutter() {
+        folding.update();
         Map<Integer, String> now = new HashMap<>();
         for (int i = 0; i < area.getParagraphs().size(); i++) {
             String s = intelligence.gutterStyle(i);
-            if (s != null) now.put(i, s);
+            boolean fold = folding.starts(i);
+            if (s != null || fold) now.put(i, s + fold);
         }
         Set<Integer> changed = new HashSet<>(now.keySet());
         changed.addAll(gutterMarks.keySet());
@@ -408,7 +468,7 @@ public final class EditorTab extends FileTab {
     }
 
     /**
-     * Fuer Tastenkuerzel, Befehlspalette und Erweiterungen: save, find, replace, line, complete, duplicate, comment,
+     * Fuer Tastenkuerzel, Befehlspalette und Erweiterungen: save, find, replace, line, complete, duplicate, comment, fold, foldAll, unfoldAll,
      * moveUp, moveDown, rename, actions, definition, references, format, imports, symbols, next, previous.
      */
     public void command(String name) {
@@ -420,6 +480,9 @@ public final class EditorTab extends FileTab {
             case "complete" -> intelligence.completeNow();
             case "duplicate" -> typing.duplicateLine();
             case "comment" -> typing.toggleComment();
+            case "fold" -> toggleFold(area.getCurrentParagraph());
+            case "foldAll" -> foldAll(true);
+            case "unfoldAll" -> foldAll(false);
             case "moveUp" -> typing.moveLines(-1);
             case "moveDown" -> typing.moveLines(1);
             case "rename" -> intelligence.rename();
@@ -491,6 +554,7 @@ public final class EditorTab extends FileTab {
         int lineLength = area.getParagraph(p).length();
         int from = Math.min(Math.max(0, column), lineLength);
         int to = Math.min(lineLength, from + Math.max(0, length));
+        reveal(p);
         area.moveTo(p, from);
         if (to > from) area.selectRange(p, from, p, to);
         area.showParagraphAtCenter(p);
@@ -505,11 +569,24 @@ public final class EditorTab extends FileTab {
     // ---------------------------------------------------------------- Tastatur
 
     private void onKeyPressed(KeyEvent e) {
-        if (intelligence.handleKey(e)) {
+        boolean escape = e.getCode() == KeyCode.ESCAPE;
+        // Im Vim-Modus beendet ein Esc beides: Vorschlagsliste und Einfuegen
+        boolean popup = intelligence.handleKey(e);
+        if (popup && !(escape && app.prefs().editor.vim)) {
+            e.consume();
+            return;
+        }
+        boolean closeFind = escape && vim.idle() && top.getChildren().contains(findBar);
+        if (!closeFind && vim.pressed(e)) {
             e.consume();
             return;
         }
         // Alles mit Kuerzel laeuft ueber die Befehle (Einstellungen > Shortcuts); hier bleibt nur das Tippen selbst.
+        boolean plain = !e.isControlDown() && !e.isAltDown() && !e.isShiftDown();
+        if (plain && (e.getCode() == KeyCode.DOWN && stepOverFold(1) || e.getCode() == KeyCode.UP && stepOverFold(-1))) {
+            e.consume();
+            return;
+        }
         boolean ctrl = e.isControlDown() && !e.isAltDown();
         boolean alt = e.isAltDown() && !e.isControlDown();
         KeyCode c = e.getCode();
@@ -526,9 +603,34 @@ public final class EditorTab extends FileTab {
 
     private void onKeyTyped(KeyEvent e) {
         String ch = e.getCharacter();
+        if (area.isEditable() && vim.typed(e)) {
+            e.consume();
+            return;
+        }
         if (!area.isEditable() || !TypingAssist.isText(e)) return;
         if (typing.typed(e)) e.consume();
         intelligence.typed(ch.charAt(0));
+    }
+
+    /** Ob der Vim-Modus diese Taste vor Gimbals Kuerzeln bekommt. */
+    public boolean vimWants(KeyEvent e) {
+        return vim.wants(e);
+    }
+
+    /** Vim-Modus zum Anzeigen, leer = aus. */
+    public ReadOnlyStringProperty vimState() {
+        return vim.state();
+    }
+
+    /** Benennt die Klasse um, samt Verweisen und Datei. False, wenn der Sprachserver das gerade nicht kann. */
+    public boolean renameType(String old, String name, Runnable done) {
+        return source != null && intelligence.renameType(old, name, done);
+    }
+
+    void close(boolean withoutSaving) {
+        discard = withoutSaving;
+        app.workspace().closeTab(this);
+        discard = false;
     }
 
     private void showFind(boolean replace) {

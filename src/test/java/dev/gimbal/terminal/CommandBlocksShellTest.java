@@ -100,6 +100,17 @@ class CommandBlocksShellTest {
             run(v, p.kind() == Kind.BASH ? "clear" : "cls", 0);
             run(v, "echo danach", 1);
             Fx.run(() -> assertEquals("danach", v.outputOf(blocks(v).get(0)).strip()));
+            if (p.kind() == Kind.CMD) return; // kennt keine mehrzeiligen Befehle
+            String lines = p.kind() == Kind.BASH ? "for i in 1 2; do\necho \"zahl\\$i;$i\"\ndone" : "foreach ($i in 1,2) {\necho ('zahl\\' + $i + ';' + $i)\n}";
+            run(v, lines, 2);
+            String whole = blocks(v).get(1).command();
+            assertTrue(whole.contains("zahl\\") && whole.endsWith(p.kind() == Kind.BASH ? "done" : "}"), "ganzer Befehl: " + whole);
+            run(v, whole, 3);
+            Fx.run(() -> {
+                String out = v.outputOf(blocks(v).get(2));
+                String word = p.kind() == Kind.BASH ? "zahl$i;" : "zahl\\"; // Bash liest \$ als Dollarzeichen
+                assertTrue(out.contains(word + "1") && out.contains(word + "2"), "wiederholt: " + out);
+            });
         } finally {
             Fx.run(() -> {
                 v.session().close();

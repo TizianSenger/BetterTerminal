@@ -194,6 +194,7 @@ public final class Pages {
                 f.slider("Font size", "", 8, 32, 1, v -> (int) v + " px", s -> s.editor.fontSize, (s, v) -> s.editor.fontSize = v),
                 f.toggle("Word wrap", "", s -> s.editor.wordWrap, (s, v) -> s.editor.wordWrap = v));
         f.section("Typing",
+                f.toggle("Vim mode", "Motions, operators, text objects, macros and : commands. The bottom bar shows the mode", s -> s.editor.vim, (s, v) -> s.editor.vim = v),
                 f.slider("Indentation", "", 2, 8, 1, v -> (int) v + " characters", s -> s.editor.tabSize, (s, v) -> s.editor.tabSize = v.intValue()),
                 f.toggle("Spaces instead of tabs", "", s -> s.editor.insertSpaces, (s, v) -> s.editor.insertSpaces = v),
                 f.toggle("Close brackets automatically", "", s -> s.editor.autoCloseBrackets, (s, v) -> s.editor.autoCloseBrackets = v),
@@ -393,7 +394,7 @@ public final class Pages {
                     || List.of("file.find", "home.open", "settings.open").contains(id)),
             new KeyGroup("Tabs and layout", id -> id.startsWith("tab.") || id.startsWith("view.") || id.startsWith("space.")
                     || List.of("explorer.toggle", "git.panel", "problems.toggle").contains(id)),
-            new KeyGroup("Editing", id -> id.startsWith("editor.")),
+            new KeyGroup("Editing", id -> id.startsWith("editor.") || "file.saveAll".equals(id)),
             new KeyGroup("Code", id -> id.startsWith("code.")),
             new KeyGroup("Run and test", id -> id.startsWith("run.") || "file.run".equals(id)),
             new KeyGroup("Git", id -> id.startsWith("git.")),

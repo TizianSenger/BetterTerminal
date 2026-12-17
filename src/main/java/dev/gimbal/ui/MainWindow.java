@@ -45,9 +45,12 @@ import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.TreeView;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
@@ -87,6 +90,8 @@ public final class MainWindow extends StackPane implements Workspace {
     private static final double MIN_CONTENT = 600;
 
     private static final double WHEEL_STEP = 30;
+    /** Ab dieser Fensterbreite stehen Worte neben den Symbolen zum Starten, Bauen und Testen. */
+    private static final double RUN_LABELS = 900;
 
     private enum Left { EXPLORER, SEARCH }
 
@@ -142,6 +147,10 @@ public final class MainWindow extends StackPane implements Workspace {
     private final SlidePanel problemsHolder;
     private final HBox middle;
     private final Button sidebarButton;
+    private final Button gitButton;
+    /** Gerade von Hand geoeffnet: bleibt auch dann offen, wenn es eng ist, bis sich die Fensterbreite aendert. */
+    private SlidePanel wanted;
+    private final RunBar runBar;
     /** Zuletzt geoeffnete Seitenleiste; die andere weicht zuerst, wenn es eng wird. */
     private boolean gitOpenedLast;
     private final QuickOpen quickOpen;
@@ -173,10 +182,13 @@ public final class MainWindow extends StackPane implements Workspace {
         problemsHolder = new SlidePanel(problems,
                 SlidePanel.Edge.BOTTOM, 90, f.problemsHeight, h -> app.settings.updateQuietly(s -> s.files.problemsHeight = h));
         sidebarButton = Ui.iconButton("fth-sidebar", "Show or hide files and search", () -> showLeft(leftView, true));
+        gitButton = Ui.iconButton("fth-git-branch", "Show or hide Git", () -> app.commands.run("git.panel"));
+        gitButton.getStyleClass().add("git-toggle");
 
         strip = new TabStrip(visible, tabs, active, this::closeTab, this::tabMenu, new TabDrop(),
                 Ui.iconButton("fth-plus", "New terminal", () -> openTerminal(null, null)), shellMenuButton());
-        horizon = new Horizon(app, new RunBar(app, runner));
+        runBar = new RunBar(app, runner);
+        horizon = new Horizon(app);
         for (int i = 0; i < panes.length; i++) {
             int pane = i;
             panes[i].setMinSize(0, 0);
@@ -201,10 +213,17 @@ public final class MainWindow extends StackPane implements Workspace {
         middle = new HBox(explorerHolder, center, gitHolder);
         HBox.setHgrow(center, Priority.ALWAYS);
         center.setMinWidth(0);
-        middle.widthProperty().addListener((o, a, b) -> arrangePanels(false));
+        middle.widthProperty().addListener((o, a, b) -> {
+            wanted = null;
+            arrangePanels(false);
+        });
         center.heightProperty().addListener((o, a, b) -> problemsHolder.setLimit(Math.max(90, b.doubleValue() * 0.6)));
         BorderPane root = new BorderPane(middle);
-        root.setTop(strip);
+        HBox top = new HBox(strip, runBar);
+        top.getStyleClass().add("top-bar");
+        HBox.setHgrow(strip, Priority.ALWAYS);
+        top.widthProperty().addListener((o, a, b) -> runBar.showLabels(b.doubleValue() >= RUN_LABELS));
+        root.setTop(top);
         root.setLeft(rail());
         root.setBottom(horizon);
         setAlignment(toasts, Pos.BOTTOM_RIGHT);
@@ -281,8 +300,8 @@ public final class MainWindow extends StackPane implements Workspace {
                 if (gitOpenedLast) left = false;
                 else right = false;
             }
-            if (left && room < explorerHolder.min()) left = false;
-            if (right && room < gitHolder.min()) right = false;
+            if (left && room < explorerHolder.min() && wanted != explorerHolder) left = false;
+            if (right && room < gitHolder.min() && wanted != gitHolder) right = false;
             double both = left && right ? room / 2 : room;
             explorerHolder.setLimit(Math.max(explorerHolder.min(), right ? Math.max(both, room - gitHolder.size()) : room));
             gitHolder.setLimit(Math.max(gitHolder.min(), left ? Math.max(gitHolder.min(), room - explorerHolder.size()) : room));
@@ -290,6 +309,7 @@ public final class MainWindow extends StackPane implements Workspace {
         explorerHolder.setOpen(left, animate);
         gitHolder.setOpen(right, animate);
         mark(sidebarButton, left);
+        mark(gitButton, right);
     }
 
     private static void mark(Button b, boolean on) {
@@ -315,8 +335,9 @@ public final class MainWindow extends StackPane implements Workspace {
 
     /** Explorer und Suche teilen sich die linke Leiste. Mit toggle schliesst ein zweiter Klick sie wieder. */
     private void showLeft(Left view, boolean toggle) {
-        boolean open = app.prefs().files.explorerVisible;
+        boolean open = app.prefs().files.explorerVisible && explorerHolder.isOpen();
         gitOpenedLast = false;
+        wanted = explorerHolder;
         if (toggle && open && leftView == view) {
             app.settings.update(s -> s.files.explorerVisible = false);
             return;
@@ -331,6 +352,7 @@ public final class MainWindow extends StackPane implements Workspace {
 
     private void toggleGit() {
         gitOpenedLast = true;
+        wanted = gitHolder;
         app.settings.update(s -> s.files.gitPanelVisible = !gitHolder.isOpen());
     }
 
@@ -382,7 +404,7 @@ public final class MainWindow extends StackPane implements Workspace {
 
     private Node rail() {
         spaceRail = new SpaceRail(this::selectSpace, this::spaceMenu,
-                sidebarButton,
+                sidebarButton, gitButton,
                 Ui.iconButton("fth-command", "Commands", () -> app.commands.run("palette.commands")),
                 Ui.iconButton("fth-settings", "Settings", () -> app.commands.run("settings.open")));
         refreshRail();
@@ -512,6 +534,7 @@ public final class MainWindow extends StackPane implements Workspace {
         });
         add("search.project", "Search in project", "fth-search", "Ctrl+Shift+F", () -> searchInProject(false));
         add("search.replace", "Replace in project", "fth-repeat", "Ctrl+Shift+R", () -> searchInProject(true));
+        add("file.saveAll", "Save all files", "fth-save", "", this::saveAll);
         add("file.run", "Run current file", "fth-play", "F5", () -> editor(EditorTab::run));
         add("home.open", "Home", "fth-home", "Ctrl+Shift+H", () -> openTab(new HomeTab(app)));
         add("settings.open", "Settings", "fth-settings", "Ctrl+Comma", () -> openTab(new SettingsTab(app)));
@@ -542,6 +565,10 @@ public final class MainWindow extends StackPane implements Workspace {
         add("space.previous", "Spaces: previous project", "fth-chevrons-up", "Ctrl+Page Up", () -> cycleSpace(-1));
         add("view.bottomBar", "View: show or hide bottom bar", "fth-credit-card", "",
                 () -> app.settings.update(s -> s.window.bottomBar = !s.window.bottomBar));
+        add("view.vim", "View: Vim mode on or off", "fth-terminal", "Alt+Shift+V", () -> {
+            app.settings.update(s -> s.editor.vim = !s.editor.vim);
+            toast(app.prefs().editor.vim ? "Vim mode is on." : "Vim mode is off.", Tone.INFO);
+        });
         add("view.split", "View: split or join", "fth-columns", "Alt+Shift+D", () -> {
             if (splitOn) unsplit();
             else split(null);
@@ -560,8 +587,11 @@ public final class MainWindow extends StackPane implements Workspace {
         add("editor.replace", "Editor: replace", "fth-repeat", "Ctrl+H", ed, () -> code("replace"));
         add("editor.line", "Editor: go to line", "fth-hash", "Ctrl+G", ed, () -> code("line"));
         add("editor.complete", "Editor: show suggestions", "fth-zap", "Ctrl+Space", ed, () -> code("complete"));
-        add("editor.duplicate", "Editor: duplicate line", "fth-copy", "Ctrl+D", ed, () -> code("duplicate"));
+        add("editor.duplicate", "Editor: duplicate line or selection", "fth-copy", "Ctrl+D", ed, () -> code("duplicate"));
         add("editor.comment", "Editor: toggle comment", "fth-message-square", commentKey(), ed, () -> code("comment"));
+        add("editor.fold", "Editor: fold or unfold", "fth-minimize-2", "Ctrl+Shift+Minus", ed, () -> code("fold"));
+        add("editor.foldAll", "Editor: fold all", "fth-minimize", "", ed, () -> code("foldAll"));
+        add("editor.unfoldAll", "Editor: unfold all", "fth-maximize", "", ed, () -> code("unfoldAll"));
         add("editor.moveUp", "Editor: move line up", "fth-arrow-up", "Alt+Up", ed, () -> code("moveUp"));
         add("editor.moveDown", "Editor: move line down", "fth-arrow-down", "Alt+Down", ed, () -> code("moveDown"));
         add("code.actions", "Code: fixes and refactorings", "fth-tool", "Alt+Enter", ed, () -> code("actions"));
@@ -606,10 +636,29 @@ public final class MainWindow extends StackPane implements Workspace {
         Node focus = getScene().getFocusOwner();
         // In den Einstellungen wird gerade ein neues Kuerzel aufgenommen
         if (focus != null && focus.getProperties().get("gimbal.capturing") instanceof boolean[] c && c[0]) return;
+        if (active.get() instanceof EditorTab editor && editor.vimWants(e)) return;
+        if (app.prefs().editor.vim && moveInList(e, focus)) return;
         app.commands.match(e, context(focus)).ifPresent(c -> {
             e.consume();
             c.action().run();
         });
+    }
+
+    /** Im Vim-Modus gehen j, k, h, l, g und G auch im Explorer und in Listen. */
+    private static boolean moveInList(KeyEvent e, Node focus) {
+        if (!(focus instanceof ListView<?> || focus instanceof TreeView<?>) || e.isControlDown() || e.isAltDown() || e.isMetaDown()) return false;
+        KeyCode to = switch (e.getCode()) {
+            case J -> KeyCode.DOWN;
+            case K -> KeyCode.UP;
+            case H -> KeyCode.LEFT;
+            case L -> KeyCode.RIGHT;
+            case G -> e.isShiftDown() ? KeyCode.END : KeyCode.HOME;
+            default -> null;
+        };
+        if (to == null) return false;
+        e.consume();
+        focus.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", to, false, false, false, false));
+        return true;
     }
 
     /** Wo der Fokus steht: im Editor oder Terminal des aktiven Tabs, sonst nirgends Besonderes. */
@@ -1205,6 +1254,12 @@ public final class MainWindow extends StackPane implements Workspace {
     @Override
     public Optional<String> editorText(Path file) {
         return editorOf(file).flatMap(EditorTab::text);
+    }
+
+    @Override
+    public boolean renameClass(Path file, String name, Runnable done) {
+        String old = Texts.name(file).replaceFirst("\\.java$", "");
+        return editorOf(file).map(e -> e.renameType(old, name, done)).orElse(false);
     }
 
     @Override

@@ -2,7 +2,7 @@
 
 ![Build läuft neben dem Editor, der Fehler steht unter Last run](bilder/geteilt.png)
 
-Gimbal erkennt, in welchem Projekt du gerade arbeitest, und bietet dessen Befehle an. Unten in der Leiste steht dann die Art des Projekts, etwa **Maven**, mit vier Knöpfen: **Run**, **Build**, **Test** und **Stop**.
+Gimbal erkennt, in welchem Projekt du gerade arbeitest, und bietet dessen Befehle an. Oben rechts neben den Tabs steht dann die Art des Projekts, etwa **Maven**, mit vier Knöpfen: **Run**, **Build**, **Test** und **Stop**.
 
 | Aktion | Kürzel |
 |---|---|
@@ -48,6 +48,6 @@ Fehlt dem Projekt eine Aufgabe, zum Beispiel **Run** bei einer Bibliothek, start
 
 ## Einzelne Dateien ohne Projekt
 
-Liegt eine Datei in keinem Projekt, etwa ein kurzes Python-Skript, steht unten ihr Name mit einem Play-Knopf. Er tut dasselbe wie `F5`.
+Liegt eine Datei in keinem Projekt, etwa ein kurzes Python-Skript, steht oben rechts ihr Name mit einem Play-Knopf. Er tut dasselbe wie `F5`.
 
 Bevor etwas startet, prüft Gimbal, ob das Programm installiert ist. Unter Windows gibt es `python.exe` oft nur als Platzhalter, der auf den Microsoft Store verweist. Dann sagt Gimbal, dass Python fehlt, und wie du es installierst: von [python.org](https://www.python.org) oder mit `winget install Python.Python.3.13`.

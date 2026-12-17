@@ -13,6 +13,7 @@ import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
@@ -57,6 +58,7 @@ public final class TerminalTab extends GimbalTab {
     private Runnable onPrompt = () -> {};
     private BiConsumer<String, Boolean> onRun = (command, success) -> {};
     private long commandMark;
+    private String lastCommand = "";
     private boolean fromEditor;
     private boolean started;
     private boolean disposed;
@@ -139,7 +141,8 @@ public final class TerminalTab extends GimbalTab {
             session.runningProperty().addListener((o, a, r) -> busyProperty().set(r));
             session.setOnCommandStarted(() -> {
                 commandMark = view.mark();
-                WorkEvents.Task task = CommandInsight.taskOf(view.commandStarted());
+                lastCommand = view.commandStarted();
+                WorkEvents.Task task = CommandInsight.taskOf(lastCommand);
                 runningTask = task;
                 app.work.tell(l -> l.started(task));
             });
@@ -187,7 +190,7 @@ public final class TerminalTab extends GimbalTab {
     private void tellRun(TerminalSession.CommandResult r, String command) {
         if (!fromEditor && CommandInsight.taskOf(command) == WorkEvents.Task.OTHER) return;
         CommandBlocks.State state = CommandBlocks.stateOf(r.exitCode(), profile.kind() != ShellProfile.Kind.CMD);
-        if (state == CommandBlocks.State.OK || state == CommandBlocks.State.FAILED) onRun.accept(command, state == CommandBlocks.State.OK);
+        if (state == CommandBlocks.State.OK || state == CommandBlocks.State.FAILED) onRun.accept(oneLine(command), state == CommandBlocks.State.OK);
     }
 
     private void tellFinished(TerminalSession.CommandResult r, String command, boolean away) {
@@ -218,13 +221,32 @@ public final class TerminalTab extends GimbalTab {
         Path dir = view.session().cwdProperty().get();
         Async.run(() -> r.exitCode() == 0 && !unknown ? List.<OutputLocations.Location>of() : OutputLocations.find(output, dir), found -> {
             if (found.isEmpty() && !editor) return;
-            app.lastRun.set(new RunResult(Texts.shorten(command, 120), r.exitCode(), r.duration(), editor, found));
+            app.lastRun.set(new RunResult(Texts.shorten(oneLine(command), 120), r.exitCode(), r.duration(), editor, found));
         });
     }
 
+    private static String oneLine(String command) {
+        return command.replace('\n', ' ');
+    }
+
+    /** Wer die Shell selbst beendet, will den Tab los sein. Bricht sie ab, soll man die letzte Ausgabe noch lesen koennen. */
     private void exited(int code) {
-        if (code != 0) app.workspace().toast(profile.name() + " exited with code " + code + ".", Tone.INFO);
-        app.workspace().closeTab(this);
+        boolean byUser = view.session().endedAtPrompt() || lastCommand.matches("(?is)(exit|logout|quit)\\b.*");
+        if (code == 0 || byUser || disposed) {
+            app.workspace().closeTab(this);
+            return;
+        }
+        Button again = Ui.button("New terminal", "fth-rotate-ccw", () -> {
+            app.workspace().openTerminal(profile, directory().orElse(startDirectory));
+            app.workspace().closeTab(this);
+        }, "primary");
+        HBox bar = new HBox(10, Ui.label(profile.name() + " ended with code " + code + "."), Ui.spacer(), again,
+                Ui.button("Close", null, () -> app.workspace().closeTab(this)));
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.getStyleClass().add("terminal-ended");
+        bar.setMaxHeight(HBox.USE_PREF_SIZE);
+        StackPane.setAlignment(bar, Pos.BOTTOM_CENTER);
+        root.getChildren().add(bar);
     }
 
     // ---------------------------------------------------------------- Steuerung von aussen
@@ -326,7 +348,7 @@ public final class TerminalTab extends GimbalTab {
         public void copyOutput(Block b) {
             String text = view.outputOf(b);
             if (text.isEmpty()) {
-                app.workspace().toast("“" + Texts.shorten(b.command(), 40) + "” printed nothing.", Tone.INFO);
+                app.workspace().toast("“" + Texts.shorten(oneLine(b.command()), 40) + "” printed nothing.", Tone.INFO);
                 return;
             }
             Ui.copy(text);
@@ -339,7 +361,7 @@ public final class TerminalTab extends GimbalTab {
             Path dir = view.session().cwdProperty().get();
             Async.run(() -> OutputLocations.find(output, dir), found -> {
                 if (found.isEmpty()) app.workspace().toast("No file locations in this output.", Tone.INFO);
-                else app.lastRun.set(new RunResult(Texts.shorten(b.command(), 120), b.exitCode(), b.duration(), true, found));
+                else app.lastRun.set(new RunResult(Texts.shorten(oneLine(b.command()), 120), b.exitCode(), b.duration(), true, found));
             });
         }
     }
@@ -370,7 +392,7 @@ public final class TerminalTab extends GimbalTab {
             BlockActions actions = new BlockActions();
             menu.getItems().addAll(2, List.of(
                     new SeparatorMenuItem(),
-                    Ui.menuItem("Run “" + Texts.shorten(b.command(), 30) + "” again", "fth-rotate-ccw", () -> actions.again(b)),
+                    Ui.menuItem("Run “" + Texts.shorten(oneLine(b.command()), 30) + "” again", "fth-rotate-ccw", () -> actions.again(b)),
                     Ui.menuItem("Copy output of this command", "fth-clipboard", () -> actions.copyOutput(b))));
         });
         menu.show(view, e.getScreenX(), e.getScreenY());

@@ -6,7 +6,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 
 ## Schon umgesetzt
 
-Aus der ersten Fassung erledigt: Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil.
+Aus der ersten Fassung erledigt: Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil. Dazu der Vim-Modus und fast alle Ideen für Terminal und Editor; offen sind dort nur noch Blöcke in WSL und der Debugger.
 
 ## Meine Empfehlungen
 
@@ -16,27 +16,19 @@ In dieser Reihenfolge mache ich weiter:
 |---|---|---|---|
 | 1 | **Projekten vertrauen**, auch für Git | mittel | Die letzte bekannte Sicherheitslücke, siehe unten |
 | 2 | **Einzelne Tests aus dem Editor starten** | mittel | Heute laufen immer alle. Ein Play-Symbol neben dem Test spart am meisten Zeit im Alltag |
-| 3 | **Tab offen lassen, wenn die Shell mit Fehler endet** | klein | Heute ist die letzte Ausgabe weg |
+| 3 | **Debugger mit Haltepunkten** | groß | Der letzte große Abstand zu VS Code und IntelliJ |
 
 ## Terminal
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Blöcke in WSL | mittel | Rand, Ergebnis und Dauer gibt es bisher nur in PowerShell, Git Bash und cmd |
-| Mehrzeilige Befehle ganz wiederholen | mittel | „Run again“ kennt nur die erste Zeile |
-| Beim Markieren am Rand weiterscrollen | klein | Heute scrollt es nur, solange sich die Maus bewegt |
-| Eingabe für Chinesisch, Japanisch, Koreanisch | mittel | Deren Eingabefenster erscheint im Terminal nicht |
+| Blöcke in WSL | mittel | Rand, Ergebnis und Dauer gibt es bisher nur in PowerShell, Git Bash und cmd. Dafür muss WSL auf dem Rechner installiert sein, sonst lässt es sich nicht prüfen |
 
 ## Editor
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
 | Debugger mit Haltepunkten | groß | Der größte Abstand zu VS Code und IntelliJ. Für Java gäbe es fertige Bausteine |
-| Code-Abschnitte einklappen | mittel | Übersicht in langen Dateien |
-| Kommentare auch in HTML, CSS und XML | klein | Das Kürzel kennt nur Zeilenkommentare und tut dort nichts |
-| Auswahl verdoppeln statt nur einer Zeile | klein | `Ctrl+D` nimmt immer nur die aktuelle Zeile |
-| Unterschiede nebeneinander zeigen | mittel | Heute steht alles untereinander, wie im Terminal |
-| Java-Klasse umbenennen, wenn man die Datei umbenennt | mittel | Der Explorer ändert nur den Dateinamen, die Verweise nicht |
 
 ## Git und Sicherheit
 

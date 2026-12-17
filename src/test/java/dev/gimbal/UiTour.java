@@ -52,6 +52,28 @@ public final class UiTour extends Tour {
             window.searchPanel().focus("person");
             ((javafx.scene.control.TextField) window.searchPanel().lookup(".search-replacement")).setText("Mensch");
         });
+        step(2.5, "04e-vim", () -> {
+            app.commands.run("view.vim");
+            window.openFile(repo.resolve("src/Main.java"), 9);
+        });
+        step(1, "04f-vim-command", () -> {
+            org.fxmisc.richtext.CodeArea area = (org.fxmisc.richtext.CodeArea) window.activeTabProperty().get().content().lookup(".code-area");
+            for (String k : new String[]{"v", "j", "e"}) area.fireEvent(new KeyEvent(KeyEvent.KEY_TYPED, k, "", KeyCode.UNDEFINED, false, false, false, false));
+        });
+        step(1, "04g-vim-off", () -> {
+            org.fxmisc.richtext.CodeArea area = (org.fxmisc.richtext.CodeArea) window.activeTabProperty().get().content().lookup(".code-area");
+            for (String k : new String[]{":", "w"}) area.fireEvent(new KeyEvent(KeyEvent.KEY_TYPED, k, "", KeyCode.UNDEFINED, false, false, false, false));
+        });
+        step(1, "04i-fold", () -> {
+            app.commands.run("view.vim");
+            app.commands.run("view.vim");
+            ((dev.gimbal.editor.EditorTab) window.activeTabProperty().get()).goToLine(9);
+            app.commands.run("editor.fold");
+        });
+        step(1, "04h-zu", () -> {
+            app.commands.run("view.vim");
+            app.commands.run("tab.close");
+        });
         step(0.5, "04d-files", () -> app.commands.run("explorer.toggle"));
         step(3, "05-navigate", () -> window.navigateTo(repo.resolve("src")));
         step(2.5, "06-editor", () -> window.openFile(repo.resolve("src/Main.java"), 6));
@@ -192,6 +214,7 @@ public final class UiTour extends Tour {
             type(":q!\r");
         });
         step(2, "43-diff", () -> {
+            app.settings.update(s -> s.git.sideBySide = true);
             check("Zurueck am Prompt", view().session().isAtPrompt());
             var s = app.git.status();
             window.openTab(new dev.gimbal.git.DiffTab(app, "a.txt (diff)", "t", repo, () -> dev.gimbal.git.GitService.diff(repo, s.unstaged().get(0), false)));

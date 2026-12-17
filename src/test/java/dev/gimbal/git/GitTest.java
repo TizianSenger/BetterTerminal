@@ -235,6 +235,25 @@ class GitTest {
     }
 
     @Test
+    void putsChangesSideBySide() {
+        List<DiffRows.Row> rows = DiffRows.parse("""
+                --- a/x
+                +++ b/x
+                @@ -3,4 +3,3 @@ kopf
+                 gleich
+                --- war Text
+                -weg
+                +neu
+                 ende
+                \\ No newline at end of file
+                """);
+        assertEquals(List.of("0 --- a/x|0 ", "0 +++ b/x|0 ", "0 @@ -3,4 +3,3 @@ kopf|0 ", "3 gleich|3 gleich", "4 -- war Text|4 neu", "5 weg|0 null", "6 ende|5 ende"),
+                rows.stream().map(r -> r.leftNumber() + " " + r.left() + "|" + r.rightNumber() + " " + r.right()).toList());
+        List<DiffRows.Row> fresh = DiffRows.parse("@@ -0,0 +1,2 @@\n+a\n+b\n");
+        assertEquals(2, fresh.get(2).rightNumber());
+    }
+
+    @Test
     void formatsAge() {
         assertEquals("just now", GitService.ago(100, 130));
         assertEquals("5 min ago", GitService.ago(0, 300));

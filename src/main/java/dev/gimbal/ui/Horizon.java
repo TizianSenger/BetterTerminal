@@ -3,7 +3,6 @@ package dev.gimbal.ui;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.git.GitStatus;
 import javafx.geometry.Pos;
-import dev.gimbal.run.RunBar;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.layout.HBox;
@@ -12,8 +11,7 @@ import javafx.scene.layout.StackPane;
 import java.nio.file.Path;
 
 /**
- * Die Leiste am unteren Fensterrand: wo man ist (Ordner oder Datei), auf welchem Branch, welches Projekt mit
- * Starten/Bauen/Testen, und rechts die Angaben des aktiven Tabs, etwa Zeile und Spalte im Editor.
+ * Die Leiste am unteren Fensterrand: wo man ist (Ordner oder Datei), auf welchem Branch, und rechts die Angaben des aktiven Tabs, etwa Zeile und Spalte im Editor.
  * Der Name: Ein Gimbal haelt den Horizont gerade, diese Leiste die Orientierung.
  */
 final class Horizon extends StackPane {
@@ -24,10 +22,9 @@ final class Horizon extends StackPane {
     private final Button branch = new Button();
     private final StackPane tabStatus = new StackPane();
 
-    /** Ab dieser Breite ist neben Ort und Editor-Angaben Platz fuer beschriftete Knoepfe. */
-    private static final double LABELS = 900;
+    private final VimBadge vim;
 
-    Horizon(AppContext app, RunBar runControls) {
+    Horizon(AppContext app) {
         this.app = app;
         bar.getStyleClass().add("horizon");
         bar.setAlignment(Pos.CENTER_LEFT);
@@ -49,8 +46,8 @@ final class Horizon extends StackPane {
         branch.setOnAction(e -> app.commands.run("git.panel"));
         tabStatus.setAlignment(Pos.CENTER_RIGHT);
         tabStatus.setMinWidth(0);
-        widthProperty().addListener((o, a, b) -> runControls.showLabels(b.doubleValue() >= LABELS));
-        bar.getChildren().addAll(place, branch, runControls, Ui.spacer(), tabStatus, hide);
+        vim = new VimBadge(app);
+        bar.getChildren().addAll(place, branch, Ui.spacer(), tabStatus, vim, hide);
         getChildren().addAll(bar, handle);
         app.settings.onChange(s -> showBar(s.window.bottomBar));
         showBar(app.prefs().window.bottomBar);
@@ -76,6 +73,7 @@ final class Horizon extends StackPane {
         place.setGraphic(Ui.icon(tab instanceof FileTab ? "fth-file" : "fth-folder"));
         place.setText(where == null ? "" : shorten(where, root()));
         place.setTooltip(Ui.tooltip(where == null ? "" : where + "\nClick to go to another folder"));
+        vim.show(tab);
         Node status = tab == null ? null : tab.statusBar();
         if (status == null) tabStatus.getChildren().clear();
         else tabStatus.getChildren().setAll(status);

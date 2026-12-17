@@ -306,7 +306,7 @@
 .code-area .paragraph-box:has-caret { -fx-background-color: -gimbal-surface; }
 .code-area .caret { -fx-stroke: -gimbal-cursor; -fx-stroke-width: 2; }
 .code-area .selection { -fx-fill: -gimbal-selection; }
-.code-area .lineno { -fx-background-color: transparent; -fx-text-fill: -gimbal-muted; -fx-font-family: "Cascadia Mono"; -fx-font-size: 1em; -fx-padding: 0 14 0 8; }
+.code-area .lineno { -fx-background-color: transparent; -fx-text-fill: -gimbal-muted; -fx-font-family: "Cascadia Mono"; -fx-font-size: 1em; -fx-padding: 0 2 0 8; }
 .gutter-mark { -fx-min-width: 3; -fx-pref-width: 3; -fx-max-width: 3; -fx-max-height: 10000; }
 .gutter-mark.diag-error { -fx-background-color: -gimbal-danger; }
 .gutter-mark.diag-warning { -fx-background-color: -gimbal-warning; }
@@ -452,10 +452,6 @@
 .horizon .horizon-item .ikonli-font-icon { -fx-icon-size: 13; }
 .horizon .horizon-branch .ikonli-font-icon { -fx-icon-color: -gimbal-accent; }
 .horizon .editor-status { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0 2 0 8; }
-.horizon .run-bar { -fx-border-insets: 6 0 6 4; -fx-padding: 0 0 0 8; }
-.horizon .run-bar .icon-button { -fx-padding: 3 5 3 5; }
-.horizon .run-bar .ikonli-font-icon { -fx-icon-size: 13; }
-.horizon .run-project { -fx-font-size: 12px; -fx-padding: 2 8 2 6; }
 
 .horizon .horizon-hide { -fx-padding: 3 5 3 5; }
 .horizon .horizon-hide .ikonli-font-icon { -fx-icon-size: 12; -fx-icon-color: -gimbal-muted; }
@@ -513,8 +509,6 @@
 .button.starter { -fx-font-size: 12px; -fx-padding: 4 10 4 8; }
 .starter .ikonli-font-icon { -fx-icon-size: 12; }
 .empty-title { -fx-padding: 10 0 0 0; -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 14px; }
-.horizon .run-bar .icon-button { -fx-font-size: 12px; -fx-text-fill: -gimbal-muted; -fx-graphic-text-gap: 5; }
-.horizon .run-bar .icon-button:hover { -fx-text-fill: -gimbal-text; }
 
 /* ------------------------------------------------ Companion: Farbauswahl */
 
@@ -522,3 +516,28 @@
 .button.companion-swatch.wide { -fx-padding: 4 12 4 5; }
 .button.companion-swatch.active, .companion-picker.active { -fx-border-color: -gimbal-accent; }
 .companion-picker { -fx-color-label-visible: false; -fx-border-radius: 4; -fx-border-color: -gimbal-border; }
+
+/* Oben rechts: Starten, Bauen, Testen */
+.top-bar { -fx-background-color: -gimbal-surface; -fx-alignment: center-left; }
+.top-bar .run-bar { -fx-padding: 0 10 0 10; -fx-spacing: 4; -fx-max-height: 34; }
+.top-bar .run-bar .icon-button { -fx-font-size: 12px; -fx-text-fill: -gimbal-text; -fx-graphic-text-gap: 5; -fx-padding: 3 8 3 8; }
+.top-bar .run-bar .run-start { -fx-background-color: -gimbal-raised; -fx-background-radius: 4; }
+.top-bar .run-bar .run-start .ikonli-font-icon { -fx-icon-color: -gimbal-success; }
+.top-bar .run-bar .run-start:hover { -fx-background-color: -gimbal-border; }
+
+/* Vim-Modus */
+.button.vim-badge { -fx-background-color: transparent; -fx-border-color: -gimbal-border; -fx-border-radius: 4; -fx-background-radius: 4; -fx-text-fill: -gimbal-muted; -fx-font-size: 11px; -fx-padding: 1 8 1 8; }
+.button.vim-badge:hover { -fx-text-fill: -gimbal-text; }
+.button.vim-badge.on { -fx-background-color: -gimbal-accent; -fx-border-color: -gimbal-accent; -fx-text-fill: -gimbal-on-accent; -fx-font-weight: bold; }
+.button.vim-badge.insert { -fx-background-color: -gimbal-success; -fx-border-color: -gimbal-success; }
+.button.vim-badge.visual { -fx-background-color: -gimbal-accent2; -fx-border-color: -gimbal-accent2; }
+.vim-line { -fx-font-family: "Cascadia Mono", "Consolas", monospace; -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-padding: 4 12 4 12; -fx-text-fill: -gimbal-text; }
+
+.terminal-ended { -fx-background-color: -gimbal-raised; -fx-border-color: -gimbal-danger transparent transparent transparent; -fx-padding: 8 12 8 12; }
+.terminal-composing { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; -fx-underline: true; }
+.code-area .collapse { visibility: collapse; }
+.fold-arrow { -fx-text-fill: -gimbal-muted; -fx-font-size: 11px; -fx-min-width: 18; -fx-pref-width: 18; -fx-padding: 0 4 0 0; -fx-alignment: center; -fx-cursor: hand; -fx-opacity: 0; }
+.code-area:hover .fold-arrow { -fx-opacity: 0.7; }
+.code-area .fold-arrow.closed { -fx-opacity: 1; -fx-text-fill: -gimbal-accent; }
+.code-area .fold-arrow:hover { -fx-text-fill: -gimbal-text; -fx-opacity: 1; }
+.diff-number { -fx-font-family: "Cascadia Mono"; -fx-font-size: 1em; -fx-text-fill: -gimbal-muted; -fx-min-width: 48; -fx-alignment: center-right; -fx-padding: 0 12 0 0; }

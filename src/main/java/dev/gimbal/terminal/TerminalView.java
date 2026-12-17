@@ -33,11 +33,15 @@ import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Orientation;
+import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.input.Clipboard;
+import javafx.scene.input.InputMethodRequests;
+import javafx.scene.input.InputMethodTextRun;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -60,6 +64,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Zeichnet den Textpuffer einer {@link TerminalSession} auf ein Canvas und leitet Tastatur und Maus weiter.
@@ -112,6 +117,11 @@ public final class TerminalView extends Region {
     private Cell selHead;
     private int clickCount;
     private boolean selecting;
+    private double dragX;
+    private double dragY;
+    private final Timeline dragScroll = new Timeline(new KeyFrame(Duration.millis(50), e -> scrollWhileDragging()));
+    /** Was das Eingabefenster fuer Chinesisch, Japanisch oder Koreanisch gerade zusammensetzt. */
+    private final Label composing = new Label();
     private List<Match> matches = List.of();
     private volatile int currentMatch = -1;
     private String searched = "";
@@ -175,9 +185,50 @@ public final class TerminalView extends Region {
             if (layer.hover(null)) requestPaint();
         });
         addEventHandler(ScrollEvent.SCROLL, this::onScroll);
+        dragScroll.setCycleCount(Animation.INDEFINITE);
+        composing.getStyleClass().add("terminal-composing");
+        composing.setManaged(false);
+        composing.setMouseTransparent(true);
+        composing.setVisible(false);
+        getChildren().add(composing);
+        setInputMethodRequests(new ImeRequests());
         setOnInputMethodTextChanged(e -> {
             if (session != null && !e.getCommitted().isEmpty()) type(e.getCommitted());
+            compose(e.getComposed().stream().map(InputMethodTextRun::getText).collect(Collectors.joining()));
         });
+        focusedProperty().addListener((o, a, focused) -> {
+            if (!focused) compose("");
+        });
+    }
+
+    private void compose(String text) {
+        composing.setText(text);
+        composing.setVisible(!text.isEmpty());
+        if (text.isEmpty()) return;
+        composing.setStyle("-fx-font-family:\"" + settings.terminal.fontFamily.replace("\"", "") + "\";-fx-font-size:" + settings.terminal.fontSize + "px;");
+        composing.applyCss();
+        composing.autosize();
+        composing.relocate(Math.max(0, Math.min(cursorNode.getX(), getWidth() - composing.getWidth())), cursorNode.getY());
+    }
+
+    /** Sagt dem Eingabefenster des Systems, wo der Cursor steht. Ohne diese Angabe erscheint es gar nicht. */
+    private final class ImeRequests implements InputMethodRequests {
+        @Override
+        public Point2D getTextLocation(int offset) {
+            Point2D p = localToScreen(cursorNode.getX(), cursorNode.getY() + painter.cellHeight());
+            return p == null ? Point2D.ZERO : p;
+        }
+
+        @Override
+        public int getLocationOffset(int x, int y) { return 0; }
+
+        @Override
+        public void cancelLatestCommittedText() {
+            // die Shell hat es schon
+        }
+
+        @Override
+        public String getSelectedText() { return selectedText(); }
     }
 
     // ---------------------------------------------------------------- Aufbau
@@ -407,10 +458,15 @@ public final class TerminalView extends Region {
                 break;
             }
         }
-        Optional<Block> done = layer.blocks().finished(next, text, command.strip(), r.exitCode(), exitKnown, r.duration());
+        Optional<Block> done = layer.blocks().finished(next, text, whole(command.strip(), session.historyEntry()), r.exitCode(), exitKnown, r.duration());
         layer.blocks().verify(base() - session.buffer().getHistoryLinesCount(), row -> logicalLine(row).text.stripTrailing());
         requestPaint();
         return done;
+    }
+
+    /** Vom Bildschirm ist nur die erste Zeile sicher; passt der Eintrag aus dem Verlauf dazu, gilt der ganze. */
+    static String whole(String firstLine, String entry) {
+        return !firstLine.isEmpty() && entry.length() > firstLine.length() && entry.startsWith(firstLine) ? entry.strip() : firstLine;
     }
 
     /** Die neue Breite hat alle Zeilen verschoben; Bloecke anhand ihrer Befehlszeile wiederfinden. */
@@ -655,13 +711,30 @@ public final class TerminalView extends Region {
             return;
         }
         if (clickCount > 1) return;
-        if (e.getY() < 0) setScrollOffset(scrollOffset + 1);
-        if (e.getY() > getHeight()) setScrollOffset(scrollOffset - 1);
-        selHead = cellAt(e.getX(), e.getY());
+        dragX = e.getX();
+        dragY = e.getY();
+        boolean outside = dragY < 0 || dragY > getHeight();
+        if (outside) dragScroll.play();
+        else dragScroll.stop();
+        selHead = cellAt(dragX, dragY);
+        requestPaint();
+    }
+
+    /** Laeuft weiter, solange die Maus ueber den Rand hinaus gezogen ist; je weiter, desto schneller. */
+    private void scrollWhileDragging() {
+        if (!selecting || session == null) {
+            dragScroll.stop();
+            return;
+        }
+        double beyond = dragY < 0 ? -dragY : dragY - getHeight();
+        int lines = 1 + (int) Math.min(9, beyond / 25);
+        setScrollOffset(scrollOffset + (dragY < 0 ? lines : -lines));
+        selHead = cellAt(dragX, dragY);
         requestPaint();
     }
 
     private void onMouseReleased(MouseEvent e) {
+        dragScroll.stop();
         if (session == null) return;
         if (selecting) {
             selecting = false;

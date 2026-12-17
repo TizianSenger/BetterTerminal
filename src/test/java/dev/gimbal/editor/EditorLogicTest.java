@@ -98,6 +98,13 @@ class EditorLogicTest {
     }
 
     @Test
+    void findsFoldableRegions() {
+        assertEquals(java.util.Map.of(0, 3, 1, 2), Folding.regions(List.of("class A {", "    void b() {", "        c();", "    }", "}", "", "x"), false));
+        assertEquals(java.util.Map.of(0, 5, 2, 3, 4, 5), Folding.regions(List.of("# A", "", "## B", "text", "## C", "text", "# D"), true));
+        assertEquals(java.util.Map.of(0, 3), Folding.regions(List.of("# A", "```sh", "# kein Titel", "```"), true));
+    }
+
+    @Test
     void suggestsNearbyWordsFirst() {
         String text = "personList personName\n\n\n per\n personAge";
         int caret = text.indexOf(" per\n") + 4;

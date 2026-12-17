@@ -15,12 +15,13 @@ import java.util.regex.Pattern;
  * @param extensions  Endungen ohne Punkt
  * @param files       exakte Dateinamen, z. B. "Dockerfile"
  * @param lineComment z. B. "//"; null = keine Zeilenkommentare
+ * @param blockComment Anfang und Ende, z. B. "<!--" und "-->", fuer Sprachen ohne Zeilenkommentare
  * @param run         Befehl fuer "Datei ausfuehren", {@code {file}} steht fuer den Pfad
  * @param rules       werden der Reihe nach probiert, die erste passende gewinnt
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record Language(String id, String name, List<String> extensions, List<String> files,
-                       String lineComment, String run, List<Rule> rules) {
+                       String lineComment, List<String> blockComment, String run, List<Rule> rules) {
 
     /**
      * Genau eines von {@code use}, {@code words} oder {@code regex} ist gesetzt.
@@ -41,11 +42,12 @@ public record Language(String id, String name, List<String> extensions, List<Str
     }
 
     public static final Language PLAIN =
-            new Language("text", "Text", List.of("txt", "log"), List.of(), null, null, List.of());
+            new Language("text", "Text", List.of("txt", "log"), List.of(), null, null, null, List.of());
 
     public Language {
         extensions = extensions == null ? List.of() : extensions;
         files = files == null ? List.of() : files;
+        blockComment = blockComment == null || blockComment.size() != 2 ? List.of() : blockComment;
         rules = rules == null ? List.of() : rules;
     }
 

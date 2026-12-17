@@ -38,6 +38,7 @@ public final class RunBar extends HBox {
         project.setMnemonicParsing(false);
         project.setOnAction(e -> menu());
         run = Ui.iconButton("fth-play", "", () -> runner.run(Kind.RUN));
+        run.getStyleClass().add("run-start");
         build = Ui.iconButton("fth-package", "", () -> runner.run(Kind.BUILD));
         test = Ui.iconButton("fth-check-circle", "", () -> runner.run(Kind.TEST));
         stop = Ui.iconButton("fth-square", "", runner::stop);

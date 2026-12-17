@@ -95,6 +95,8 @@ public class Settings {
         /** Wortvorschlaege schon beim Tippen; Strg+Leertaste geht immer. */
         public boolean autoComplete = true;
         public boolean trimTrailingWhitespace = false;
+        /** Tasten wie in Vim: Normal-, Einfuege- und Auswahlmodus. */
+        public boolean vim = false;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -122,6 +124,8 @@ public class Settings {
         public int autoFetchMinutes = 5;
         public int refreshSeconds = 4;
         public boolean decorateExplorer = true;
+        /** Unterschiede nebeneinander statt untereinander; wird beim Umschalten gemerkt. */
+        public boolean sideBySide = false;
     }
 
     public enum PromptStyle { WORDS, COMPACT, POWERLINE }

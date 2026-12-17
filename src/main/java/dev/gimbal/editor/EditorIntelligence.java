@@ -55,6 +55,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Verbindet einen Editor mit dem Sprachserver: Fehler, Vervollstaendigung, Erklaerungen, Navigation,
@@ -667,7 +669,20 @@ final class EditorIntelligence {
         });
     }
 
+    /** Benennt den Typ um, der in dieser Datei deklariert ist. @return false, wenn der Server nicht bereit oder kein solcher Typ da ist */
+    boolean renameType(String old, String name, Runnable done) {
+        if (session == null || session.state() != LspSession.State.READY) return false;
+        Matcher m = Pattern.compile("\\b(?:class|interface|enum|record)\\s+(" + Pattern.quote(old) + ")\\b").matcher(area.getText());
+        if (!m.find()) return false;
+        rename(position(m.start(1)), old, name, done);
+        return true;
+    }
+
     private void rename(Position at, String old, String name) {
+        rename(at, old, name, () -> { });
+    }
+
+    private void rename(Position at, String old, String name, Runnable done) {
         if (name.isEmpty() || name.equals(old)) return;
         String before = area.getText();
         thenOrTell(session.rename(file, at, name), edit -> {
@@ -685,6 +700,7 @@ final class EditorIntelligence {
                         + (r.files() == 1 ? " file" : " files") + " renamed.", Tone.SUCCESS);
             }
             flush();
+            done.run();
         });
     }
 

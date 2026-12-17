@@ -56,6 +56,14 @@ public interface Workspace {
         return Optional.empty();
     }
 
+    /**
+     * Benennt die Klasse einer Datei mit allen Verweisen um; die Datei zieht mit. False, wenn sie nicht im Editor offen
+     * ist oder der Sprachserver nicht bereit ist.
+     */
+    default boolean renameClass(Path file, String name, Runnable done) {
+        return false;
+    }
+
     /** Aendert eine im Editor offene Datei als einen Schritt. Gespeichert wird nicht. */
     default void editInEditor(Path file, List<TextChange> changes) {}
 

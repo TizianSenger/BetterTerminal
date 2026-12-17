@@ -278,6 +278,123 @@ class AppTest {
         Fx.run(() -> app.settings.update(s -> s.files.gitPanelVisible = false));
     }
 
+    private static void keys(String keys) {
+        var matcher = java.util.regex.Pattern.compile("<[A-Za-z-]+>|.").matcher(keys);
+        for (String k : matcher.results().map(java.util.regex.MatchResult::group).toList()) {
+            KeyCode code = switch (k) {
+                case "<Esc>" -> KeyCode.ESCAPE;
+                case "<CR>" -> KeyCode.ENTER;
+                case "<C-d>" -> KeyCode.D;
+                case "<C-r>" -> KeyCode.R;
+                default -> null;
+            };
+            if (code == null) {
+                code().fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_TYPED, k, "", KeyCode.UNDEFINED, false, false, false, false));
+            } else {
+                code().fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", code, false, k.startsWith("<C-"), false, false));
+            }
+        }
+    }
+
+    @Test
+    void vimModeWorksInTheEditorAndCanBeSwitchedOff() throws Exception {
+        Path f = file("vim.txt", "eins zwei\ndrei\nvier\n");
+        Fx.run(() -> window.openFile(f));
+        Fx.await("geladen", 5, () -> code().getLength() > 0);
+        javafx.scene.control.Button badge = Fx.get(() -> (javafx.scene.control.Button) window.lookup(".vim-badge"));
+        Fx.run(() -> {
+            stage.requestFocus();
+            code().requestFocus();
+            assertEquals("VIM off", badge.getText());
+            app.commands.run("view.vim");
+            assertEquals("VIM · NORMAL", badge.getText());
+        });
+        Fx.await("Fokus", 5, () -> code().isFocused());
+        Fx.run(() -> {
+            keys("dw");
+            assertEquals("zwei\ndrei\nvier\n", code().getText());
+            keys("i");
+            assertEquals("VIM · INSERT", badge.getText());
+            code().replaceSelection("neu "); // tippt sonst RichTextFX selbst
+            keys("<Esc>");
+            assertEquals("neu zwei\ndrei\nvier\n", code().getText());
+            keys("jddp");
+            assertEquals("neu zwei\nvier\ndrei\n", code().getText());
+            keys("uu");
+            assertEquals("neu zwei\ndrei\nvier\n", code().getText());
+            keys("<C-r>");
+            assertEquals("neu zwei\nvier\n", code().getText());
+            keys("ggVG");
+            assertEquals("VIM · V-LINE", badge.getText());
+            keys("<Esc><C-d>"); // nicht "Zeile verdoppeln"
+            assertEquals("neu zwei\nvier\n", code().getText());
+            keys(":%s/e/E/g<CR>:w<CR>");
+            assertFalse(active().modifiedProperty().get());
+        });
+        assertEquals("nEu zwEi\nviEr\n", Files.readString(f));
+        Fx.run(() -> {
+            keys("dd:q!<CR>");
+        });
+        Fx.await("ohne Rueckfrage zu", 5, () -> window.tabs().stream().noneMatch(EditorTab.class::isInstance));
+        assertEquals("nEu zwEi\nviEr\n", Files.readString(f));
+        Fx.run(() -> {
+            badge.fire();
+            assertEquals("VIM off", badge.getText());
+            assertFalse(app.prefs().editor.vim);
+        });
+    }
+
+    @Test
+    void crashedShellKeepsItsOutput() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(dev.gimbal.terminal.ShellRegistry.isWindows());
+        var broken = new dev.gimbal.terminal.ShellProfile("kaputt", "Broken", "fth-box", dev.gimbal.terminal.ShellProfile.Kind.OTHER,
+                List.of("cmd.exe", "/c", "echo letzte-worte & exit 7"), java.util.Map.of());
+        Fx.run(() -> window.openTerminal(broken, dir.toRealPath()));
+        Fx.await("Hinweis statt leerem Platz", 15, () -> window.lookup(".terminal-ended") != null
+                && TestApp.text(window.lookup(".terminal-ended")).contains("ended with code 7"));
+        Fx.run(() -> ((dev.gimbal.terminal.TerminalTab) active()).view().selectAll());
+        assertTrue(Fx.get(() -> ((dev.gimbal.terminal.TerminalTab) active()).view().selectedText()).contains("letzte-worte"));
+        Fx.run(() -> {
+            assertNotNull(((dev.gimbal.terminal.TerminalTab) active()).view().getInputMethodRequests().getTextLocation(0));
+            window.closeTab(active());
+            assertNull(window.lookup(".terminal-ended"));
+        });
+    }
+
+    @Test
+    void foldsCommentsAndDuplicates() throws Exception {
+        Path f = file("seite.html", "<ul>\n  <li>a</li>\n  <li>b</li>\n</ul>\n<p>x</p>\n");
+        Fx.run(() -> window.openFile(f));
+        Fx.await("geladen", 5, () -> code().getLength() > 0);
+        String original = Files.readString(f);
+        double open = Fx.get(() -> code().getTotalHeightEstimate());
+        Fx.run(() -> app.commands.run("editor.fold"));
+        Fx.await("Zeilen wirklich weg", 5, () -> code().getTotalHeightEstimate() < open * 0.85);
+        Fx.run(() -> {
+            assertTrue(code().isFolded(1) && code().isFolded(2) && !code().isFolded(3));
+            code().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DOWN, false, false, false, false));
+            assertEquals(3, code().getCurrentParagraph(), "Pfeil nach unten springt ueber Eingeklapptes");
+            assertEquals(original, code().getText());
+            ((EditorTab) active()).goToLine(2);
+            assertFalse(code().isFolded(1), "ein Sprung hinein klappt auf");
+            app.commands.run("editor.foldAll");
+            assertTrue(code().isFolded(1));
+            app.commands.run("editor.unfoldAll");
+            assertFalse(code().isFolded(1));
+
+            code().moveTo(1, 4);
+            app.commands.run("editor.comment");
+            assertEquals("  <!-- <li>a</li> -->", code().getText(1));
+            app.commands.run("editor.comment");
+            assertEquals(original, code().getText());
+            code().selectRange(1, 2, 1, 5);
+            app.commands.run("editor.duplicate");
+            assertEquals("  <li<li>a</li>", code().getText(1));
+            code().undo();
+            code().replaceText(original);
+        });
+    }
+
     @Test
     void everyOpenedFileGetsItsOwnTab() throws Exception {
         Path py = file("skript.py", "print('x')\n");
@@ -477,8 +594,16 @@ class AppTest {
     @Test
     void colorsDiffLines() throws Exception {
         Fx.run(() -> app.workspace().openTab(new DiffTab(app, "demo (diff)", "demo", dir,
-                () -> "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-alt\n+neu\n kontext\n")));
+                () -> "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-alt\n+neu\n kontext\n")));
         Fx.await("Diff gezeigt", 5, () -> active() instanceof DiffTab && text(active().content()).contains("+neu"));
+        Fx.run(() -> ((javafx.scene.control.ToggleButton) active().content().lookupAll(".mode-button").stream()
+                .filter(n -> "Side by side".equals(((javafx.scene.control.ToggleButton) n).getText())).findFirst().orElseThrow()).fire());
+        Fx.await("nebeneinander", 5, () -> active().content().lookupAll(".diff-area").size() == 2);
+        Fx.run(() -> {
+            var sides = active().content().lookupAll(".diff-area").stream().map(n -> ((org.fxmisc.richtext.CodeArea) n).getText()).toList();
+            assertTrue(sides.get(0).endsWith("alt\nkontext") && sides.get(1).endsWith("neu\nkontext"), sides.toString());
+            app.settings.update(s -> s.git.sideBySide = false);
+        });
         Fx.run(() -> app.workspace().openTab(new DiffTab(app, "leer", "leer", dir, () -> "")));
         Fx.await("leerer Diff", 5, () -> text(active().content()).contains("No differences."));
     }
@@ -568,6 +693,14 @@ class AppTest {
         Fx.await("hoechstens eine Leiste", 5, () -> !(width(".explorer") && width(".git-panel")));
         Fx.run(() -> stage.setWidth(760));
         Fx.await("nur noch der Inhalt", 5, () -> !width(".explorer") && !width(".git-panel"));
+        // Ausdruecklich angeklickt kommt das Panel auch jetzt, und derselbe Knopf schliesst es wieder
+        javafx.scene.control.Button toggle = Fx.get(() -> (javafx.scene.control.Button) window.lookup(".git-toggle"));
+        Fx.run(toggle::fire);
+        Fx.await("Git trotz schmalem Fenster", 5, () -> width(".git-panel") && toggle.getStyleClass().contains("on"));
+        Fx.run(toggle::fire);
+        Fx.await("wieder zu", 5, () -> !width(".git-panel"));
+        Fx.run(toggle::fire);
+        Fx.await("und wieder auf", 5, () -> width(".git-panel"));
         Fx.run(() -> stage.setWidth(1400));
         Fx.await("wieder beide", 5, () -> width(".explorer") && width(".git-panel"));
         Fx.run(() -> app.settings.update(s -> s.files.gitPanelVisible = false));

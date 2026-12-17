@@ -299,6 +299,9 @@ public final class FileExplorer extends BorderPane {
                 Path target = child(folder, name);
                 // Nur Gross-/Kleinschreibung zu aendern ist erlaubt, eine andere Datei zu ersetzen nicht.
                 if (Files.exists(target) && !Files.isSameFile(target, p)) throw new FileAlreadyExistsException(name);
+                boolean java = Files.isRegularFile(p) && Texts.name(p).endsWith(".java") && name.matches("[\\p{L}_$][\\p{L}\\p{N}_$]*\\.java")
+                        && !Files.exists(target);
+                if (java && app.workspace().renameClass(p, name.substring(0, name.length() - 5), this::refresh)) return;
                 List<FileTab> open = openTabs(p);
                 boolean moved = false;
                 try {
@@ -312,6 +315,7 @@ public final class FileExplorer extends BorderPane {
                     }
                 }
                 refresh();
+                if (java) app.workspace().toast("Only the file was renamed. To rename the class with all its uses, open it first and wait until Java is ready.", Tone.INFO);
             } catch (IOException | RuntimeException e) {
                 app.workspace().toast("Renaming failed: " + describe(e), Tone.ERROR);
             }

@@ -43,7 +43,12 @@ final class ShellScripts {
             "$text = if ($git) { 'PS ' + $path + ' ' + $git + [char]10 + $end + ' ' } else { 'PS ' + $path + $end + ' ' }",
             "}",
             "$global:LASTEXITCODE = $code;",
-            "('{0}]1341;gimbal-prompt;{1};{2}{3}' -f [char]27, $st, $dir, [char]7) + $text",
+            // Mehrzeilige Befehle kennt nur die Shell ganz; auf dem Bildschirm stehen Fortsetzungszeichen dazwischen
+            "$last = Get-History -Count 1; $full = '';",
+            "if ($last -and $last.CommandLine.Contains([string][char]10) -and $last.CommandLine.Length -lt 8000) {",
+            "$full = '{0}]1341;gimbal-command;{1}{2}' -f [char]27, ($last.CommandLine -replace '[\\x00-\\x09\\x0b-\\x1f]', '').Replace('\\', '\\\\').Replace([string][char]10, '\\n'), [char]7",
+            "};",
+            "$full + ('{0}]1341;gimbal-prompt;{1};{2}{3}' -f [char]27, $st, $dir, [char]7) + $text",
             "}");
 
     /**
@@ -54,6 +59,13 @@ final class ShellScripts {
             "__gimbal_status=$?",
             "__gimbal_dir=\"$(pwd -W 2>/dev/null || pwd)\"",
             "GIMBAL_GIT=",
+            // Verglichen wird mit dem Bildschirm, deshalb schadet ein alter Eintrag nicht
+            "__gimbal_last=\"$(HISTTIMEFORMAT= builtin history 1)\"",
+            "if [[ $__gimbal_last =~ ^\\ *[0-9]+\\*?\\ +(.*)$ ]] && (( ${#__gimbal_last} < 8000 )); then",
+            "__gimbal_last=\"${BASH_REMATCH[1]//\\\\/\\\\\\\\}\"",
+            "__gimbal_last=\"${__gimbal_last//$'\\n'/\\\\n}\"",
+            "printf '\\033]1341;gimbal-command;%s\\007' \"${__gimbal_last//[[:cntrl:]]/}\"",
+            "fi",
             "case \"$PS1\" in *__git_ps1*) __gimbal_branch=1 ;; *) __gimbal_branch=0 ;; esac",
             "if [ -n \"$GIMBAL_PROMPT_PORT\" ] && { exec 9<>\"/dev/tcp/127.0.0.1/$GIMBAL_PROMPT_PORT\"; } 2>/dev/null; then",
             "printf '%s\\t%s\\t%s\\n' \"$GIMBAL_PROMPT_TOKEN\" \"$__gimbal_branch\" \"$__gimbal_dir\" >&9",

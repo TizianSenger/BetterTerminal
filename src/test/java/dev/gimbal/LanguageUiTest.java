@@ -74,6 +74,23 @@ class LanguageUiTest {
         Fx.run(() -> assertTrue(app.active().modifiedProperty().get()));
     }
 
+    @org.junit.jupiter.api.Test
+    void renamingAJavaFileRenamesTheClass() throws Exception {
+        LanguageCase java = LanguageCase.all().filter(c -> "java".equals(c.language())).findFirst().orElseThrow();
+        Path project = Files.createDirectories(dir.resolve("Umbenennen"));
+        java.assumeInstalled(app.app.lsp, project);
+        Path old = Files.writeString(project.resolve("Alt.java"), "class Alt {\n    static int eins() { return 1; }\n}\n");
+        Path user = Files.writeString(project.resolve("Nutzer.java"), "class Nutzer {\n    int x = Alt.eins();\n}\n");
+        Fx.run(() -> app.window.openFile(old));
+        Fx.await("geladen", 10, () -> app.code() != null && app.code().getLength() > 0);
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        Fx.await("Server bereit", 90, () -> app.window.renameClass(old, "Neu", () -> done.set(true)));
+        Fx.await("umbenannt", 60, done::get);
+        assertTrue(Files.exists(project.resolve("Neu.java")) && !Files.exists(old));
+        assertTrue(Files.readString(project.resolve("Neu.java")).startsWith("class Neu"));
+        assertTrue(Files.readString(user).contains("Neu.eins()"), Files.readString(user));
+    }
+
     private static boolean selectSuggestion(String text) {
         if (!(app.popup(".completion-list").orElse(null) instanceof ListView<?> list)) return false;
         for (int i = 0; i < list.getItems().size(); i++) {
