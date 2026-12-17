@@ -12,6 +12,7 @@ import dev.gimbal.ui.Dialogs;
 import dev.gimbal.ui.FileTab;
 import dev.gimbal.ui.Ui;
 import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -133,6 +134,8 @@ public final class EditorTab extends FileTab {
         delay.setOnFinished(e -> preview.show(area.getText()));
         area.plainTextChanges().subscribe(c -> delay.playFromStart());
 
+        area.estimatedScrollYProperty().addListener((o, a, b) -> Platform.runLater(() -> follow(preview)));
+
         SplitPane split = new SplitPane();
         ToggleGroup group = new ToggleGroup();
         HBox modes = new HBox(2);
@@ -164,10 +167,18 @@ public final class EditorTab extends FileTab {
         return split;
     }
 
+    /** Die Vorschau zeigt dieselbe Stelle wie der Quelltext: oben angefangen, am Ende buendig unten. */
+    private void follow(MarkdownView preview) {
+        if (preview.getScene() == null || area.getScene() == null || area.getVisibleParagraphs().isEmpty()) return;
+        int first = area.firstVisibleParToAllParIndex();
+        int last = area.lastVisibleParToAllParIndex();
+        int below = area.getParagraphs().size() - 1 - last;
+        double share = first + below == 0 ? 0 : (double) first / (first + below);
+        preview.follow(first + share * (last - first + 1), share);
+    }
+
     private void applySettings(Settings ignored) {
-        Settings.Editor e = app.prefs().editor;
-        area.setStyle("-fx-font-family:\"" + app.prefs().terminal.fontFamily.replace("\"", "") + "\";-fx-font-size:" + e.fontSize + "px;");
-        area.setWrapText(e.wordWrap);
+        EditorStyle.apply(area, app.prefs());
     }
 
     // ---------------------------------------------------------------- Laden und Speichern
@@ -442,12 +453,8 @@ public final class EditorTab extends FileTab {
 
     private void onKeyTyped(KeyEvent e) {
         String ch = e.getCharacter();
-        if (!area.isEditable() || ch.length() != 1 || ch.charAt(0) < ' ') return;
-        boolean altGr = e.isControlDown() && e.isAltDown();
-        if ((e.isControlDown() || e.isAltDown()) && !altGr) return;
-        if (typing.typePair(ch.charAt(0))) {
-            e.consume();
-        }
+        if (!area.isEditable() || !TypingAssist.isText(e)) return;
+        if (typing.typed(e)) e.consume();
         intelligence.typed(ch.charAt(0));
     }
 

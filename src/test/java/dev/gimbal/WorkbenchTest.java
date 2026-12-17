@@ -146,6 +146,67 @@ class WorkbenchTest {
     }
 
     @Test
+    void resetBringsTheDefaultsBackAfterAsking() throws Exception {
+        Fx.run(() -> {
+            app.settings.update(s -> {
+                s.appearance.theme = "gimbal-dark";
+                s.terminal.fontSize = 22;
+                s.keybindings.put("file.find", "F9");
+                s.home.todos.add(new dev.gimbal.core.Settings.Todo("bleibt"));
+            });
+            app.commands.run("settings.open");
+            ((dev.gimbal.settings.SettingsTab) active()).select("Terminal");
+        });
+        pressReset("Cancel");
+        Fx.run(() -> assertEquals(22, app.prefs().terminal.fontSize, "abgebrochen: nichts passiert"));
+        pressReset("Reset");
+        Fx.run(() -> {
+            assertEquals(14, app.prefs().terminal.fontSize);
+            assertTrue(TestApp.text(active().content()).contains("14 px"), "die offene Seite zeigt die neuen Werte");
+            assertEquals("gimbal-ink", app.themes.current().id());
+            assertTrue(app.prefs().keybindings.isEmpty());
+            assertEquals("bleibt", app.prefs().home.todos.get(app.prefs().home.todos.size() - 1).text);
+            app.settings.update(s -> s.home.todos.clear());
+        });
+    }
+
+    @Test
+    void editorPreviewFollowsTheSettingsAndCanBeTypedIn() throws Exception {
+        Fx.run(() -> {
+            app.commands.run("settings.open");
+            ((dev.gimbal.settings.SettingsTab) active()).select("Editor");
+        });
+        Fx.run(() -> {
+            var area = (org.fxmisc.richtext.CodeArea) active().content().lookup(".code-area");
+            assertTrue(area.getText().contains("\n    String greet"));
+            app.settings.update(s -> s.editor.tabSize = 2);
+            assertTrue(area.getText().contains("\n  String greet"));
+            app.settings.update(s -> s.editor.wordWrap = true);
+            assertTrue(area.isWrapText());
+            area.replaceText("");
+            Event.fireEvent(area, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_TYPED, "(", "", KeyCode.UNDEFINED, false, false, false, false));
+            assertEquals("()", area.getText(), "Klammern schliessen sich wie im Editor");
+            app.settings.update(s -> s.editor = new dev.gimbal.core.Settings.Editor());
+            ((dev.gimbal.settings.SettingsTab) active()).select("Terminal");
+            assertNotNull(active().content().lookup(".settings-preview"));
+        });
+    }
+
+    private static void pressReset(String answer) throws Exception {
+        javafx.application.Platform.runLater(() -> active().content().lookupAll(".nav-button").stream()
+                .filter(n -> n instanceof javafx.scene.control.Button).map(n -> (javafx.scene.control.Button) n).findFirst().orElseThrow().fire());
+        Fx.await("Rueckfrage", 5, () -> dialogButton(answer) != null);
+        Fx.run(() -> dialogButton(answer).fire());
+        Fx.await("Rueckfrage zu", 5, () -> dialogButton(answer) == null);
+    }
+
+    private static javafx.scene.control.Button dialogButton(String text) {
+        return javafx.stage.Window.getWindows().stream().filter(w -> w.getScene() != null && w.getScene().getRoot() instanceof javafx.scene.control.DialogPane)
+                .flatMap(w -> w.getScene().getRoot().lookupAll(".button").stream()).map(n -> (javafx.scene.control.Button) n)
+                .filter(b -> b.getText().equals(text)).findFirst().orElse(null);
+    }
+
+    @Test
     void searchesTheProjectAndOpensAHit() throws Exception {
         file("src/Gast.java", "class Gast {\n    String name;\n    void begruessen() { name = \"nadel\"; }\n}\n");
         file("src/Sonst.java", "class Sonst {}\n");

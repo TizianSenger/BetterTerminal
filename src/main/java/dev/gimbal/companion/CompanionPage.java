@@ -38,7 +38,7 @@ public final class CompanionPage {
                 s -> s.companion.enabled, (s, v) -> s.companion.enabled = v);
         VBox colors = new VBox(10, swatches(app));
         Runnable refresh = () -> colors.getChildren().setAll(swatches(app));
-        whileShown(colors, () -> app.settings.onChange(s -> refresh.run()));
+        Ui.whileShown(colors, () -> app.settings.onChange(s -> refresh.run()));
         HBox top = new HBox(26, new Preview(app), new VBox(12, Ui.label("Color", "section-title"), colors));
         top.setAlignment(Pos.CENTER_LEFT);
         f.section("Desktop", enabled);
@@ -111,15 +111,6 @@ public final class CompanionPage {
         return b;
     }
 
-    /** Meldet etwas an, solange das Element zu sehen ist. */
-    private static void whileShown(Node node, java.util.function.Supplier<Runnable> start) {
-        Runnable[] stop = {null};
-        node.sceneProperty().addListener((o, a, scene) -> {
-            if (stop[0] != null) stop[0].run();
-            stop[0] = scene == null ? null : start.get();
-        });
-    }
-
     /** Derselbe Renderer wie auf dem Desktop, hier in die Seite gezeichnet. */
     private static final class Preview extends StackPane {
         private static final int SIZE = 190;
@@ -141,7 +132,7 @@ public final class CompanionPage {
             setAccessibleText("Preview of the companion");
             Timeline clock = new Timeline(new KeyFrame(Duration.millis(FRAME_MS), e -> draw()));
             clock.setCycleCount(Animation.INDEFINITE);
-            whileShown(this, () -> {
+            Ui.whileShown(this, () -> {
                 clock.play();
                 return clock::stop;
             });

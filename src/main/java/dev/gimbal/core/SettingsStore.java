@@ -44,6 +44,13 @@ public final class SettingsStore {
         save();
     }
 
+    /** Zurueck auf die Standardwerte; der alte Stand bleibt als settings.json.before-reset liegen. */
+    public void reset() {
+        save();
+        keepCopy(".before-reset");
+        update(Settings::resetToDefaults);
+    }
+
     /** Registriert einen Zuhoerer. Der Rueckgabewert meldet ihn wieder ab. */
     public Runnable onChange(Consumer<Settings> listener) {
         listeners.add(listener);
@@ -59,15 +66,15 @@ public final class SettingsStore {
             return sanitize(s);
         } catch (IOException e) {
             LOG.warning("settings.json ist nicht lesbar, Standardwerte werden benutzt: " + e.getMessage());
-            keepBrokenFile();
+            keepCopy(".broken");
             return new Settings();
         }
     }
 
-    /** Die kaputte Datei bleibt als .broken liegen, damit von Hand Geaendertes nicht verloren geht. */
-    private void keepBrokenFile() {
+    /** Eine Kopie bleibt daneben liegen, damit von Hand Geaendertes nicht verloren geht. */
+    private void keepCopy(String ending) {
         try {
-            Files.copy(file, file.resolveSibling(file.getFileName() + ".broken"), StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(file, file.resolveSibling(file.getFileName() + ending), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Sicherungskopie fehlgeschlagen", e);
         }

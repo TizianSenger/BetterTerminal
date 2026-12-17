@@ -4,9 +4,11 @@ import com.jediterm.terminal.TerminalColor;
 import com.jediterm.terminal.TextStyle;
 import com.jediterm.terminal.util.CharUtils;
 import dev.gimbal.core.Settings;
+import dev.gimbal.core.Settings.CursorStyle;
 import dev.gimbal.theme.Theme;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontPosture;
 import javafx.scene.text.FontWeight;
@@ -68,6 +70,16 @@ final class TerminalPainter {
     Color foreground() { return fg; }
     Color background() { return bg; }
     Color selection() { return selectionColor; }
+
+    /** Breite und Hoehe des Cursors. */
+    void shape(Rectangle cursor, CursorStyle style) {
+        cursor.setWidth(style == CursorStyle.BAR ? 2 : cellW);
+        cursor.setHeight(style == CursorStyle.UNDERLINE ? 2 : cellH);
+    }
+
+    double cursorY(int row, CursorStyle style) {
+        return PAD + row * cellH + (style == CursorStyle.UNDERLINE ? cellH - 2 : 0);
+    }
 
     private double snap(double v) {
         double scale = screenScale.getAsDouble();

@@ -1,6 +1,7 @@
 package dev.gimbal.editor;
 
 import dev.gimbal.core.Settings;
+import javafx.scene.input.KeyEvent;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.model.TwoDimensional.Bias;
 
@@ -20,6 +21,17 @@ final class TypingAssist {
         this.area = area;
         this.language = language;
         this.prefs = prefs;
+    }
+
+    /** Ob die Taste ein Zeichen schreibt und kein Kuerzel ist; AltGr meldet Windows als Strg+Alt. */
+    static boolean isText(KeyEvent e) {
+        String ch = e.getCharacter();
+        return ch.length() == 1 && ch.charAt(0) >= ' ' && e.isControlDown() == e.isAltDown();
+    }
+
+    /** @return true, wenn hier schon alles erledigt ist */
+    boolean typed(KeyEvent e) {
+        return isText(e) && typePair(e.getCharacter().charAt(0));
     }
 
     /** Klammern und Anfuehrungszeichen paarweise setzen, Auswahl umschliessen, schliessende ueberspringen. */

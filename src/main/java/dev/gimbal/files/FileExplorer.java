@@ -10,13 +10,11 @@ import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitStatus;
 import dev.gimbal.terminal.ShellRegistry;
 import dev.gimbal.ui.Ui;
-import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeCell;
@@ -52,16 +50,11 @@ public final class FileExplorer extends BorderPane {
     private final AppContext app;
     private final TreeView<Path> tree = new TreeView<>();
     private final HBox crumbs = new HBox();
-    private final ScrollPane crumbScroll = new ScrollPane(crumbs);
+    private final EndPane crumbScroll = new EndPane(crumbs);
     private final TextField filter = new TextField();
     private final Map<Path, Character> gitMarks = new HashMap<>();
     private Path root;
     private String lastOptions = "";
-
-    private void showLastCrumb() {
-        crumbScroll.setHvalue(0); // steht der Wert schon auf 1, verschiebt der ScrollPane nach einer neuen Breite nichts
-        crumbScroll.setHvalue(1);
-    }
 
     private ContextMenu moreMenu() {
         boolean hidden = app.prefs().files.showHidden;
@@ -77,22 +70,8 @@ public final class FileExplorer extends BorderPane {
         this.app = app;
         getStyleClass().addAll("side-panel", "explorer");
 
-        crumbScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        crumbScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        crumbScroll.setPannable(true);
         crumbScroll.getStyleClass().add("crumb-scroll");
         crumbs.setAlignment(Pos.CENTER_LEFT);
-        crumbScroll.setFitToHeight(true);
-        crumbScroll.setMinWidth(0);
-        // Der aktuelle Ordner steht am Ende; erst nach dem Layout stimmt die Breite
-        // auch nach dem Wechsel von der Suche zurueck, dabei faellt der ScrollPane an den Anfang
-        sceneProperty().addListener((o, a, scene) -> {
-            if (scene != null) Platform.runLater(() -> Platform.runLater(this::showLastCrumb));
-        });
-        crumbs.widthProperty().addListener((o, a, b) -> Platform.runLater(this::showLastCrumb));
-        crumbScroll.viewportBoundsProperty().addListener((o, a, b) -> {
-            if (Double.compare(a.getWidth(), b.getWidth()) != 0) Platform.runLater(this::showLastCrumb);
-        });
 
         filter.setPromptText("Filter …");
         filter.textProperty().addListener((o, a, b) -> refresh());
@@ -155,6 +134,7 @@ public final class FileExplorer extends BorderPane {
 
     private void buildCrumbs() {
         crumbs.getChildren().clear();
+        crumbScroll.showEnd(); // der aktuelle Ordner steht am Ende
         List<Path> parts = new ArrayList<>();
         for (Path p = root; p != null; p = p.getParent()) parts.add(0, p);
         for (int i = 0; i < parts.size(); i++) {

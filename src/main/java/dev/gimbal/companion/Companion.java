@@ -53,6 +53,9 @@ public final class Companion implements WorkEvents.Listener {
         if (!visible) open(s);
         var color = CompanionColors.resolve(s.color, app.themes.current().accent());
         with(f -> f.setColor(color));
+        CompanionMenu.Look look = CompanionMenu.Look.of(app.themes.current());
+        String chosen = s.color;
+        with(f -> f.setLook(look, chosen));
         with(f -> f.setManners(s.strolls, s.talks));
         int normal = s.size;
         Map<String, Integer> sizes = Map.copyOf(s.sizes);

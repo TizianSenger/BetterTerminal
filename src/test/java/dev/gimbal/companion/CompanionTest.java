@@ -11,12 +11,21 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.ImageIO;
+import javax.swing.AbstractButton;
+import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -125,6 +134,68 @@ class CompanionTest {
             Fx.await("begrenzt", 3, () -> w.bounds().width == CompanionWindow.MAX_SIZE);
         } finally {
             w.dispose();
+        }
+    }
+
+    @Test
+    void menuChangesColorAndSize() throws Exception {
+        CompanionWindow w = open();
+        try {
+            Fx.await("Bild", 10, () -> w.picture() != null);
+            SwingUtilities.invokeAndWait(() -> {
+                w.openMenu();
+                JComponent menu = w.menu().content();
+                int before = w.bounds().width;
+                button(menu, "Larger").doClick(0);
+                assertEquals(before + 20, w.bounds().width);
+                button(menu, "Do not disturb").doClick(0);
+                assertTrue(w.wearsHeadphones());
+                button(menu, "Do not disturb").doClick(0);
+                button(menu, "Mint").doClick(0);
+                button(menu, "Show a move").doClick(0);
+                picture(menu);
+            });
+            Fx.await("fuehrt vor", 3, () -> w.shown() == State.BUILD);
+            SwingUtilities.invokeAndWait(() -> {
+                button(w.menu().content(), "Hide").doClick(0);
+                assertNull(w.menu(), "zu");
+            });
+            Fx.await("hoert wieder auf", 3, () -> w.shown() == State.IDLE);
+        } finally {
+            w.dispose();
+        }
+    }
+
+    @Test
+    void menuStaysOnTheMonitor() {
+        Rectangle screen = new Rectangle(0, 0, 1920, 1040);
+        Dimension menu = new Dimension(272, 260);
+        assertTrue(CompanionMenu.place(new Rectangle(100, 840, 200, 200), menu, screen).x >= 280, "rechts daneben");
+        assertTrue(CompanionMenu.place(new Rectangle(1700, 840, 200, 200), menu, screen).getMaxX() <= 1720, "kein Platz: links");
+        assertTrue(CompanionMenu.place(new Rectangle(100, 0, 80, 80), menu, screen).y >= -12, "nicht oben hinaus");
+    }
+
+    private static AbstractButton button(Container in, String name) {
+        for (Component c : in.getComponents()) {
+            if (c instanceof AbstractButton b && name.equals(b.getAccessibleContext().getAccessibleName())) return b;
+            if (c instanceof Container inner && button(inner, name) instanceof AbstractButton b) return b;
+        }
+        return null;
+    }
+
+    /** Mit -Dgimbal.menu=datei.png laesst sich das Menue ansehen. */
+    private static void picture(JComponent menu) {
+        String file = System.getProperty("gimbal.menu");
+        if (file == null) return;
+        BufferedImage image = new BufferedImage(menu.getWidth() * 2, menu.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
+        var g = image.createGraphics();
+        g.scale(2, 2);
+        menu.paint(g);
+        g.dispose();
+        try {
+            ImageIO.write(image, "png", new File(file));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 

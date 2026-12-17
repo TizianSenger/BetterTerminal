@@ -103,6 +103,15 @@ public final class Ui {
         return t;
     }
 
+    /** Meldet etwas an, solange das Element in einem Fenster steht. @param start liefert, was zum Abmelden noetig ist */
+    public static void whileShown(Node node, java.util.function.Supplier<Runnable> start) {
+        Runnable[] stop = {null};
+        node.sceneProperty().addListener((o, a, scene) -> {
+            if (stop[0] != null) stop[0].run();
+            stop[0] = scene == null ? null : start.get();
+        });
+    }
+
     public static Region spacer() {
         Region r = new Region();
         HBox.setHgrow(r, Priority.ALWAYS);

@@ -6,6 +6,7 @@ import dev.gimbal.core.CommandRegistry;
 import dev.gimbal.core.Settings;
 import dev.gimbal.core.Settings.CursorStyle;
 import dev.gimbal.core.Settings.PromptStyle;
+import dev.gimbal.editor.EditorPreview;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitPrompt;
@@ -14,6 +15,7 @@ import dev.gimbal.git.GitStatus;
 import dev.gimbal.lsp.JavaServer;
 import dev.gimbal.lsp.ServerSpec;
 import dev.gimbal.terminal.ShellProfile;
+import dev.gimbal.terminal.TerminalPreview;
 import dev.gimbal.theme.Theme;
 import dev.gimbal.ui.Ui;
 import dev.gimbal.weather.PlacePicker;
@@ -131,6 +133,7 @@ public final class Pages {
             fontHolder.getChildren().setAll(f.choice("Font", "Monospaced fonts, also used by the editor", all, x -> x,
                     s -> s.terminal.fontFamily, (s, v) -> s.terminal.fontFamily = v));
         });
+        f.add(new VBox(10, Ui.label("Preview", "section-title"), new TerminalPreview(app)));
         List<ShellProfile> shells = app.shells.all();
         f.section("Display", fontHolder,
                 f.slider("Font size", "Also with Ctrl+Plus and Ctrl+Minus", 8, 32, 1, v -> (int) v + " px",
@@ -142,7 +145,9 @@ public final class Pages {
                     case BLOCK -> "Block";
                     case UNDERLINE -> "Underline";
                 }, s -> s.terminal.cursorStyle, (s, v) -> s.terminal.cursorStyle = v),
-                f.toggle("Blinking cursor", "", s -> s.terminal.cursorBlink, (s, v) -> s.terminal.cursorBlink = v));
+                f.toggle("Blinking cursor", "", s -> s.terminal.cursorBlink, (s, v) -> s.terminal.cursorBlink = v),
+                f.toggle("Command blocks", "Marks every command with its result and duration. Works with PowerShell, Git Bash and cmd.",
+                        s -> s.terminal.blocks, (s, v) -> s.terminal.blocks = v));
         f.section("Shell",
                 f.choice("Default shell", "For new tabs", shells, ShellProfile::name,
                         s -> app.shells.resolve(s.terminal.defaultShell), (s, v) -> s.terminal.defaultShell = v.id()),
@@ -151,8 +156,6 @@ public final class Pages {
                 f.slider("History", "Lines to scroll back, applies to new tabs", 1000, 100_000, 1000,
                         v -> String.format("%,d", (int) v), s -> s.terminal.scrollback, (s, v) -> s.terminal.scrollback = v.intValue()));
         f.section("Behavior",
-                f.toggle("Command blocks", "Marks every command with its result and duration. Works with PowerShell, Git Bash and cmd.",
-                        s -> s.terminal.blocks, (s, v) -> s.terminal.blocks = v),
                 f.toggle("Copy on select", "", s -> s.terminal.copyOnSelect, (s, v) -> s.terminal.copyOnSelect = v),
                 f.toggle("Ask before pasting multiple lines", "Protects against accidentally run commands",
                         s -> s.terminal.warnOnMultilinePaste, (s, v) -> s.terminal.warnOnMultilinePaste = v),
@@ -183,6 +186,8 @@ public final class Pages {
 
     public static Node editor(AppContext app) {
         Form f = new Form(app.settings, "Editor", "Open a file by double-clicking it in the explorer or with Ctrl+P.");
+        f.add(new VBox(10, Ui.label("Preview", "section-title"), new EditorPreview(app),
+                Ui.label("Click into it and type to try brackets and indentation. Nothing is saved.", "muted", "small", "wrap")));
         f.section("Display",
                 f.slider("Font size", "", 8, 32, 1, v -> (int) v + " px", s -> s.editor.fontSize, (s, v) -> s.editor.fontSize = v),
                 f.toggle("Word wrap", "", s -> s.editor.wordWrap, (s, v) -> s.editor.wordWrap = v));

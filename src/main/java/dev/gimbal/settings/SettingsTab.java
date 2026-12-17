@@ -2,28 +2,33 @@ package dev.gimbal.settings;
 
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.SettingsPage;
+import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.ui.GimbalTab;
 import dev.gimbal.ui.Ui;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 /** Einstellungen: links die Seiten, rechts ihr Inhalt. */
 public final class SettingsTab extends GimbalTab {
     private final BorderPane root = new BorderPane();
+    private final VBox nav = new VBox(1);
+    private final ScrollPane scroll = new ScrollPane();
+    private final AppContext app;
+    private SettingsPage shown;
 
     public SettingsTab(AppContext app) {
         super("Settings", "fth-settings");
-        VBox nav = new VBox(4);
-        nav.getStyleClass().add("settings-nav");
+        this.app = app;
         ToggleGroup group = new ToggleGroup();
-        ScrollPane scroll = new ScrollPane();
         scroll.setFitToWidth(true);
         for (SettingsPage page : app.settingsPages) {
             ToggleButton b = new ToggleButton(page.title(), Ui.icon(page.icon()));
@@ -34,29 +39,56 @@ public final class SettingsTab extends GimbalTab {
             b.setToggleGroup(group);
             b.selectedProperty().addListener((o, a, on) -> {
                 if (!on) return;
-                Node content = page.create().apply(app);
-                StackPane center = new StackPane(content);
-                center.setAlignment(Pos.TOP_CENTER);
-                scroll.setContent(center);
-                scroll.setVvalue(0);
-                Ui.reveal(content, 12, 0);
+                shown = page;
+                render();
             });
             nav.getChildren().add(b);
         }
         Ui.keepOneSelected(group);
+        Button reset = new Button("Reset to defaults …", Ui.icon("fth-rotate-ccw"));
+        reset.getStyleClass().add("nav-button");
+        reset.setGraphicTextGap(12);
+        reset.setTooltip(Ui.tooltip("Reset all settings to their defaults"));
+        reset.setMaxWidth(Double.MAX_VALUE);
+        reset.setOnAction(e -> reset());
+        VBox.setVgrow(nav, Priority.ALWAYS);
+        VBox side = new VBox(nav, reset);
+        side.getStyleClass().add("settings-nav");
         // Schmales Fenster: nur noch Symbole
         root.widthProperty().addListener((o, a, w) -> {
             boolean narrow = w.doubleValue() < 620;
-            nav.setPrefWidth(narrow ? 66 : 210);
-            nav.getChildren().forEach(n -> ((ToggleButton) n).setContentDisplay(narrow ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT));
+            side.setPrefWidth(narrow ? 66 : 210);
+            ContentDisplay display = narrow ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT;
+            nav.getChildren().forEach(n -> ((ToggleButton) n).setContentDisplay(display));
+            reset.setContentDisplay(display);
         });
-        root.setLeft(nav);
+        root.setLeft(side);
         root.setCenter(scroll);
         if (!nav.getChildren().isEmpty()) ((ToggleButton) nav.getChildren().get(0)).setSelected(true);
     }
 
+    private void render() {
+        Node content = shown.create().apply(app);
+        StackPane center = new StackPane(content);
+        center.setAlignment(Pos.TOP_CENTER);
+        scroll.setContent(center);
+        scroll.setVvalue(0);
+        Ui.reveal(content, 12, 0);
+    }
+
+    private void reset() {
+        if (!app.workspace().confirm("Reset to defaults",
+                "Reset all settings to their defaults? This includes theme, fonts and custom shortcuts, and it turns the companion off.\n\n"
+                        + "Your to-dos, home page layout, trusted projects and weather location stay.", "Reset")) return;
+        String jdk = app.prefs().lsp.javaHome;
+        app.settings.reset();
+        if (!jdk.equals(app.prefs().lsp.javaHome)) app.lsp.restart();
+        render(); // die Seite zeigt sonst noch die alten Werte
+        app.workspace().toast("All settings are back to their defaults.", Tone.SUCCESS);
+    }
+
     public void select(String title) {
-        for (Node n : ((VBox) root.getLeft()).getChildren()) {
+        for (Node n : nav.getChildren()) {
             if (n instanceof ToggleButton b && b.getText().equals(title)) b.setSelected(true);
         }
     }

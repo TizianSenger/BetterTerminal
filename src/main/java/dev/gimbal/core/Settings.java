@@ -31,6 +31,27 @@ public class Settings {
     /** Befehls-ID -> Tastenkombination (JavaFX-Schreibweise). Nur Abweichungen vom Standard. */
     public Map<String, String> keybindings = new LinkedHashMap<>();
 
+    /**
+     * Stellt alles zurueck, was sich auf den Einstellungsseiten waehlen laesst. Was der Nutzer angelegt hat, bleibt:
+     * Aufgaben, Anordnung der Startseite, Projektfarben, vertraute Projekte, Wetterort und die Aufteilung des Fensters.
+     */
+    void resetToDefaults() {
+        Settings d = new Settings();
+        appearance = d.appearance;
+        terminal = d.terminal;
+        editor = d.editor;
+        git = d.git;
+        companion = d.companion;
+        keybindings = d.keybindings;
+        lsp.enabled = d.lsp.enabled;
+        lsp.javaHome = d.lsp.javaHome;
+        files.followTerminal = d.files.followTerminal;
+        files.showHidden = d.files.showHidden;
+        weather.fahrenheit = d.weather.fahrenheit;
+        window.openHomeOnStart = d.window.openHomeOnStart;
+        window.restoreTabs = d.window.restoreTabs;
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Appearance {
         public String theme = "gimbal-ink";

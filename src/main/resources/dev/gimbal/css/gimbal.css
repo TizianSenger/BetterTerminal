@@ -266,6 +266,7 @@
 .nav-button:selected { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
 .nav-button:selected .ikonli-font-icon { -fx-icon-color: -gimbal-text; }
 .settings-page { -fx-padding: 24 20 48 20; }
+.settings-preview { -fx-background-color: -gimbal-bg; -fx-border-color: -gimbal-border; -fx-border-width: 1; -fx-padding: 1; }
 .settings-row { -fx-padding: 9 0 9 0; -fx-border-color: -gimbal-border transparent transparent transparent; }
 .settings-card { -fx-border-color: transparent transparent -gimbal-border transparent; }
 .theme-card { -fx-padding: 0; -fx-background-color: -gimbal-border; -fx-border-color: -gimbal-border; -fx-border-width: 2; }
@@ -358,28 +359,42 @@
 .mode-button:selected { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
 
 .markdown { -fx-padding: 22 28 60 28; }
+.md-flow { -fx-line-spacing: 3px; }
 .md-text { -fx-fill: -gimbal-text; -fx-font-size: 14.5px; }
 .md-bold { -fx-font-weight: bold; }
 .md-italic { -fx-font-style: italic; }
 .md-strike { -fx-strikethrough: true; }
 .md-link { -fx-fill: -gimbal-accent; }
 .md-link:hover { -fx-underline: true; }
-.md-inline-code { -fx-font-family: "Cascadia Mono"; -fx-font-size: 13px; -fx-fill: -gimbal-syn-string; }
-.md-h1, .md-h2 { -fx-border-color: transparent transparent -gimbal-border transparent; -fx-padding: 8 0 6 0; }
-.md-h3, .md-h4 { -fx-padding: 6 0 0 0; }
+.md-inline-code { -fx-font-family: "Cascadia Mono"; -fx-font-size: 13px; }
+.md-chip { -fx-fill: -gimbal-raised; -fx-stroke: -gimbal-raised; -fx-stroke-width: 5; -fx-stroke-line-join: round; }
+.md-h1, .md-h2 { -fx-border-color: transparent transparent -gimbal-border transparent; -fx-padding: 14 0 6 0; }
+.md-h3, .md-h4 { -fx-padding: 10 0 0 0; }
 .md-h1-text { -fx-font-size: 26px; -fx-font-weight: bold; }
 .md-h2-text { -fx-font-size: 20px; -fx-font-weight: bold; }
 .md-h3-text { -fx-font-size: 17px; -fx-font-weight: bold; }
 .md-h4-text { -fx-font-weight: bold; }
 .md-quote { -fx-border-color: transparent transparent transparent -gimbal-muted; -fx-border-width: 0 0 0 3; -fx-padding: 2 0 2 14; }
+.md-alert { -fx-padding: 8 14 10 14; -fx-background-color: -gimbal-surface; }
+.md-alert-title { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 13.5px; }
+.md-note { -fx-border-color: transparent transparent transparent -gimbal-info; }
+.md-note > .md-alert-title { -fx-text-fill: -gimbal-info; }
+.md-tip { -fx-border-color: transparent transparent transparent -gimbal-success; }
+.md-tip > .md-alert-title { -fx-text-fill: -gimbal-success; }
+.md-important { -fx-border-color: transparent transparent transparent -gimbal-accent; }
+.md-important > .md-alert-title { -fx-text-fill: -gimbal-accent; }
+.md-warning { -fx-border-color: transparent transparent transparent -gimbal-warning; }
+.md-warning > .md-alert-title { -fx-text-fill: -gimbal-warning; }
+.md-caution { -fx-border-color: transparent transparent transparent -gimbal-danger; }
+.md-caution > .md-alert-title { -fx-text-fill: -gimbal-danger; }
 .md-rule { -fx-background-color: -gimbal-border; -fx-pref-height: 1; -fx-min-height: 1; -fx-max-height: 1; }
 .md-list { -fx-padding: 0 0 0 8; }
 .md-bullet { -fx-font-size: 14.5px; -fx-text-fill: -gimbal-muted; }
 .md-code { -fx-background-color: -gimbal-surface; -fx-background-radius: 4; -fx-border-color: -gimbal-border; -fx-border-radius: 4; }
-.md-code .code-flow { -fx-padding: 10 40 10 14; }
-.md-table { -fx-border-color: -gimbal-border; -fx-border-width: 1 0 0 1; }
-.md-cell { -fx-padding: 6 11 6 11; -fx-border-color: transparent -gimbal-border -gimbal-border transparent; -fx-alignment: center-left; }
-.md-head { -fx-background-color: -gimbal-surface; }
+.md-code .code-flow { -fx-padding: 10 90 10 14; -fx-line-spacing: 2px; }
+.md-code-tools { -fx-padding: 3 4 3 8; -fx-background-color: -gimbal-surface; -fx-background-radius: 4; }
+.md-cell { -fx-padding: 7 12 7 12; -fx-border-color: transparent transparent -gimbal-border transparent; }
+.md-head { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent -gimbal-border transparent; }
 .md-head .md-text { -fx-font-weight: bold; }
 
 .pdf-pages { -fx-padding: 14 0 30 0; }

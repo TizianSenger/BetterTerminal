@@ -141,9 +141,33 @@ public final class DocsTour extends Tour {
             window.unsplit();
             app.commands.run("problems.toggle");
             app.commands.run("settings.open");
-            ((dev.gimbal.settings.SettingsTab) window.activeTabProperty().get()).select("Shortcuts");
+            settings("Shortcuts");
         });
-        step(3, "companion", () -> ((dev.gimbal.settings.SettingsTab) window.activeTabProperty().get()).select("Companion"));
+        step(2, "einstellungen-terminal", () -> settings("Terminal"));
+        step(2, "x-terminal-anders", () -> app.settings.update(s -> {
+            s.terminal.fontSize = 22;
+            s.terminal.lineHeight = 1.4;
+            s.terminal.cursorStyle = dev.gimbal.core.Settings.CursorStyle.BLOCK;
+            s.terminal.blocks = false;
+        }));
+        step(2, "x-terminal-riesig", () -> app.settings.update(s -> {
+            s.terminal.fontSize = 32;
+            s.terminal.lineHeight = 1.8;
+            s.terminal.blocks = true;
+        }));
+        step(2, "einstellungen-editor", () -> {
+            app.settings.update(s -> s.terminal = new dev.gimbal.core.Settings.Terminal());
+            settings("Editor");
+        });
+        step(2, "x-editor-anders", () -> app.settings.update(s -> {
+            s.editor.wordWrap = true;
+            s.editor.tabSize = 8;
+            s.editor.insertSpaces = false;
+        }));
+        step(3, "companion", () -> {
+            app.settings.update(s -> s.editor = new dev.gimbal.core.Settings.Editor());
+            settings("Companion");
+        });
         step(4, "startseite", () -> {
             for (String[] p : new String[][]{{"blog", "package.json", "{}"}, {"wetter-api", "go.mod", "module wetter"}}) {
                 write(repo.resolveSibling(p[0]).resolve(p[1]), p[2]);
@@ -201,5 +225,9 @@ public final class DocsTour extends Tour {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private void settings(String page) {
+        ((dev.gimbal.settings.SettingsTab) window.activeTabProperty().get()).select(page);
     }
 }

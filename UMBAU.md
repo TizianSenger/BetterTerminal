@@ -8,16 +8,54 @@ Zuletzt aktualisiert am 17.12.2026
 
 ## 1. Plan und Stand
 
-**Gerade in Arbeit:** nichts. Der Umbau samt Nacharbeiten (Schritte 1 bis 8, 10, 13 und 14) ist fertig und gepusht.
-**Ich warte auf:** deine nächste Aufgabe und die Entscheidung zum Roboter-Ordner (Abschnitt 6).
+**Hier morgen weitermachen:** zuerst Schritt 18 (Markdown) fertig prüfen, dann 19 (Widgets), dann 20 (untere Leiste).
 
-### Als Nächstes
+### Auftrag vom 17.12.2026, noch offen
+
+| # | Dein Wunsch | Stand | Was noch fehlt |
+|---|---|---|---|
+| 18 | **Markdown-Vorschau besser**, vor allem die Tabellenspalten | 🔶 Code fertig, ungeprüft | Tests schreiben, Bilder ansehen, Feinschliff |
+| 19 | **Wetter nach oben** an die markierte Stelle (über die Projekte). **Widgets frei platzieren** und einzeln in der Größe ziehen | ⏳ geplant, kein Code | alles, Plan steht unten |
+| 20 | **„Git-Leiste“ ausblenden oder minimieren** | ⏳ geplant, kein Code | alles, Plan steht unten |
+| 21 | Abschluss für 15 bis 20 | ⏳ offen | volle Testsuite, Qualitätsprüfung, Doku, Bilder, Paket `dist\Gimbal` neu bauen |
+
+### Heute gebaut
+
+| # | Dein Wunsch | Stand |
+|---|---|---|
+| 15 | **Reset to defaults** in den Einstellungen | ✅ gebaut, Tests grün. Knopf unten links in den Einstellungen, mit Rückfrage. Aufgaben, Startseite, Projektfarben, vertraute Projekte und Wetterort bleiben. Der alte Stand liegt danach als `settings.json.before-reset` daneben |
+| 16 | **Schöneres Rechtsklick-Menü** am Companion | ✅ gebaut, Tests grün. Eigenes Menü in den Farben des Themes: Farbe, Größe, nicht stören, Bewegungen vorführen, Einstellungen, ausblenden |
+| 17 | **Vorschau bei Terminal und Editor** in den Einstellungen | ✅ gebaut, auf Bildern geprüft. Im Editor-Beispiel kann man tippen |
+| – | Nebenbei gefunden: Tabulatoren waren im Editor immer 4 Zeichen breit, egal was eingestellt war | ✅ behoben |
+| – | Nebenbei gefunden: Die Pfadleiste im Explorer schnitt den aktuellen Ordner ab (Test `explorerPathShowsTheCurrentFolder` war auch ohne die neuen Änderungen rot) | ✅ behoben (`files/EndPane`), Test wieder grün |
+
+### Einzelheiten zu den offenen Schritten
+
+**18 Markdown.** Neu sind `editor/MarkdownTable`, `MarkdownFlow` und `WideBox`, `MarkdownView` ist umgebaut.
+- Enthalten: Spaltenbreiten nach Inhalt ohne zerrissene Wörter, hinterlegter Code im Text, farbige Hinweise (`> [!NOTE]`), anklickbare blanke Adressen, YAML-Kopf, Bilder aus `<img>`, Sprache am Codeblock, Bilder in Tabellen passen sich an. Beim Tippen wird nur Geändertes neu gebaut, und die Vorschau scrollt mit dem Quelltext mit.
+- Noch prüfen: diese Datei und README.md in der Vorschau ansehen (breit, schmal, helles Theme), `MarkdownTable.widths`, `frontMatter` und Hinweise mit Tests absichern, Mitscrollen von Hand ausprobieren.
+
+**19 Widgets.** Heute speichert die Startseite nur die Reihenfolge, deshalb geht frei platzieren nicht. Plan:
+- `Settings.Tile` bekommt `column` und `row`. Ziehen setzt ein Widget auf ein Rasterfeld, andere weichen nach unten aus, Lücken sind erlaubt. Beim Ziehen zeigt ein Umriss das Ziel.
+- Aus `home/Overview` wird ein normales Widget **Projects**; „Recent files“ übernimmt das vorhandene Widget **Files**.
+- Neue Anordnung: Wetter 4×2 und Uhr 2×2 oben, darunter Projekte 4×3 und Dateien 2×3, dann der Rest. Deine gespeicherte Anordnung wird übernommen (Einstellungen Version 6).
+- **Customize** wandert nach oben neben das Datum. Das kleine Wetter dort verschwindet, wenn das Wetter-Widget zu sehen ist. Die Seite darf breiter werden als 1180 Pixel.
+- Passt die Anordnung nicht in ein schmales Fenster, wird sie nur für die Anzeige umgebrochen, die Plätze bleiben gespeichert.
+- Anpassen: `DashboardTest`, `CoreTest` (Migration), Schritt `43a` in `UiTour`, docs/startseite.md.
+
+**20 Leiste.** Ich verstehe darunter die Leiste unten mit Ordner, Branch, Run, Build und Test. Plan: ein Knopf in der Leiste klappt sie zu einem schmalen Streifen ein, ein Klick darauf holt sie zurück; dazu ein Befehl und ein Schalter unter **Appearance**.
+- **Frage an dich:** Meinst du diese untere Leiste oder das Git-Panel rechts? Das rechte Panel lässt sich schon mit `Ctrl+Shift+G` oder einem Klick auf den Branch aus- und einblenden. Es bekommt zusätzlich einen Schließen-Knopf.
+
+**21 Abschluss.** In docs/einstellungen.md (Reset, Vorschauen), companion.md (neues Menü), editor.md (Markdown) und startseite.md nachtragen. `dist\Gimbal` ist noch der Stand von `1bb1df7`, die Änderungen von heute sind darin **nicht** enthalten.
+
+### Danach, nicht dringend
 
 | # | Schritt | Stand | Aufwand | Warum |
 |---|---|---|---|---|
 | 9 | **Kacheln aussagekräftiger:** letzter Lauf fehlgeschlagen, Branch | ⏳ offen | klein | war im Konzept vorgesehen, fehlt noch |
 | 11 | **Blöcke in WSL** | ⏳ offen | mittel | dort meldet die Shell noch nichts |
 | 12 | **Tabs in der Windows-Titelleiste** | ⏳ offen | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
+| – | **Ordner `gimbalModel3d`:** alte Version 1 (48 MB) aus GitHub nehmen und `gimbal2` hochladen? | ❓ deine Entscheidung | klein | `gimbal2` liegt nur auf deinem Rechner |
 
 ### Erledigt
 
@@ -37,9 +75,9 @@ Zuletzt aktualisiert am 17.12.2026
 | 10 | Reste aus dem Review: kurzer Prompt, beschriftete Run-Knöpfe, Seitenleisten machen früher Platz | ✅ fertig | `b0c1d7a` |
 | 8 | Offene Tabs je Projekt nach dem Neustart wiederherstellen | ✅ fertig | `160538e` |
 | 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | `160538e` |
-| 14 | **Companion:** der Roboter lebt auf dem Desktop und spiegelt die Arbeit | ✅ fertig | siehe Protokoll |
+| 14 | **Companion:** der Roboter lebt auf dem Desktop und spiegelt die Arbeit | ✅ fertig | `1bb1df7` |
 
-**Prüfstand:** Die volle Testsuite mit allen Sprachservern läuft mit 200 Tests ohne Fehler und ohne übersprungene. PMD, CPD und SpotBugs melden nichts. Der komplette Offline-Test vom USB-Stick wurde nach dem Umbau nicht wiederholt.
+**Prüfstand:** Nach den Änderungen von heute liefen die 49 Tests der betroffenen Klassen ohne Fehler. Die volle Testsuite mit allen Sprachservern (zuletzt 200 Tests ohne Fehler, Stand `1bb1df7`) sowie PMD, CPD und SpotBugs wurden danach **noch nicht** wiederholt. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
 
 ### Vorher und nachher
 

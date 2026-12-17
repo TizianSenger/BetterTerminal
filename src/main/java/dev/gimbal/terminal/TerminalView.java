@@ -506,10 +506,9 @@ public final class TerminalView extends Region {
         if (!show) return;
 
         CursorStyle style = cursorStyle();
-        cursorNode.setWidth(style == CursorStyle.BAR ? 2 : painter.cellWidth());
-        cursorNode.setHeight(style == CursorStyle.UNDERLINE ? 2 : painter.cellHeight());
+        painter.shape(cursorNode, style);
         double x = painter.x(col);
-        double y = PAD + row * painter.cellHeight() + (style == CursorStyle.UNDERLINE ? painter.cellHeight() - 2 : 0);
+        double y = painter.cursorY(row, style);
         if (Double.compare(x, cursorX) == 0 && Double.compare(y, cursorY) == 0 && wasVisible) return;
         boolean sameRow = Double.compare(y, cursorY) == 0;
         cursorX = x;
@@ -527,16 +526,22 @@ public final class TerminalView extends Region {
     }
 
     private void restartBlink() {
+        blink(blink, cursorNode, cursorStyle(), isFocused() && settings.terminal.cursorBlink && getScene() != null);
+        if (!isFocused()) cursorNode.setOpacity(0.3);
+    }
+
+    /** Laesst den Cursor blinken oder zeigt ihn ruhig an. */
+    static void blink(Timeline blink, Rectangle cursor, CursorStyle style, boolean blinking) {
         blink.stop();
-        double on = cursorStyle() == CursorStyle.BLOCK ? 0.55 : 1;
-        cursorNode.setOpacity(isFocused() ? on : 0.3);
-        if (!isFocused() || !settings.terminal.cursorBlink || getScene() == null) return;
+        double on = style == CursorStyle.BLOCK ? 0.55 : 1;
+        cursor.setOpacity(on);
+        if (!blinking) return;
         blink.getKeyFrames().setAll(
-                new KeyFrame(Duration.ZERO, new KeyValue(cursorNode.opacityProperty(), on)),
-                new KeyFrame(Duration.millis(550), new KeyValue(cursorNode.opacityProperty(), on)),
-                new KeyFrame(Duration.millis(650), new KeyValue(cursorNode.opacityProperty(), 0)),
-                new KeyFrame(Duration.millis(1050), new KeyValue(cursorNode.opacityProperty(), 0)),
-                new KeyFrame(Duration.millis(1150), new KeyValue(cursorNode.opacityProperty(), on)));
+                new KeyFrame(Duration.ZERO, new KeyValue(cursor.opacityProperty(), on)),
+                new KeyFrame(Duration.millis(550), new KeyValue(cursor.opacityProperty(), on)),
+                new KeyFrame(Duration.millis(650), new KeyValue(cursor.opacityProperty(), 0)),
+                new KeyFrame(Duration.millis(1050), new KeyValue(cursor.opacityProperty(), 0)),
+                new KeyFrame(Duration.millis(1150), new KeyValue(cursor.opacityProperty(), on)));
         blink.setCycleCount(Animation.INDEFINITE);
         blink.play();
     }

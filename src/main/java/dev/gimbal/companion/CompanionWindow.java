@@ -1,12 +1,9 @@
 package dev.gimbal.companion;
 
 import javax.swing.BorderFactory;
-import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JMenu;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JWindow;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -129,6 +126,9 @@ final class CompanionWindow {
     private boolean looking;
     private long lastTick;
     private Color color = new Color(0xff5a26);
+    private CompanionMenu menu;
+    private CompanionMenu.Look look = CompanionMenu.Look.PLAIN;
+    private String colorName = CompanionColors.STANDARD;
     private boolean music;
     private double level;
     private boolean strolls = true;
@@ -166,18 +166,13 @@ final class CompanionWindow {
         window.setSize(size, size);
         view.addMouseWheelListener(e -> {
             if (flying || rolling) return;
-            Monitor here = monitor();
-            int wanted = clampSize(size - (int) Math.signum(e.getPreciseWheelRotation()) * 12);
-            Map<String, Integer> changed = new HashMap<>(sizes);
-            changed.put(here.key, wanted);
-            sizes = changed;
-            resize(wanted);
-            touch();
-            host.resized(here.key, wanted);
+            sizeHere(size - (int) Math.signum(e.getPreciseWheelRotation()) * 12);
+            if (menu != null) menu.refresh();
         });
         buildBubble();
         MouseAdapter m = new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
+                closeMenu();
                 if (popup(e) || !SwingUtilities.isLeftMouseButton(e)) return;
                 grab = e.getPoint();
                 drag.clear();
@@ -245,6 +240,18 @@ final class CompanionWindow {
         return Math.max(MIN_SIZE, Math.min(MAX_SIZE, wanted));
     }
 
+    /** Neue Groesse fuer den Monitor, auf dem er steht. */
+    private void sizeHere(int pixels) {
+        Monitor here = monitor();
+        int wanted = clampSize(pixels);
+        Map<String, Integer> changed = new HashMap<>(sizes);
+        changed.put(here.key, wanted);
+        sizes = changed;
+        resize(wanted);
+        touch();
+        host.resized(here.key, wanted);
+    }
+
     private int sizeOn(Monitor m) {
         return clampSize(sizes.getOrDefault(m.key, normalSize));
     }
@@ -266,6 +273,7 @@ final class CompanionWindow {
             if (suspended == on) return;
             suspended = on;
             if (on) bubble.setVisible(false);
+            if (on) closeMenu();
             if (!timer.isRunning()) return;
             window.setVisible(!on);
             if (!on && notice != null) bubble.setVisible(true);
@@ -273,12 +281,12 @@ final class CompanionWindow {
     }
 
     public void hide() {
-        onEdt(() -> { timer.stop(); bubble.setVisible(false); window.setVisible(false); });
+        onEdt(() -> { timer.stop(); closeMenu(); bubble.setVisible(false); window.setVisible(false); });
     }
 
     /** Beim Beenden der IDE aufrufen. */
     public void dispose() {
-        onEdt(() -> { timer.stop(); bubble.dispose(); window.dispose(); painter.shutdown(); });
+        onEdt(() -> { timer.stop(); closeMenu(); bubble.dispose(); window.dispose(); painter.shutdown(); });
     }
 
     // ---------------------------------------------------------------- Ereignisse aus der IDE
@@ -373,6 +381,15 @@ final class CompanionWindow {
     }
 
     public void setColor(Color c) { Objects.requireNonNull(c); onEdt(() -> color = c); }
+
+    /** Farben des Menues. @param chosen gewaehlte Gehaeusefarbe, wie sie in den Einstellungen steht */
+    public void setLook(CompanionMenu.Look colors, String chosen) {
+        onEdt(() -> {
+            look = colors;
+            colorName = chosen;
+            if (menu != null) menu.refresh();
+        });
+    }
 
     /** Kopfhoerer auf und mitwippen. @param loudness 0 bis 1 */
     public void setMusic(boolean on, double loudness) {
@@ -498,7 +515,7 @@ final class CompanionWindow {
         if (gesture != null && gesture != State.ROLL && (gestureLeft -= dt) <= 0) endGesture();
         if (notice != null && (noticeLeft -= dt) <= 0) { hideBubble(); if (gesture == State.WAVE) endGesture(); }
         if (notice == null && onArrive == null && !waiting.isEmpty() && gesture == null) nextNotice();
-        if (activity == State.IDLE && gesture == null && grab == null && !focusMode && !music) {
+        if (activity == State.IDLE && gesture == null && grab == null && menu == null && !focusMode && !music) {
             if (strolls && notice == null && !suspended && (untilStroll -= dt) <= 0) {
                 untilStroll = STROLL_MIN_S + ThreadLocalRandom.current().nextDouble() * (STROLL_MAX_S - STROLL_MIN_S);
                 // Wer irgendwo abgesetzt wurde, bleibt dort; nur am Boden wird spaziert
@@ -822,26 +839,62 @@ final class CompanionWindow {
 
     private boolean popup(MouseEvent e) {
         if (!e.isPopupTrigger()) return false;
-        JPopupMenu m = new JPopupMenu();
-        JCheckBoxMenuItem focus = new JCheckBoxMenuItem("Do not disturb", focusMode);
-        focus.addActionListener(a -> setFocusMode(focus.isSelected()));
-        m.add(focus);
-        JMenu colors = new JMenu("Color");
-        for (Map.Entry<String, String> c : CompanionColors.PRESETS.entrySet()) {
-            colors.add(c.getKey()).addActionListener(a -> host.colorChosen(c.getValue()));
-        }
-        m.add(colors);
-        JMenu demo = new JMenu("Show me");
-        for (State s : State.values()) {
-            String name = s.name().charAt(0) + s.name().substring(1).toLowerCase(Locale.ROOT);
-            demo.add(name).addActionListener(a -> setState(s));
-        }
-        m.add(demo);
-        m.addSeparator();
-        m.add("Settings …").addActionListener(a -> host.openSettings());
-        m.add("Hide").addActionListener(a -> host.hidden());
-        m.show(e.getComponent(), e.getX(), e.getY());
+        openMenu();
         return true;
+    }
+
+    void openMenu() {
+        closeMenu();
+        touch();
+        flying = rolling = false;
+        onArrive = null;
+        if (gesture == State.ROLL) endGesture();
+        menu = new CompanionMenu(new MenuRobot(), translucent());
+        menu.show(window.getBounds(), workArea());
+    }
+
+    private void closeMenu() {
+        if (menu != null) menu.close();
+    }
+
+    CompanionMenu menu() { return menu; }
+
+    /** Verbindet das Menue mit der Figur. */
+    private final class MenuRobot implements CompanionMenu.Robot {
+        private final State before = activity;
+        private State demo;
+
+        @Override public CompanionMenu.Look look() { return look; }
+        @Override public String color() { return colorName; }
+        @Override public void chooseColor(String chosen) { host.colorChosen(chosen); }
+        @Override public int size() { return size; }
+        @Override public void changeSize(int by) { sizeHere(size + by); }
+        @Override public boolean quiet() { return focusMode; }
+        @Override public void setQuiet(boolean on) { setFocusMode(on); }
+        @Override public void openSettings() { host.openSettings(); }
+        @Override public void hide() { host.hidden(); }
+
+        @Override
+        public String nextMove() {
+            State[] all = State.values();
+            do {
+                demo = all[demo == null ? 0 : (demo.ordinal() + 1) % all.length];
+            } while (demo == State.IDLE || demo == State.ROLL); // beim Rollen liefe er dem Menue davon
+            gesture = null;
+            setState(demo);
+            return switch (demo) {
+                case OK -> "Happy";
+                case ERROR -> "Startled";
+                default -> demo.name().charAt(0) + demo.name().substring(1).toLowerCase(Locale.ROOT);
+            };
+        }
+
+        /** Eine vorgefuehrte Taetigkeit endet mit dem Menue, sonst schraubte er ewig weiter. */
+        @Override
+        public void closed() {
+            menu = null;
+            if (demo != null && activity == demo) activity = before;
+        }
     }
 
     private static void overlay(JWindow w) {
