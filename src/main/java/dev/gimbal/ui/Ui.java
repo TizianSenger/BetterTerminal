@@ -124,16 +124,17 @@ public final class Ui {
         both.play();
     }
 
-    /** Wert animieren; ohne Animationen sofort setzen. */
-    public static <T> void animate(WritableValue<T> target, T to, double millis, Runnable onDone) {
+    /** Wert animieren; ohne Animationen sofort setzen. @return haelt die Animation an */
+    public static <T> Runnable animate(WritableValue<T> target, T to, double millis, Runnable onDone) {
         if (!animations) {
             target.setValue(to);
             if (onDone != null) onDone.run();
-            return;
+            return () -> { };
         }
         Timeline t = new Timeline(new KeyFrame(Duration.millis(millis),
                 new KeyValue(target, to, Interpolator.SPLINE(0.16, 1, 0.3, 1))));
         if (onDone != null) t.setOnFinished(e -> onDone.run());
         t.play();
+        return t::stop;
     }
 }

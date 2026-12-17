@@ -3,6 +3,7 @@ package dev.gimbal.ui;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.git.GitStatus;
 import javafx.geometry.Pos;
+import dev.gimbal.run.RunBar;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.layout.HBox;
@@ -21,7 +22,10 @@ final class Horizon extends HBox {
     private final Button branch = new Button();
     private final StackPane tabStatus = new StackPane();
 
-    Horizon(AppContext app, Node runControls) {
+    /** Ab dieser Breite ist neben Ort und Editor-Angaben Platz fuer beschriftete Knoepfe. */
+    private static final double LABELS = 900;
+
+    Horizon(AppContext app, RunBar runControls) {
         super(4);
         this.app = app;
         getStyleClass().add("horizon");
@@ -38,6 +42,7 @@ final class Horizon extends HBox {
         branch.setOnAction(e -> app.commands.run("git.panel"));
         tabStatus.setAlignment(Pos.CENTER_RIGHT);
         tabStatus.setMinWidth(0);
+        widthProperty().addListener((o, a, b) -> runControls.showLabels(b.doubleValue() >= LABELS));
         getChildren().addAll(place, branch, runControls, Ui.spacer(), tabStatus);
         app.git.statusProperty().addListener((o, a, s) -> showBranch(s));
         showBranch(app.git.status());

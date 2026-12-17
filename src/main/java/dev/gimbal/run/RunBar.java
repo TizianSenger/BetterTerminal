@@ -51,6 +51,13 @@ public final class RunBar extends HBox {
         update();
     }
 
+    /** Mit genug Platz stehen Worte neben den Symbolen. */
+    public void showLabels(boolean on) {
+        run.setText(on ? "Run" : "");
+        build.setText(on ? "Build" : "");
+        test.setText(on ? "Test" : "");
+    }
+
     private void update() {
         Project p = runner.projectProperty().get();
         FileRun f = runner.fileProperty().get();

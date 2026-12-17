@@ -331,8 +331,10 @@ class AppTest {
             stage.setWidth(1400);
         });
         Fx.await("beide Leisten", 5, () -> width(".explorer") && width(".git-panel"));
-        Fx.run(() -> stage.setWidth(640));
+        Fx.run(() -> stage.setWidth(1000));
         Fx.await("hoechstens eine Leiste", 5, () -> !(width(".explorer") && width(".git-panel")));
+        Fx.run(() -> stage.setWidth(760));
+        Fx.await("nur noch der Inhalt", 5, () -> !width(".explorer") && !width(".git-panel"));
         Fx.run(() -> stage.setWidth(1400));
         Fx.await("wieder beide", 5, () -> width(".explorer") && width(".git-panel"));
         Fx.run(() -> app.settings.update(s -> s.files.gitPanelVisible = false));

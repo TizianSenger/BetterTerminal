@@ -22,6 +22,7 @@ final class SlidePanel extends Region {
     private double wanted;
     private double limit = Double.MAX_VALUE;
     private boolean open;
+    private Runnable stopSliding = () -> { };
 
     SlidePanel(Region content, Edge edge, double min, double size, DoubleConsumer onResized) {
         this.content = content;
@@ -69,7 +70,8 @@ final class SlidePanel extends Region {
     void setOpen(boolean open, boolean animate) {
         if (this.open == open) return;
         this.open = open;
-        if (animate) Ui.animate(shown, (Number) (open ? size() : 0.0), 160, null);
+        stopSliding.run(); // sonst gleitet die Leiste weiter auf, obwohl sie gerade zugeht
+        if (animate) stopSliding = Ui.animate(shown, (Number) (open ? size() : 0.0), 160, null);
         else shown.set(open ? size() : 0);
     }
 

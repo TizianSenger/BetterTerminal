@@ -484,3 +484,5 @@
 .button.starter { -fx-font-size: 12px; -fx-padding: 4 10 4 8; }
 .starter .ikonli-font-icon { -fx-icon-size: 12; }
 .empty-title { -fx-padding: 10 0 0 0; -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 14px; }
+.horizon .run-bar .icon-button { -fx-font-size: 12px; -fx-text-fill: -gimbal-muted; -fx-graphic-text-gap: 5; }
+.horizon .run-bar .icon-button:hover { -fx-text-fill: -gimbal-text; }

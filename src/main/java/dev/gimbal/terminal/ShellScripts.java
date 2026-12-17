@@ -10,7 +10,8 @@ final class ShellScripts {
     /**
      * Umhuellt die vorhandene prompt-Funktion. Nur der unveraenderte Standard-Prompt bekommt die Git-Infos;
      * eigene Prompts (oh-my-posh, posh-git ...) bleiben, wie sie sind. Ohne doppelte Anfuehrungszeichen,
-     * weil der Text als Argument uebergeben wird.
+     * weil der Text als Argument uebergeben wird. Passt die Zeile nicht ins Fenster, faellt der Pfad vorn weg;
+     * den ganzen zeigt die Leiste unten.
      */
     static final String POWERSHELL = String.join(" ",
             "$global:__GimbalPrompt = $function:prompt;",
@@ -31,7 +32,15 @@ final class ShellScripts {
             "$dir = $executionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath;",
             "if ($env:GIMBAL_PROMPT_PORT -and $text -match '^PS (.*?)(>+) ?$') {",
             "$path = $Matches[1]; $end = $Matches[2]; $git = __GimbalGit $dir;",
-            "if ($git) { $text = 'PS ' + $path + ' ' + $git + [char]10 + $end + ' ' }",
+            "$wide = $Host.UI.RawUI.WindowSize.Width; $mark = [string][char]0x2026 + '\\';",
+            // Ohne Git-Infos steht die Eingabe in derselben Zeile und braucht auch Platz
+            "$room = if ($git) { $wide - 5 - ($git -replace ([char]27 + '\\[[0-9;]*m'), '').Length } else { [int]($wide / 2) };",
+            "if ($wide -gt 0 -and $path.Length -gt $room) {",
+            "$rest = $path;",
+            "while ($rest.Length + 2 -gt $room -and $rest.IndexOf('\\') -ge 0) { $rest = $rest.Substring($rest.IndexOf('\\') + 1) }",
+            "if ($rest -and $rest -ne $path) { $path = $mark + $rest }",
+            "};",
+            "$text = if ($git) { 'PS ' + $path + ' ' + $git + [char]10 + $end + ' ' } else { 'PS ' + $path + $end + ' ' }",
             "}",
             "$global:LASTEXITCODE = $code;",
             "('{0}]1341;gimbal-prompt;{1};{2}{3}' -f [char]27, $st, $dir, [char]7) + $text",
@@ -50,6 +59,13 @@ final class ShellScripts {
             "printf '%s\\t%s\\t%s\\n' \"$GIMBAL_PROMPT_TOKEN\" \"$__gimbal_branch\" \"$__gimbal_dir\" >&9",
             "IFS= read -r -t 1 GIMBAL_GIT <&9",
             "exec 9>&-",
+            "fi",
+            // Lange Pfade kuerzt Bash selbst; eine eigene Einstellung des Nutzers bleibt
+            "if [ -z \"$PROMPT_DIRTRIM\" ] || [ -n \"$__gimbal_trim\" ]; then",
+            "__gimbal_plain=$GIMBAL_GIT",
+            "while [[ $__gimbal_plain =~ $'\\e'\\[[0-9\\;]*m ]]; do __gimbal_plain=\"${__gimbal_plain/\"${BASH_REMATCH[0]}\"/}\"; done",
+            "__gimbal_trim=1",
+            "if (( ${#PWD} + ${#__gimbal_plain} + 45 > ${COLUMNS:-80} )); then PROMPT_DIRTRIM=2; else PROMPT_DIRTRIM=0; fi",
             "fi",
             "case \"$PS1\" in",
             "*GIMBAL_GIT*) ;;",

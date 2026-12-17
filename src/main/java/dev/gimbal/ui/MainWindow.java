@@ -72,7 +72,7 @@ import java.util.function.Function;
  */
 public final class MainWindow extends StackPane implements Workspace {
     /** So viel Breite soll dem Inhalt neben den Seitenleisten mindestens bleiben. */
-    private static final double MIN_CONTENT = 420;
+    private static final double MIN_CONTENT = 600;
 
     private enum Left { EXPLORER, SEARCH }
 

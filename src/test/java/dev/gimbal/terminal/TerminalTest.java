@@ -69,6 +69,29 @@ class TerminalTest {
                 .map(p -> DynamicTest.dynamicTest(p.name(), () -> drive(p, dir.toRealPath(), target.toRealPath())));
     }
 
+    @TestFactory
+    Stream<DynamicTest> longPathsKeepThePromptOnOneLine(@TempDir Path dir) throws Exception {
+        Path deep = Files.createDirectories(dir.resolve("ein-ziemlich-langer-ordner/noch-ein-ziemlich-langer-ordner/ziel"));
+        ShellRegistry shells = new ShellRegistry();
+        shells.detect();
+        return shells.all().stream().filter(p -> p.kind() == Kind.POWERSHELL || p.kind() == Kind.BASH)
+                .map(p -> DynamicTest.dynamicTest(p.name(), () -> {
+                    TerminalSession s = onFx(() -> new TerminalSession(p, prompt.environment(), deep.toRealPath(), new TermSize(80, 30), 500, new NoDisplay()));
+                    onFx(() -> {
+                        s.start(c -> { });
+                        return null;
+                    });
+                    await(() -> screen(s).contains("(GIMBALGIT)"), "Prompt");
+                    String line = screen(s).lines().filter(l -> l.contains("ziel")).findFirst().orElseThrow(() -> new AssertionError(screen(s)));
+                    assertTrue(line.contains("(GIMBALGIT)"), "Pfad und Git-Infos in einer Zeile: " + screen(s));
+                    assertTrue(line.contains(p.kind() == Kind.BASH ? "..." : "\u2026\\"), line);
+                    onFx(() -> {
+                        s.close();
+                        return null;
+                    });
+                }));
+    }
+
     /** Was der Prompt-Server zuletzt gefragt wurde. */
     private static volatile String asked = "";
     private static final PromptServer prompt = new PromptServer((dir, branchShown) -> {
