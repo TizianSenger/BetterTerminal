@@ -74,6 +74,7 @@ public final class EditorTab extends FileTab {
 
     private TextFile source;
     private boolean seen;
+    private boolean disposed;
     private int pendingLine;
     private int pendingColumn;
     private int pendingLength;
@@ -184,7 +185,10 @@ public final class EditorTab extends FileTab {
     // ---------------------------------------------------------------- Laden und Speichern
 
     private void load() {
+        boolean again = source != null;
         Async.run(() -> TextFile.load(file()), t -> {
+            // Geschlossen, oder waehrend des Nachladens getippt: Das Getippte zaehlt, beim Speichern kommt eine Rueckfrage
+            if (disposed || again && modifiedProperty().get()) return;
             source = t;
             int caret = Math.min(area.getCaretPosition(), t.text().length());
             area.replaceText(t.text());
@@ -198,8 +202,9 @@ public final class EditorTab extends FileTab {
             if (pendingLine > 0) select(pendingLine, pendingColumn, pendingLength);
             else if (caret == 0) area.showParagraphAtTop(0); // sonst bleibt die Ansicht am Textende stehen
         }, t -> {
+            if (disposed) return;
             app.workspace().toast(file().getFileName() + ": " + Texts.message(t), Tone.ERROR);
-            app.workspace().closeTab(this);
+            if (!again) app.workspace().closeTab(this); // sonst ist sie nur gerade gesperrt, der Text hier bleibt
         });
     }
 
@@ -392,6 +397,11 @@ public final class EditorTab extends FileTab {
         area.moveTo(Math.max(0, Math.min(area.getLength(), caret + shift)));
     }
 
+    /** False, solange der Inhalt noch geladen wird; bis dahin gehen Aenderungen hier verloren. */
+    boolean loaded() {
+        return source != null;
+    }
+
     /** Vor dem Umbenennen der Datei: alles auf die Platte, ohne Rueckfragen. */
     boolean saveForMove() {
         return !modifiedProperty().get() || save();
@@ -486,9 +496,6 @@ public final class EditorTab extends FileTab {
     @Override
     public Node statusBar() { return status; }
 
-
-
-
     @Override
     public void onShown() {
         seen = true;
@@ -504,6 +511,7 @@ public final class EditorTab extends FileTab {
 
     @Override
     public void dispose() {
+        disposed = true;
         unsubscribe.run();
         intelligence.dispose();
         area.dispose();

@@ -1,5 +1,6 @@
 package dev.gimbal.lsp;
 
+import javafx.application.Platform;
 import dev.gimbal.core.PathUtil;
 import dev.gimbal.terminal.SearchPath;
 import com.google.gson.JsonElement;
@@ -47,6 +48,8 @@ public final class LspSession implements LanguageClient {
     private volatile ServerCapabilities capabilities = new ServerCapabilities();
     private volatile State state = State.STARTING;
     private volatile String message = "starting …";
+    private static final long IDLE_MINUTES = 10;
+    private volatile long idleSince = System.nanoTime();
 
     LspSession(ServerSpec spec, Path root, LspService service) {
         this.spec = spec;
@@ -75,6 +78,7 @@ public final class LspSession implements LanguageClient {
             if (state != State.FAILED) fail("exited (code " + p.exitValue() + ")");
         });
         server.initialize(initializeParams()).whenComplete((result, error) -> {
+            if (state == State.FAILED) return; // inzwischen beendet, sonst bliebe die Dateiueberwachung uebrig
             if (error != null) {
                 fail("initialization failed");
                 return;
@@ -264,6 +268,13 @@ public final class LspSession implements LanguageClient {
             versions.remove(file);
             server.getTextDocumentService().didClose(new DidCloseTextDocumentParams(id(file)));
         });
+        if (!versions.isEmpty()) return;
+        idleSince = System.nanoTime();
+        PULLS.schedule(() -> Platform.runLater(() -> service.stopIfIdle(this)), IDLE_MINUTES * 60 + 5, TimeUnit.SECONDS);
+    }
+
+    boolean idle() {
+        return versions.isEmpty() && System.nanoTime() - idleSince >= IDLE_MINUTES * 60_000_000_000L;
     }
 
     /** Dateien, die ausserhalb des Editors entstanden, geaendert oder verschwunden sind. */

@@ -29,11 +29,12 @@ class LanguageServerTest {
     @TempDir(cleanup = CleanupMode.NEVER) // getrennt: Der Java-Server verweigert Projekte, in denen seine eigenen Daten liegen
     Path profile;
     private LspService service;
+    private SettingsStore settings;
 
     @BeforeEach
     void start() throws Exception {
         service = Fx.get(() -> {
-            SettingsStore settings = new SettingsStore(profile.resolve("settings.json"));
+            settings = new SettingsStore(profile.resolve("settings.json"));
             settings.update(s -> s.lsp.trusted.add(dir.toString()));
             return new LspService(settings, profile.resolve("lsp"));
         });
@@ -42,6 +43,22 @@ class LanguageServerTest {
     @AfterEach
     void stop() throws Exception {
         Fx.run(service::shutdown);
+    }
+
+    @Test
+    void switchingOffEndsRunningServers() throws Exception {
+        LanguageCase json = LanguageCase.all().filter(c -> "json".equals(c.language())).findFirst().orElseThrow();
+        json.assumeInstalled(service, dir);
+        Path file = json.write(dir);
+        LspSession session = Fx.get(() -> service.supportFor(file, "json").session());
+        Fx.await("bereit", 60, () -> session.state() == LspSession.State.READY);
+        Fx.run(() -> {
+            service.stopIfIdle(session);
+            assertEquals(1, service.sessions().size(), "eben erst gestartet, also noch nicht untaetig");
+            settings.update(s -> s.lsp.enabled = false);
+            assertTrue(service.sessions().isEmpty());
+        });
+        Fx.await("Prozess weg", 15, session::ended);
     }
 
     @Test

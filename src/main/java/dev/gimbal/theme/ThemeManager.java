@@ -44,6 +44,7 @@ public final class ThemeManager {
     }
 
     public void register(Theme theme) {
+        if (theme == null) throw new IllegalArgumentException("empty theme");
         themes.put(theme.validated().id(), theme);
     }
 

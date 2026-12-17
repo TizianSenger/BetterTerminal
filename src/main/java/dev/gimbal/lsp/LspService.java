@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -52,6 +53,9 @@ public final class LspService {
         java = new JavaServer(base, () -> settings.get().lsp.javaHome);
         register(java.spec());
         new BuiltinServers(base).all().forEach(this::register);
+        settings.onChange(s -> {
+            if (!s.lsp.enabled && !sessions.isEmpty()) restart(); // abgeschaltet: auch die laufenden beenden
+        });
     }
 
     /** Spaeter angemeldete Server haben Vorrang. */
@@ -110,7 +114,13 @@ public final class LspService {
     }
 
     private boolean trusted(Path root) {
-        return settings.get().lsp.trusted.stream().map(Path::of).anyMatch(root::startsWith);
+        return settings.get().lsp.trusted.stream().anyMatch(t -> {
+            try {
+                return root.startsWith(Path.of(t));
+            } catch (InvalidPathException e) {
+                return false; // von Hand eingetragener Unsinn
+            }
+        });
     }
 
     public void trust(Path root) {
@@ -127,6 +137,14 @@ public final class LspService {
     public void shutdown() {
         sessions.values().forEach(LspSession::stop);
         sessions.clear();
+    }
+
+    /** Beendet einen Server, dessen Projekt seit einer Weile keine offene Datei mehr hat. Java belegt sonst bis zu 1 GB. */
+    void stopIfIdle(LspSession s) {
+        if (!s.idle() || !sessions.values().remove(s)) return;
+        s.stop();
+        diagnostics.keySet().removeIf(p -> p.startsWith(s.root()));
+        stateChanged();
     }
 
     public List<LspSession> sessions() {

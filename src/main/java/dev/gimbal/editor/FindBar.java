@@ -140,7 +140,13 @@ final class FindBar extends VBox {
         if (query.getText().isEmpty()) return;
         String text = area.getText();
         String result = pattern().matcher(text).replaceAll(Matcher.quoteReplacement(replacement.getText()));
-        if (!result.equals(text)) area.replaceText(result);
+        if (!result.equals(text)) {
+            int line = area.getCurrentParagraph();
+            int first = area.getVisibleParagraphs().isEmpty() ? line : area.firstVisibleParToAllParIndex();
+            area.replaceText(result);
+            area.moveTo(Math.min(line, area.getParagraphs().size() - 1), 0);
+            area.showParagraphAtTop(Math.min(first, area.getParagraphs().size() - 1)); // sonst springt die Ansicht ans Ende
+        }
         updateCount();
     }
 }

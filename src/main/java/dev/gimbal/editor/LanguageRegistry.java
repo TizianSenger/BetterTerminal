@@ -42,6 +42,7 @@ public final class LanguageRegistry {
 
     /** Wirft {@link IllegalArgumentException}, wenn ein Muster ungueltig ist. */
     public void register(Language l) {
+        if (l == null || l.id() == null || l.name() == null) throw new IllegalArgumentException("id and name are required");
         l.compile();
         languages.add(l);
     }

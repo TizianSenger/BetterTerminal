@@ -54,8 +54,11 @@ record TextFile(String text, Charset charset, byte[] bom, boolean crlf, FileTime
             }
         }
         if (text == null) throw new IOException("The file's character encoding is broken.");
-        boolean crlf = text.contains("\r\n");
-        return new TextFile(text.replace("\r\n", "\n"), charset, bom, crlf, null);
+        String unix = text.replace("\r\n", "\n");
+        // Gemischte Zeilenenden: Es gilt, was ueberwiegt, sonst aendert ein Speichern fast jede Zeile
+        int windows = text.length() - unix.length();
+        boolean crlf = windows * 2L > unix.chars().filter(c -> c == '\n').count();
+        return new TextFile(unix.replace('\r', '\n'), charset, bom, crlf, null);
     }
 
     byte[] encode(String newText) {

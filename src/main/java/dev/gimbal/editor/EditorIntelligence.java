@@ -47,8 +47,10 @@ import org.fxmisc.richtext.model.StyleSpansBuilder;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -129,7 +131,6 @@ final class EditorIntelligence {
 
     // ---------------------------------------------------------------- Verbindung
 
-    /** Nach dem Laden der Datei. */
     /** @param seen false, wenn der Tab noch nie zu sehen war; dann wartet der Sprachserver bis dahin */
     void loaded(boolean seen) {
         loaded = true;
@@ -298,24 +299,28 @@ final class EditorIntelligence {
     }
 
     StyleSpans<Collection<String>> decorate(StyleSpans<Collection<String>> spans) {
-        int length = spans.length();
+        if (markers.isEmpty()) return spans;
+        // Alle Stellen in einem Durchgang: Einzeln ueberlagert wuerden Tausende Warnungen das Tippen anhalten
+        String[] at = new String[spans.length()];
         for (Marker m : markers) {
-            int start = Math.min(m.start, length);
-            int end = Math.min(m.end, length);
-            if (end <= start) continue;
-            StyleSpansBuilder<Collection<String>> b = new StyleSpansBuilder<>();
-            b.add(List.of(), start);
-            b.add(List.of(style(m.diagnostic)), end - start);
-            b.add(List.of(), length - end);
-            spans = spans.overlay(b.create(), (x, y) -> {
-                if (y.isEmpty()) return x;
-                List<String> both = new ArrayList<>(x);
-                both.removeIf(s -> s.startsWith("diag-"));
-                both.addAll(y);
-                return both;
-            });
+            int start = Math.min(m.start, at.length);
+            Arrays.fill(at, start, Math.max(start, Math.min(m.end, at.length)), style(m.diagnostic));
         }
-        return spans;
+        StyleSpansBuilder<Collection<String>> b = new StyleSpansBuilder<>();
+        if (at.length == 0) return spans;
+        int from = 0;
+        while (from < at.length) {
+            int to = from + 1;
+            while (to < at.length && Objects.equals(at[to], at[from])) to++;
+            b.add(at[from] == null ? List.of() : List.of(at[from]), to - from);
+            from = to;
+        }
+        return spans.overlay(b.create(), (x, y) -> {
+            if (y.isEmpty()) return x;
+            List<String> both = new ArrayList<>(x);
+            both.addAll(y);
+            return both;
+        });
     }
 
     private List<Marker> at(int from, int to) {
@@ -662,7 +667,12 @@ final class EditorIntelligence {
 
     private void rename(Position at, String old, String name) {
         if (name.isEmpty() || name.equals(old)) return;
+        String before = area.getText();
         thenOrTell(session.rename(file, at, name), edit -> {
+            if (!area.getText().equals(before)) { // die Stellen des Servers passen nicht mehr zum Text
+                app.workspace().toast("You kept typing, so nothing was renamed. Please try again.", Tone.INFO);
+                return;
+            }
             if (edit == null) {
                 app.workspace().toast("“" + old + "” can't be renamed here.", Tone.INFO);
                 return;

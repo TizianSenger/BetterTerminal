@@ -3,6 +3,7 @@ package dev.gimbal.lsp;
 import java.util.Locale;
 import dev.gimbal.core.Bundle;
 import dev.gimbal.core.Http;
+import dev.gimbal.core.PathUtil;
 import dev.gimbal.terminal.ShellRegistry;
 
 import java.io.IOException;
@@ -96,6 +97,7 @@ public final class JavaServer {
             Files.move(unpacked, home(), StandardCopyOption.ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(archive);
+            PathUtil.deleteTree(unpacked); // nur noch da, wenn etwas schiefging
         }
     }
 
@@ -167,7 +169,8 @@ public final class JavaServer {
 
     private Path launcherJar() throws IOException {
         try (DirectoryStream<Path> s = Files.newDirectoryStream(home().resolve("plugins"), "org.eclipse.equinox.launcher_*.jar")) {
-            return s.iterator().next();
+            for (Path jar : s) return jar;
+            throw new IOException("The Java language server is incomplete");
         }
     }
 

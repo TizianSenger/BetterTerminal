@@ -78,7 +78,7 @@ public final class WorkspaceEdits {
         files++;
         changes += edits.size();
         Optional<EditorTab> open = editor(file);
-        if (open.isPresent()) {
+        if (open.isPresent() && open.get().loaded()) {
             open.get().applyEdits(edits);
             return;
         }

@@ -56,6 +56,11 @@ class TypingAssistTest {
         assertEquals("b\na|\nc", after("a.txt", "a|\nb\nc", t -> t.moveLines(1)));
         assertEquals("a|\nb", after("a.txt", "a|\nb", t -> t.moveLines(-1)));
         assertEquals("a\na|\nb", after("a.txt", "a|\nb", TypingAssist::duplicateLine));
+        assertEquals("c\nd\na\nb|\n", after("a.txt", "|a\nb\nc\nd\n", t -> {
+            t.selectFirstLines(2);
+            t.moveLines(1);
+            t.moveLines(1);
+        }), "beide Zeilen bleiben ausgewaehlt und wandern zusammen");
         assertEquals("a|", after("a.txt", "    a|", t -> t.indent(true)));
     }
 }

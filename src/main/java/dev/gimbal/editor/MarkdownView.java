@@ -2,6 +2,7 @@ package dev.gimbal.editor;
 
 import java.util.Locale;
 import dev.gimbal.core.Async;
+import dev.gimbal.core.PathUtil;
 import dev.gimbal.core.Texts;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ui.Images;
@@ -487,7 +488,8 @@ public final class MarkdownView extends ScrollPane {
     private Path local(String target) {
         if (target.matches("(?i)[a-z][a-z0-9+.-]+:.*") || target.startsWith("//")) return null;
         try {
-            return folder.resolve(decode(target.replaceFirst("[?#].*$", ""))).normalize();
+            Path p = folder.resolve(decode(target.replaceFirst("[?#].*$", ""))).normalize();
+            return PathUtil.otherComputer(p, folder) ? null : p;
         } catch (InvalidPathException e) {
             return null;
         }

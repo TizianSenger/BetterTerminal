@@ -3,6 +3,10 @@ package dev.gimbal.core;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 /** Kleine Helfer fuer Pfade, die auch mit Laufwerkswurzeln wie C:\ zurechtkommen. */
 public final class PathUtil {
@@ -30,6 +34,16 @@ public final class PathUtil {
     public static void createParents(Path file) throws IOException {
         Path parent = file.toAbsolutePath().getParent();
         if (parent != null) Files.createDirectories(parent);
+    }
+
+    /** Loescht einen eigenen Arbeitsordner samt Inhalt; was sich nicht loeschen laesst, bleibt. */
+    public static void deleteTree(Path dir) {
+        if (!Files.isDirectory(dir)) return;
+        try (Stream<Path> files = Files.walk(dir)) {
+            for (Path p : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
+        } catch (IOException e) {
+            Logger.getLogger(PathUtil.class.getName()).log(Level.FINE, "Nicht geloescht: " + dir, e);
+        }
     }
 
     /** Der Ordner selbst, sonst der, in dem die Datei liegt. */

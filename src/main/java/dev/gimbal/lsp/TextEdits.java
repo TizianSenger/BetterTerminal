@@ -73,7 +73,7 @@ public final class TextEdits {
                 boolean braces = source.charAt(i + 1) == '{';
                 int j = i + (braces ? 2 : 1);
                 int digits = j;
-                while (j < source.length() && Character.isDigit(source.charAt(j))) j++;
+                while (j < source.length() && j - digits < 6 && Character.isDigit(source.charAt(j))) j++;
                 if (j == digits) { // Variable wie ${TM_FILENAME}
                     out.append(c);
                     continue;

@@ -256,6 +256,25 @@ class AppTest {
     }
 
     @Test
+    void typedTextSurvivesAChangeFromOutside() throws Exception {
+        Path f = file("streit.txt", "alt");
+        Fx.run(() -> window.openFile(f));
+        Fx.await("geladen", 5, () -> "alt".equals(code().getText()));
+        Files.writeString(f, "von aussen, laenger");
+        Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        Fx.run(() -> {
+            app.commands.run("home.open");
+            window.openFile(f); // laedt jetzt im Hintergrund nach ...
+            code().insertText(0, "getippt "); // ... und gleichzeitig tippt jemand
+        });
+        Thread.sleep(700);
+        Fx.run(() -> {
+            assertEquals("getippt alt", code().getText());
+            code().replaceText("alt"); // wieder unveraendert, damit der Tab ohne Rueckfrage schliesst
+        });
+    }
+
+    @Test
     void showsMarkdownPreview() throws Exception {
         Files.createDirectories(dir.resolve("bilder"));
         Path f = file("lies.md", """

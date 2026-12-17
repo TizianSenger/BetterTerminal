@@ -179,6 +179,11 @@ final class TypingAssist {
         area.moveTo(line + 1, column);
     }
 
+    /** Fuer Tests. */
+    void selectFirstLines(int count) {
+        area.selectRange(0, 0, count - 1, area.getParagraphLength(count - 1));
+    }
+
     void moveLines(int direction) {
         if (!area.isEditable()) return;
         int first = firstSelectedLine();
@@ -187,12 +192,17 @@ final class TypingAssist {
         if (other < 0 || other >= area.getParagraphs().size()) return;
         String moved = area.getText(first, 0, last, area.getParagraphLength(last));
         String neighbour = area.getText(other);
+        boolean selected = area.getSelection().getLength() > 0;
         int column = area.getCaretColumn();
         int line = area.getCurrentParagraph();
         int from = Math.min(first, other);
         int to = Math.max(last, other);
         area.replaceText(from, 0, to, area.getParagraphLength(to),
                 direction < 0 ? moved + "\n" + neighbour : neighbour + "\n" + moved);
-        area.moveTo(line + direction, Math.min(column, area.getParagraphLength(line + direction)));
+        if (selected) { // ausgewaehlt lassen, damit man weiterschieben kann
+            area.selectRange(first + direction, 0, last + direction, area.getParagraphLength(last + direction));
+        } else {
+            area.moveTo(line + direction, Math.min(column, area.getParagraphLength(line + direction)));
+        }
     }
 }

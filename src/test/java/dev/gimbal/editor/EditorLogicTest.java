@@ -80,6 +80,13 @@ class EditorLogicTest {
     }
 
     @Test
+    void mixedLineEndingsFollowTheMajority() throws IOException {
+        assertFalse(TextFile.decode("a\nb\nc\r\nd\n".getBytes(StandardCharsets.UTF_8)).crlf(), "eine Ausreisser-Zeile");
+        assertTrue(TextFile.decode("a\r\nb\r\nc\n".getBytes(StandardCharsets.UTF_8)).crlf());
+        assertEquals("a\nb", TextFile.decode("a\rb".getBytes(StandardCharsets.UTF_8)).text(), "sonst gilt die Datei gleich als geaendert");
+    }
+
+    @Test
     void switchesToUtf8InsteadOfLosingCharacters(@TempDir Path dir) throws IOException {
         Path f = dir.resolve("alt.txt");
         Files.write(f, "Größe".getBytes(Charset.forName("windows-1252")));

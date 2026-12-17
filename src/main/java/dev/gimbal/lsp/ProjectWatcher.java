@@ -27,6 +27,8 @@ final class ProjectWatcher {
     private static final Logger LOG = Logger.getLogger(ProjectWatcher.class.getName());
     private static final Set<String> IGNORED = Set.of(".git", "target", "build", "bin", "out", "node_modules", ".gradle", ".idea");
     private static final int QUIET_MS = 400;
+    /** Spaetestens dann melden, auch wenn ein Programm staendig Dateien schreibt. */
+    private static final long LONGEST_MS = 3000;
 
     private final WatchService service;
 
@@ -55,14 +57,16 @@ final class ProjectWatcher {
     /** Sammelt, bis kurz Ruhe ist: Ein Branch-Wechsel aendert oft hunderte Dateien auf einmal. */
     private void loop(Path root, Consumer<Map<Path, FileChangeType>> onChange) {
         Map<Path, FileChangeType> pending = new LinkedHashMap<>();
+        long since = 0;
         try {
             while (true) {
                 WatchKey key = pending.isEmpty() ? service.take() : service.poll(QUIET_MS, TimeUnit.MILLISECONDS);
-                if (key == null) {
+                if (key == null || !pending.isEmpty() && System.nanoTime() - since > LONGEST_MS * 1_000_000) {
                     onChange.accept(new LinkedHashMap<>(pending));
                     pending.clear();
-                    continue;
+                    if (key == null) continue;
                 }
+                if (pending.isEmpty()) since = System.nanoTime();
                 for (WatchEvent<?> e : key.pollEvents()) {
                     if (!(e.context() instanceof Path relative) || !relevant(relative)) continue;
                     pending.put(root.resolve(relative), e.kind() == StandardWatchEventKinds.ENTRY_CREATE ? FileChangeType.Created
