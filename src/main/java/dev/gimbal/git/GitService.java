@@ -46,6 +46,16 @@ public final class GitService {
         return Optional.empty();
     }
 
+    /** Stand eines Ordners; leer, wenn er kein Repository ist oder Git nicht antwortet, etwa bei fremdem Besitzer. */
+    public static Optional<GitStatus> quietStatus(Path root) {
+        if (!Files.exists(root.resolve(".git"))) return Optional.empty();
+        try {
+            return Optional.of(status(root));
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+    }
+
     public static GitStatus status(Path root) throws IOException {
         // fsmonitor aus: Sonst koennte ein fremdes Repo beim blossen Hineinwechseln ein Programm starten.
         String out = run(root, LOCAL_TIMEOUT, "--no-optional-locks", "-c", "core.fsmonitor=false",

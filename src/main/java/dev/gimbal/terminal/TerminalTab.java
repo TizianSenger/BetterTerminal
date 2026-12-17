@@ -31,6 +31,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -54,6 +55,7 @@ public final class TerminalTab extends GimbalTab {
     private Function<ShellProfile, String> firstCommand;
     private Consumer<Path> onDirectory = p -> {};
     private Runnable onPrompt = () -> {};
+    private BiConsumer<String, Boolean> onRun = (command, success) -> {};
     private long commandMark;
     private boolean fromEditor;
     private boolean started;
@@ -164,6 +166,7 @@ public final class TerminalTab extends GimbalTab {
 
     private void commandFinished(TerminalSession.CommandResult r) {
         String command = view.commandFinished(r, profile.kind() != ShellProfile.Kind.CMD).map(Block::command).orElse("");
+        tellRun(r, command);
         collectErrors(r, command);
         int limit = app.prefs().terminal.notifyAfterSeconds;
         boolean away = !visible || root.getScene() == null || !root.getScene().getWindow().isFocused();
@@ -173,6 +176,13 @@ public final class TerminalTab extends GimbalTab {
                 ? r.duration().toMinutes() + " min " + r.duration().toSecondsPart() + " s" : r.duration().toSeconds() + " s";
         app.workspace().toast(titleProperty().get() + ": command " + (r.exitCode() == 0 ? "finished" : "failed")
                 + " after " + time, r.exitCode() == 0 ? Tone.SUCCESS : Tone.WARNING);
+    }
+
+    /** Nur Laeufe, also Build, Test und was aus der App gestartet wurde. Ein "grep" ohne Treffer ist kein Fehlschlag. */
+    private void tellRun(TerminalSession.CommandResult r, String command) {
+        if (!fromEditor && CommandInsight.taskOf(command) == WorkEvents.Task.OTHER) return;
+        CommandBlocks.State state = CommandBlocks.stateOf(r.exitCode(), profile.kind() != ShellProfile.Kind.CMD);
+        if (state == CommandBlocks.State.OK || state == CommandBlocks.State.FAILED) onRun.accept(command, state == CommandBlocks.State.OK);
     }
 
     private void tellFinished(TerminalSession.CommandResult r, String command, boolean away) {
@@ -261,6 +271,9 @@ public final class TerminalTab extends GimbalTab {
     public TerminalView view() { return view; }
     public void setOnDirectory(Consumer<Path> handler) { onDirectory = handler; }
     public void setOnPrompt(Runnable handler) { onPrompt = handler; }
+
+    /** Meldet jeden fertigen Lauf: Befehl, und ob er geklappt hat. */
+    public void setOnRun(BiConsumer<String, Boolean> handler) { onRun = handler; }
 
     // ---------------------------------------------------------------- Links und Menue
 

@@ -21,12 +21,13 @@ Zuletzt aktualisiert am 17.12.2026
 | 19 | **Wetter nach oben**, **Widgets frei platzieren** und einzeln in der Größe ziehen | ✅ fertig, deine gespeicherte Anordnung wird übernommen |
 | 20 | **„Git-Leiste“ ausblenden oder minimieren** | ✅ beides gelöst: Die untere Leiste klappt zu einem Streifen ein, das Git-Panel rechts hat einen Schließen-Knopf |
 | 21 | Abschluss | ✅ Tests, Qualitätsprüfung, Doku, Bilder, Paket |
+| 9 | **Kacheln aussagekräftiger:** Branch, letzter Lauf fehlgeschlagen | ✅ fertig |
+| – | **Repo aufräumen:** `gimbalModel3d` entfernt | ✅ fertig, `a058c8c` |
 
 ### Danach, nicht dringend
 
 | # | Schritt | Stand | Aufwand | Warum |
 |---|---|---|---|---|
-| 9 | **Kacheln aussagekräftiger:** letzter Lauf fehlgeschlagen, Branch | ⏳ offen | klein | war im Konzept vorgesehen, fehlt noch |
 | 11 | **Blöcke in WSL** | ⏳ offen | mittel | dort meldet die Shell noch nichts |
 | 12 | **Tabs in der Windows-Titelleiste** | ⏳ offen | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
 
@@ -50,7 +51,7 @@ Zuletzt aktualisiert am 17.12.2026
 | 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | `160538e` |
 | 14 | **Companion:** der Roboter lebt auf dem Desktop und spiegelt die Arbeit | ✅ fertig | `1bb1df7` |
 
-**Prüfstand (17.12.2026, nach Schritt 21):** 217 Tests, kein Fehler. 10 davon wurden übersprungen, weil die Werkzeuge für Go, Rust, C/C++ und C# hier nicht installiert sind (`scripts/sprach-werkzeuge.sh` lädt sie, rund 2 GB). PMD, CPD und SpotBugs melden nichts; zwei gewollte Muster stehen begründet in `scripts/quality/spotbugs-exclude.xml`. Der automatische Rundgang läuft ohne Fehler, `dist\Gimbal` ist neu gebaut und startet. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
+**Prüfstand (17.12.2026, nach Schritt 9):** 219 Tests, kein Fehler. 10 davon wurden übersprungen, weil die Werkzeuge für Go, Rust, C/C++ und C# hier nicht installiert sind (`scripts/sprach-werkzeuge.sh` lädt sie, rund 2 GB). PMD, CPD und SpotBugs melden nichts; zwei gewollte Muster stehen begründet in `scripts/quality/spotbugs-exclude.xml`. Der automatische Rundgang läuft ohne Fehler, `dist\Gimbal` ist neu gebaut und startet. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
 
 ### Vorher und nachher
 
@@ -137,7 +138,7 @@ Die erste Fassung hatte ich aus dem Gedächtnis geschrieben. Am 17.12.2026 habe 
 
 Ein Gimbal stabilisiert und hält den Horizont. Daraus folgen drei Merkmale:
 
-1. **Spaces:** Gimbal erkennt Projekte (Git-Repository oder Projektdatei) und ordnet Terminals und Dateien automatisch zu. Links steht eine farbige Kachel pro Projekt, mit Punkten für „Befehl läuft“ und „Ungespeichertes“. Branch und fehlgeschlagene Läufe zeigt die Kachel noch nicht, siehe Schritt 9. Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Mehrere Repositories in einem Fenster, ohne Ordnungsarbeit.
+1. **Spaces:** Gimbal erkennt Projekte (Git-Repository oder Projektdatei) und ordnet Terminals und Dateien automatisch zu. Links steht eine farbige Kachel pro Projekt, mit dem Branch darunter und Punkten für „Befehl läuft“, „letzter Lauf fehlgeschlagen“ und „Ungespeichertes“. Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Mehrere Repositories in einem Fenster, ohne Ordnungsarbeit.
 2. **Command Blocks:** Jeder Befehl im Terminal bekommt einen farbigen Rand (läuft / ✓ / ✗) und die Dauer. Dazu Aktionen (wiederholen, Ausgabe kopieren, zu den Fehlern) und Springen mit `Ctrl+↑/↓`. Die Shell bleibt die echte PowerShell oder Bash.
 3. **Horizon-Leiste:** unten eine Leiste für das ganze Fenster mit Ort, Branch, Projekt samt Run/Build/Test sowie Zeile und Spalte im Editor. Die Tab-Leiste ist nur noch für Tabs da.
 
@@ -191,3 +192,4 @@ Optisch:
   - **Breite:** bis 8 Spalten. Im schmalen Fenster wird nur die Anzeige umgebrochen.
   - Das kleine Wetter oben rechts erscheint nur, wenn das Wetter-Widget fehlt.
 - **17.12.2026, 20:** Untere Leiste ausblendbar: Pfeil ganz rechts, Befehl **View: show or hide bottom bar** (ohne Kürzel, in den Einstellungen belegbar) oder **Settings → Appearance → Bottom bar**. Das Git-Panel hat ein `×`.
+- **17.12.2026, 9:** Unter jeder Projektkachel steht der Branch, auch bei Projekten im Hintergrund (Abfrage alle 20 Sekunden, solange das Fenster vorn ist). Ein roter Punkt heißt: Der letzte Build, Test oder Start schlug fehl. Andere Befehle zählen bewusst nicht, sonst wäre er nach jedem `grep` ohne Treffer rot.

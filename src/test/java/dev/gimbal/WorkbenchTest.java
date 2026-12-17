@@ -117,6 +117,26 @@ class WorkbenchTest {
         });
     }
 
+    @Test
+    void tilesShowTheBranchOfEveryOpenProject() throws Exception {
+        Path one = file("eins/pom.xml", "<project/>");
+        Path two = file("zwei/pom.xml", "<project/>");
+        for (Path p : new Path[]{one, two}) dev.gimbal.git.GitService.init(p.getParent());
+        Files.writeString(two.resolveSibling(".git").resolve("HEAD"), "ref: refs/heads/feature/kasse\n");
+        Fx.run(() -> {
+            window.openFile(two);
+            window.openFile(one);
+        });
+        Fx.await("Branch an beiden Kacheln", 15, () -> window.lookupAll(".space-branch").size() == 2);
+        Fx.run(() -> assertTrue(window.lookupAll(".space-branch").stream()
+                .anyMatch(n -> "kasse".equals(((javafx.scene.control.Label) n).getText())), "auch das Projekt im Hintergrund"));
+        // Wechsel des Branch von aussen im aktiven Projekt
+        Files.writeString(one.resolveSibling(".git").resolve("HEAD"), "ref: refs/heads/neu\n");
+        Fx.run(() -> app.git.refresh());
+        Fx.await("neuer Branch", 10, () -> window.lookupAll(".space-branch").stream()
+                .anyMatch(n -> "neu".equals(((javafx.scene.control.Label) n).getText())));
+    }
+
     private static java.util.List<String> stripTitles() {
         // aus den Labels, nicht aus gezeichnetem Text: frisch aufgebaute Tabs sind noch nicht gezeichnet
         return window.lookupAll(".tab-strip .tab").stream()
@@ -401,6 +421,7 @@ class WorkbenchTest {
             assertEquals("test", window.runner().lastTask().map(ProjectTask::name).orElseThrow());
         });
         Fx.await("Terminal wieder frei", 30, () -> active() instanceof TerminalTab t && t.isIdle());
+        Fx.run(() -> assertEquals(1, window.lookupAll(".space-failed").size(), "die Kachel merkt sich den Fehlschlag"));
 
         // Mit geteilter Ansicht laeuft der Build nebenan, der Editor behaelt den Fokus,
         // auch wenn das Terminal dafuer erst eingeblendet wird
@@ -419,6 +440,7 @@ class WorkbenchTest {
         Fx.await("Build gelaufen", 90, () -> app.lastRun.get() != tested && app.lastRun.get().exitCode() == 0);
         Thread.sleep(500);
         Fx.run(() -> {
+            assertTrue(window.lookupAll(".space-failed").isEmpty(), "der naechste gute Lauf nimmt ihn weg");
             assertInstanceOf(EditorTab.class, active());
             javafx.scene.Node focus = window.getScene().getFocusOwner();
             assertTrue(focus == null || isInside(focus, active().content()), "Tastatur bleibt im Editor: " + focus);

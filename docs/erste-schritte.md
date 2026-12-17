@@ -30,7 +30,8 @@ Gimbal ordnet Terminals und Dateien von selbst nach Projekt. Jedes Projekt bekom
 
 - Ein Klick auf eine Kachel wechselt das Projekt, ebenso `Ctrl+Bild ab` und `Ctrl+Bild auf`.
 - Das Haus oben sammelt alles, was zu keinem Projekt gehört.
-- Ein farbiger Punkt an der Kachel heißt: dort läuft ein Befehl. Ein heller Punkt: dort gibt es ungespeicherte Dateien.
+- Unter der Kachel steht der Branch, bei `feature/login` nur `login`. Die Maus darauf zeigt ihn ganz, dazu offene Änderungen und Commits.
+- Punkte an der Kachel: in der Akzentfarbe läuft dort ein Befehl, rot ist der letzte Build, Test oder Start fehlgeschlagen, hell gibt es ungespeicherte Dateien. Der rote verschwindet mit dem nächsten Lauf, der klappt. Ein Rechtsklick führt zum Terminal mit dem Fehler oder blendet den Punkt aus. Läufe in cmd zählen nicht, weil cmd kein Ergebnis meldet.
 - Wechselst du im Terminal mit `cd` in ein anderes Projekt, zieht das Terminal in dessen Space um.
 - Beim nächsten Start sind deine Dateien und Terminals wieder da, jeweils in ihrem Projekt. Terminals beginnen neu in ihrem Ordner, ihre alte Ausgabe ist weg. Musik und Videos öffnet Gimbal nicht wieder. Abschalten: **Settings → Appearance → Reopen tabs**.
 - Ein Rechtsklick auf die Kachel öffnet dort ein Terminal oder schließt alle Tabs des Projekts.

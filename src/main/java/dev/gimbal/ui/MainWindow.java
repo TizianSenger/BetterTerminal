@@ -64,8 +64,10 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -82,6 +84,8 @@ public final class MainWindow extends StackPane implements Workspace {
 
     private enum Left { EXPLORER, SEARCH }
 
+    private record FailedRun(String command, TerminalTab terminal) {}
+
     private final AppContext app;
     private final HostServices host;
     private final ObservableList<GimbalTab> tabs = FXCollections.observableArrayList();
@@ -90,6 +94,9 @@ public final class MainWindow extends StackPane implements Workspace {
     private final Spaces spaces = new Spaces();
     private Path activeSpace = Spaces.HOME;
     private SpaceRail spaceRail;
+    private final SpaceGit spaceGit;
+    /** Projekte, deren letzter Lauf fehlschlug. */
+    private final Map<Path, FailedRun> failedRuns = new HashMap<>();
     private final SimpleObjectProperty<GimbalTab> active = new SimpleObjectProperty<>();
     private final ReadOnlyObjectWrapper<Path> directory = new ReadOnlyObjectWrapper<>();
 
@@ -136,6 +143,7 @@ public final class MainWindow extends StackPane implements Workspace {
         this.app = app;
         this.host = host;
         app.attach(this);
+        spaceGit = new SpaceGit(app.git, this, this::refreshRail);
 
         explorer = new FileExplorer(app);
         search = new SearchPanel(app, this::projectRoot);
@@ -190,7 +198,10 @@ public final class MainWindow extends StackPane implements Workspace {
         active.addListener((o, before, now) -> switchTab(now));
         tabs.addListener((ListChangeListener<GimbalTab>) c -> {
             while (c.next()) {
-                c.getRemoved().forEach(spaces::forget);
+                c.getRemoved().forEach(t -> {
+                    spaces.forget(t);
+                    failedRuns.values().removeIf(run -> run.terminal == t);
+                });
                 for (GimbalTab t : c.getAddedSubList()) {
                     spaces.assign(t);
                     t.modifiedProperty().addListener((x, a, b) -> refreshRail());
@@ -389,6 +400,7 @@ public final class MainWindow extends StackPane implements Workspace {
         if (!spaces.all(tabs).contains(activeSpace)) activeSpace = Spaces.HOME;
         Path shown = activeSpace;
         visible.setPredicate(t -> spaces.shows(t, shown));
+        spaceGit.watch(spaces.all(tabs));
         refreshRail();
     }
 
@@ -398,13 +410,23 @@ public final class MainWindow extends StackPane implements Workspace {
         spaceRail.show(spaces.all(tabs), activeSpace, space -> app.projectColors.of(space, dark), space -> {
             List<GimbalTab> own = tabs.stream().filter(t -> space.equals(spaces.of(t))).toList();
             return new SpaceRail.State(own.size(), own.stream().anyMatch(t -> t.busyProperty().get()),
-                    own.stream().anyMatch(t -> t.modifiedProperty().get()));
+                    own.stream().anyMatch(t -> t.modifiedProperty().get()), spaceGit.of(space).orElse(null),
+                    failedRuns.containsKey(space) ? failedRuns.get(space).command : "");
         });
     }
 
     private ContextMenu spaceMenu(Path space) {
         ContextMenu m = new ContextMenu();
         Path dir = Spaces.HOME.equals(space) ? Path.of(System.getProperty("user.home")) : space;
+        FailedRun failed = failedRuns.get(space);
+        if (failed != null) {
+            m.getItems().add(Ui.menuItem("Show failed “" + Texts.shorten(failed.command, 30) + "”", "fth-alert-circle", () -> bringToFront(failed.terminal)));
+            m.getItems().add(Ui.menuItem("Dismiss", "fth-check", () -> {
+                failedRuns.remove(space);
+                refreshRail();
+            }));
+            m.getItems().add(new SeparatorMenuItem());
+        }
         m.getItems().add(Ui.menuItem("New terminal here", "fth-terminal", () -> openTerminal(null, dir)));
         if (!Spaces.HOME.equals(space)) {
             m.getItems().add(Ui.menuItem("Close all tabs of " + Spaces.name(space), "fth-x", () -> {
@@ -1153,6 +1175,13 @@ public final class MainWindow extends StackPane implements Workspace {
                 if (active.get() == tab) activeSpace = spaces.of(tab);
                 refreshSpaces();
             }
+        });
+        tab.setOnRun((command, success) -> {
+            Path space = spaces.of(tab);
+            if (space == null) return;
+            if (success) failedRuns.remove(space);
+            else failedRuns.put(space, new FailedRun(command, tab));
+            refreshRail();
         });
         tab.setOnPrompt(() -> {
             if (active.get() != tab) return;

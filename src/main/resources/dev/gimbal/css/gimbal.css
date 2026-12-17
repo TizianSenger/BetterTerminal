@@ -471,6 +471,9 @@
 .space-tile.active .space-home-icon { -fx-icon-color: -gimbal-text; }
 .space-marker { -fx-min-width: 3; -fx-max-width: 3; -fx-min-height: 18; -fx-max-height: 18; -fx-background-color: -gimbal-text; -fx-background-radius: 0 2 2 0; }
 .space-running { -fx-fill: -gimbal-accent; -fx-translate-x: 3; -fx-translate-y: -3; }
+.space-failed { -fx-fill: -gimbal-danger; -fx-translate-x: 3; -fx-translate-y: -3; }
+.space-row.with-branch { -fx-min-height: 46; -fx-pref-height: 46; }
+.space-branch { -fx-font-size: 9.5px; -fx-text-fill: -gimbal-muted; -fx-max-width: 42; -fx-alignment: center; }
 .space-unsaved { -fx-fill: -gimbal-text; -fx-translate-x: 3; -fx-translate-y: 3; }
 
 /* Umschalter Dateien / Suche oben in der linken Leiste */

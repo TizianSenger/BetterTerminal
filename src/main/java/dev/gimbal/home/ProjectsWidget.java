@@ -24,8 +24,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -100,17 +98,8 @@ final class ProjectsWidget extends VBox {
         List<Project> found = new ArrayList<>();
         roots.stream().map(r -> new Project(r, null, Math.max(app.history.lastVisit(r), app.recentFiles.lastVisit(r))))
                 .sorted(Comparator.comparingLong(Project::lastVisit).reversed()).limit(MAX_PROJECTS)
-                .forEach(p -> found.add(new Project(p.root, status(p.root), p.lastVisit)));
+                .forEach(p -> found.add(new Project(p.root, GitService.quietStatus(p.root).orElse(null), p.lastVisit)));
         return found;
-    }
-
-    private static GitStatus status(Path root) {
-        if (!Files.exists(root.resolve(".git"))) return null;
-        try {
-            return GitService.status(root);
-        } catch (IOException e) {
-            return null; // z. B. fremder Besitzer: dann eben ohne Stand
-        }
     }
 
     private void show(List<Project> found) {

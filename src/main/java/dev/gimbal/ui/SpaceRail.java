@@ -1,5 +1,8 @@
 package dev.gimbal.ui;
 
+import dev.gimbal.core.Texts;
+import dev.gimbal.git.GitStatus;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -17,11 +20,16 @@ import java.util.function.Function;
 
 /**
  * Die Leiste ganz links: oben eine Kachel je Space (Projekt), unten Werkzeuge. Die Kachel zeigt Kuerzel und Farbe des
- * Projekts, einen Punkt, wenn dort ein Befehl laeuft, und einen Ring, wenn Ungespeichertes darin liegt.
+ * Projekts, darunter den Branch. Punkte sagen, ob dort ein Befehl laeuft, der letzte Lauf fehlschlug oder Ungespeichertes
+ * liegt.
  */
 final class SpaceRail extends VBox {
     /** Was die Kachel ueber ihren Space verraet. */
-    record State(int tabs, boolean running, boolean unsaved) {}
+    /**
+     * @param git    null = kein Repository oder noch nicht bekannt
+     * @param failed Befehl des letzten Laufs, wenn er fehlschlug; sonst leer
+     */
+    record State(int tabs, boolean running, boolean unsaved, GitStatus git, String failed) {}
 
     private final VBox tiles = new VBox(6);
     private final Consumer<Path> onSelect;
@@ -48,6 +56,22 @@ final class SpaceRail extends VBox {
         }
     }
 
+    /** Von "feature/login" zaehlt der letzte Teil, fuer mehr ist unter der Kachel kein Platz. */
+    static String shortBranch(String branch) {
+        return branch.substring(branch.lastIndexOf('/') + 1);
+    }
+
+    /** Etwa "Branch main · 3 changes · 1 to push". */
+    static String describe(GitStatus s) {
+        StringBuilder text = new StringBuilder("Branch ").append(s.branch());
+        if (!s.operation().isEmpty()) text.append(" · ").append(s.operation()).append(" in progress");
+        if (!s.conflicts().isEmpty()) text.append(" · ").append(Texts.count(s.conflicts().size(), "conflict", "conflicts"));
+        text.append(" · ").append(s.changes().isEmpty() ? "clean" : Texts.count(s.changes().size(), "change", "changes"));
+        if (s.localCommits() > 0) text.append(" · ").append(s.localCommits()).append(" to push");
+        if (s.incomingCommits() > 0) text.append(" · ").append(s.incomingCommits()).append(" to pull");
+        return text.toString();
+    }
+
     private Node tile(Path space, boolean active, String color, State s) {
         boolean home = Spaces.HOME.equals(space);
         Node face;
@@ -66,9 +90,9 @@ final class SpaceRail extends VBox {
             box.getStyleClass().add("active");
             box.setStyle(box.getStyle() + "-fx-border-color: " + (home ? "-gimbal-accent" : color) + ";");
         }
-        if (s.running()) {
+        if (s.running() || !s.failed().isEmpty()) {
             Circle dot = new Circle(3.5);
-            dot.getStyleClass().add("space-running");
+            dot.getStyleClass().add(s.running() ? "space-running" : "space-failed");
             StackPane.setAlignment(dot, Pos.TOP_RIGHT);
             box.getChildren().add(dot);
         }
@@ -83,11 +107,23 @@ final class SpaceRail extends VBox {
         marker.setVisible(active);
         StackPane row = new StackPane(box, marker);
         StackPane.setAlignment(marker, Pos.CENTER_LEFT);
+        if (s.git() != null) {
+            Label branch = Ui.label(shortBranch(s.git().branch()), "space-branch");
+            branch.setEllipsisString("…");
+            StackPane.setAlignment(box, Pos.TOP_CENTER);
+            StackPane.setAlignment(branch, Pos.BOTTOM_CENTER);
+            StackPane.setAlignment(marker, Pos.TOP_LEFT);
+            StackPane.setMargin(marker, new Insets(7, 0, 0, 0));
+            row.getChildren().add(branch);
+            row.getStyleClass().add("with-branch");
+        }
         row.getStyleClass().add("space-row");
         String tip = home ? "Home: everything outside a project" : Spaces.name(space) + "\n" + space;
         javafx.scene.control.Tooltip.install(row, Ui.tooltip(tip + "\n" + s.tabs() + (s.tabs() == 1 ? " tab" : " tabs")
-                + (s.running() ? " · a command is running" : "") + (s.unsaved() ? " · unsaved changes" : "")));
-        row.setAccessibleText(Spaces.name(space));
+                + (s.running() ? " · a command is running" : "") + (s.unsaved() ? " · unsaved changes" : "")
+                + (s.git() == null ? "" : "\n" + describe(s.git()))
+                + (s.failed().isEmpty() ? "" : "\nLast run failed: " + Texts.shorten(s.failed(), 60))));
+        row.setAccessibleText(Spaces.name(space) + (s.failed().isEmpty() ? "" : ", last run failed"));
         row.setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.PRIMARY) onSelect.accept(space);
         });
