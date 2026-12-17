@@ -6,6 +6,7 @@ import dev.gimbal.core.Settings.MarkdownMode;
 import dev.gimbal.core.TextChange;
 import dev.gimbal.core.TextFile;
 import dev.gimbal.core.Texts;
+import dev.gimbal.debug.Debugger;
 import dev.gimbal.editor.Drafts.Draft;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
@@ -18,6 +19,7 @@ import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -35,6 +37,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import org.eclipse.lsp4j.TextEdit;
@@ -42,11 +45,14 @@ import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.LineNumberFactory;
 import org.fxmisc.richtext.MultiChangeBuilder;
+import org.fxmisc.richtext.model.PlainTextChange;
+import org.fxmisc.richtext.model.TwoDimensional.Bias;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -62,6 +68,7 @@ import java.util.function.IntFunction;
 public final class EditorTab extends FileTab {
     /** Darueber wird nicht mehr gefaerbt, damit Tippen fluessig bleibt. */
     private static final int HIGHLIGHT_LIMIT = 1_500_000;
+    private static final String EXECUTION = "execution-line";
 
     private final AppContext app;
     private final Language language;
@@ -94,6 +101,9 @@ public final class EditorTab extends FileTab {
     private int pendingColumn;
     private int pendingLength;
     private long highlightRun;
+    private Set<Integer> shownBreakpoints = Set.of();
+    private int executionLine = -1;
+    private final List<Runnable> cleanup = new ArrayList<>();
     private Map<Integer, String> gutterMarks = Map.of();
     // Das eigene Pluszeichen der Bibliothek fuer Eingeklapptes entfaellt, dafuer steht der Pfeil
     private final IntFunction<Node> lineNumbers = LineNumberFactory.get(area, digits -> "%1$" + digits + "s", folded -> false, style -> style);
@@ -141,6 +151,12 @@ public final class EditorTab extends FileTab {
             // Nicht neu starten: Auch wer ohne Pause tippt, bekommt jede Sekunde eine Sicherung
             if (modifiedProperty().get() && draftDelay.getStatus() != Animation.Status.RUNNING) draftDelay.play();
         });
+        area.plainTextChanges().subscribe(this::moveBreakpoints);
+        cleanup.add(app.breakpoints.onChange(this::showBreakpoints));
+        shownBreakpoints = app.breakpoints.of(file());
+        ChangeListener<Debugger.Location> execution = (o, a, now) -> showExecution(now);
+        app.debug.locationProperty().addListener(execution);
+        cleanup.add(() -> app.debug.locationProperty().removeListener(execution));
         draftDelay.setOnFinished(e -> keepDraft());
         modifiedProperty().addListener((o, a, modified) -> {
             if (!modified) forgetDraft();
@@ -255,6 +271,7 @@ public final class EditorTab extends FileTab {
             updateModified();
             updatePosition();
             intelligence.loaded(seen);
+            showExecution(app.debug.locationProperty().get());
             if (pendingLine > 0) select(pendingLine, pendingColumn, pendingLength);
             else if (caret == 0) area.showParagraphAtTop(0); // sonst bleibt die Ansicht am Textende stehen
         }, t -> {
@@ -370,9 +387,78 @@ public final class EditorTab extends FileTab {
         String style = line < area.getParagraphs().size() ? intelligence.gutterStyle(line) : null;
         if (style != null) mark.getStyleClass().add(style);
         HBox box = new HBox(mark, number, foldButton(line));
+        if (debuggable()) box.getChildren().add(0, breakpointDot(line));
         // Die Bibliothek verbirgt nur den Text eingeklappter Zeilen, nicht ihre Nummer
         box.setVisible(line >= area.getParagraphs().size() || !area.isFolded(line));
         return box;
+    }
+
+    // ---------------------------------------------------------------- Debugger
+
+    private boolean debuggable() {
+        return "java".equals(language.id());
+    }
+
+    private Node breakpointDot(int line) {
+        Region dot = new Region();
+        dot.getStyleClass().add("breakpoint");
+        if (app.breakpoints.has(file(), line + 1)) dot.getStyleClass().add("set");
+        StackPane hit = new StackPane(dot);
+        hit.getStyleClass().add("breakpoint-area");
+        hit.setOnMousePressed(e -> {
+            e.consume();
+            if (e.getButton() == MouseButton.PRIMARY) toggleBreakpoint(line);
+        });
+        return hit;
+    }
+
+    private void toggleBreakpoint(int line) {
+        if (debuggable()) app.breakpoints.toggle(file(), line + 1);
+        else app.workspace().toast("Breakpoints work in Java files.", Tone.INFO);
+    }
+
+    private void showBreakpoints() {
+        Set<Integer> now = app.breakpoints.of(file());
+        Set<Integer> changed = new HashSet<>(now);
+        changed.addAll(shownBreakpoints);
+        changed.removeIf(n -> now.contains(n) && shownBreakpoints.contains(n) || n > area.getParagraphs().size());
+        shownBreakpoints = now;
+        changed.forEach(n -> area.recreateParagraphGraphic(n - 1));
+    }
+
+    private void moveBreakpoints(PlainTextChange c) {
+        // Beim ersten Laden kommt der ganze Text auf einmal; die Haltepunkte gelten schon fuer ihn
+        if (!debuggable() || !area.isEditable() || shownBreakpoints.isEmpty()) return;
+        String removed = c.getRemoved();
+        String inserted = c.getInserted();
+        // Gleicher Anfang und gleiches Ende zaehlen nicht: Formatieren ersetzt oft den ganzen Text
+        int head = 0;
+        int max = Math.min(removed.length(), inserted.length());
+        while (head < max && removed.charAt(head) == inserted.charAt(head)) head++;
+        int tail = 0;
+        while (tail < max - head && removed.charAt(removed.length() - 1 - tail) == inserted.charAt(inserted.length() - 1 - tail)) tail++;
+        int gone = (int) removed.substring(head, removed.length() - tail).chars().filter(x -> x == '\n').count();
+        int fresh = (int) inserted.substring(head, inserted.length() - tail).chars().filter(x -> x == '\n').count();
+        if (gone == 0 && fresh == 0) return;
+        var at = area.offsetToPosition(Math.min(c.getPosition() + head, area.getLength()), Bias.Forward);
+        app.breakpoints.edited(file(), at.getMajor() + 1, at.getMinor() == 0, gone, fresh);
+    }
+
+    /** Hebt die Zeile hervor, an der das Programm steht. */
+    private void showExecution(Debugger.Location now) {
+        // Beim Tippen kann die markierte Zeile gewandert sein, deshalb alle ansehen
+        for (int i = 0; executionLine >= 0 && i < area.getParagraphs().size(); i++) {
+            if (area.getParagraph(i).getParagraphStyle().contains(EXECUTION)) paragraphStyle(i, false);
+        }
+        executionLine = now != null && now.file().equals(file()) ? now.line() - 1 : -1;
+        if (executionLine >= 0 && executionLine < area.getParagraphs().size()) paragraphStyle(executionLine, true);
+    }
+
+    private void paragraphStyle(int line, boolean on) {
+        List<String> styles = new ArrayList<>(area.getParagraph(line).getParagraphStyle());
+        styles.remove(EXECUTION);
+        if (on) styles.add(EXECUTION);
+        area.setParagraphStyle(line, styles);
     }
 
     /** Klappt auf, was diese Zeile verbirgt, etwa vor einem Sprung zu einem Treffer. */
@@ -468,7 +554,7 @@ public final class EditorTab extends FileTab {
     }
 
     /**
-     * Fuer Tastenkuerzel, Befehlspalette und Erweiterungen: save, find, replace, line, complete, duplicate, comment, fold, foldAll, unfoldAll,
+     * Fuer Tastenkuerzel, Befehlspalette und Erweiterungen: save, find, replace, line, complete, duplicate, comment, breakpoint, fold, foldAll, unfoldAll,
      * moveUp, moveDown, rename, actions, definition, references, format, imports, symbols, next, previous.
      */
     public void command(String name) {
@@ -480,6 +566,7 @@ public final class EditorTab extends FileTab {
             case "complete" -> intelligence.completeNow();
             case "duplicate" -> typing.duplicateLine();
             case "comment" -> typing.toggleComment();
+            case "breakpoint" -> toggleBreakpoint(area.getCurrentParagraph());
             case "fold" -> toggleFold(area.getCurrentParagraph());
             case "foldAll" -> foldAll(true);
             case "unfoldAll" -> foldAll(false);
@@ -680,6 +767,7 @@ public final class EditorTab extends FileTab {
         draftDelay.stop();
         if (source != null) forgetDraft(); // gespeichert oder verworfen; liess sie sich nicht laden, bleibt der Entwurf
         unsubscribe.run();
+        cleanup.forEach(Runnable::run);
         intelligence.dispose();
         area.dispose();
     }

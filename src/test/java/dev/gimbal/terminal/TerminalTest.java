@@ -42,6 +42,14 @@ class TerminalTest {
         assertEquals("'C:\\it''s'", profile(Kind.POWERSHELL).quote("C:\\it's"));
         assertEquals("'C:\\a\u2019\u2019; calc'", profile(Kind.POWERSHELL).quote("C:\\a\u2019; calc"));
         assertEquals("'C:/it'\\''s'", profile(Kind.BASH).quote("C:\\it's"));
+        assertEquals("'/mnt/c/it'\\''s'", profile(Kind.WSL).quote("C:\\it's"));
+        assertEquals("'/home/ada/x y'", profile(Kind.WSL).quote("\\\\wsl.localhost\\Ubuntu\\home\\ada\\x y"));
+        assertEquals("cd '/mnt/d/'", profile(Kind.WSL).cdCommand(Path.of("D:\\")));
+        assertEquals("'/'", profile(Kind.WSL).quote("\\\\wsl$\\Ubuntu\\"));
+        assertEquals(List.of("x", "--cd", "/home/ada"), profile(Kind.WSL).commandIn(Path.of("\\\\wsl.localhost\\Ubuntu\\home\\ada")));
+        assertEquals(List.of("x"), profile(Kind.WSL).commandIn(Path.of("C:\\Users")));
+        assertFalse(dev.gimbal.core.PathUtil.otherComputer(Path.of("\\\\wsl.localhost\\Ubuntu\\home"), Path.of("C:\\")));
+        assertTrue(dev.gimbal.core.PathUtil.otherComputer(Path.of("\\\\fremd\\x\\y"), Path.of("C:\\")));
         assertEquals("\"C:\\a & b\"", profile(Kind.CMD).quote("C:\\a & b"));
         assertEquals("C:\\a\\b.txt", profile(Kind.CMD).quoteIfNeeded("C:\\a\\b.txt"));
         assertEquals("'C:\\$x'", profile(Kind.POWERSHELL).quoteIfNeeded("C:\\$x"));

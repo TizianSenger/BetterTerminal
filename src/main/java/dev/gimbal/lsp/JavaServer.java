@@ -67,6 +67,11 @@ public final class JavaServer {
         return custom.isPresent() && Programs.version(custom.get()) >= MIN_JAVA ? custom : Programs.jdk(MIN_JAVA);
     }
 
+    /** Zum Starten von Programmen: Ein neues Java fuehrt auch aelteres aus, umgekehrt nicht. */
+    public Optional<Path> newestJdk() {
+        return Programs.jdks().entrySet().stream().max(Map.Entry.comparingByKey()).map(Map.Entry::getValue);
+    }
+
     private Optional<Path> custom() {
         String path = customJdk.get();
         return path.isBlank() ? Optional.empty() : Optional.of(Path.of(path));

@@ -541,3 +541,17 @@
 .code-area .fold-arrow.closed { -fx-opacity: 1; -fx-text-fill: -gimbal-accent; }
 .code-area .fold-arrow:hover { -fx-text-fill: -gimbal-text; -fx-opacity: 1; }
 .diff-number { -fx-font-family: "Cascadia Mono"; -fx-font-size: 1em; -fx-text-fill: -gimbal-muted; -fx-min-width: 48; -fx-alignment: center-right; -fx-padding: 0 12 0 0; }
+
+/* Debugger */
+.breakpoint-area { -fx-min-width: 16; -fx-pref-width: 16; -fx-cursor: hand; -fx-padding: 0 0 0 4; }
+.breakpoint { -fx-min-width: 10; -fx-pref-width: 10; -fx-max-width: 10; -fx-min-height: 10; -fx-pref-height: 10; -fx-max-height: 10; -fx-background-radius: 5; }
+.breakpoint-area:hover .breakpoint { -fx-background-color: -gimbal-danger; -fx-opacity: 0.4; }
+.breakpoint-area .breakpoint.set { -fx-background-color: -gimbal-danger; -fx-opacity: 1; }
+.code-area .execution-line { -fx-background-color: -gimbal-selection; }
+.debug-bar { -fx-padding: 4 8 4 8; -fx-border-color: transparent transparent -gimbal-border transparent; }
+.debug-bar .text-field { -fx-font-size: 12px; -fx-padding: 3 6 3 6; }
+.debug-name { -fx-text-fill: -gimbal-text; -fx-font-family: "Cascadia Mono"; -fx-font-size: 12px; }
+.debug-value, .debug-result { -fx-text-fill: -gimbal-info; -fx-font-family: "Cascadia Mono"; -fx-font-size: 12px; }
+.debug-string { -fx-text-fill: -gimbal-success; -fx-font-family: "Cascadia Mono"; -fx-font-size: 12px; }
+.debug-panel .tree-cell, .debug-panel .list-cell { -fx-padding: 2 10 2 6; }
+.debug-panel .tree-cell:selected, .debug-panel .list-cell:selected { -fx-background-color: -gimbal-raised; }

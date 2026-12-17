@@ -46,6 +46,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`.
 | `ext` | Erweiterungs-API und `AppContext` mit allen Diensten |
 | `terminal` | Shells, Pseudokonsole, Zeichnen, Fehlerstellen |
 | `git` | Status, Prompt, Panel, Diff |
+| `debug` | Debugger für Java über JDI, die Debug-Schnittstelle des JDK |
 | `lsp` | Sprachserver starten und ansprechen |
 | `editor` | Editor, Farben, Vorschläge, Markdown, Problemliste |
 | `files`, `viewer` | Explorer; Bild, Video, PDF |

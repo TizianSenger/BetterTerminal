@@ -220,3 +220,7 @@ Optisch:
   - **Oberfläche:** fester Git-Knopf in der linken Leiste, der das Panel auch bei schmalem Fenster öffnet; Run, Build und Test stehen oben rechts neben den Tabs statt unten.
   - **Editor:** Abschnitte einklappen, Kommentare in HTML, XML, CSS und Markdown, Auswahl verdoppeln, Unterschiede nebeneinander, Java-Datei umbenennen zieht Klasse und Verweise mit.
   - **Terminal:** Bricht die Shell ab, bleibt die letzte Ausgabe stehen; mehrzeilige Befehle werden ganz wiederholt; beim Markieren scrollt es am Rand weiter; Eingabefenster für Chinesisch, Japanisch und Koreanisch.
+- **17.12.2026, Debugger und WSL:**
+  - **Debugger für Java** (`debug`): Haltepunkte, Schritte, Aufrufe, Variablen, Werte unter der Maus, Halt bei nicht abgefangenen Ausnahmen, Anhängen an laufende Programme. Er nutzt JDI aus dem JDK, braucht also nichts Zusätzliches. Siehe [docs/debugger.md](docs/debugger.md).
+  - **Blöcke in WSL** mit Bash, der Explorer folgt dort auch. Geprüft mit demselben Skript in Git Bash, weil WSL auf diesem Rechner erst nach einem Neustart läuft.
+  - **Bug-Runde:** Zufällige Tastenfolgen fanden zwei Abstürze im Vim-Kern. Ein gespeicherter Haltepunkt rutschte beim Öffnen der Datei ans Ende. Haltepunkte konnten sich beim Speichern überholen. Die Reiter unten wurden bei wenig Platz unlesbar.

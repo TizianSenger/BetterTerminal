@@ -9,6 +9,7 @@ import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.terminal.CommandBlocks.Block;
 import dev.gimbal.ui.GimbalTab;
 import dev.gimbal.ui.Ui;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.geometry.Pos;
@@ -24,6 +25,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.util.Duration;
 
 import java.io.File;
 import java.io.IOException;
@@ -42,6 +44,9 @@ import java.util.stream.Collectors;
 /** Ein Terminal-Tab: Ansicht, Suche, Kontextmenue und die Verbindung zur Arbeitsflaeche. */
 public final class TerminalTab extends GimbalTab {
     private static final Pattern FILE_POSITION = Pattern.compile("(.+?)(?::(\\d+))?(?::\\d+)?:?");
+
+    /** So lange darf WSL brauchen, bis es beim ersten Mal hochgefahren ist. */
+    private static final int WSL_SECONDS = 20;
 
     private final AppContext app;
     private final ShellProfile profile;
@@ -135,7 +140,8 @@ public final class TerminalTab extends GimbalTab {
     private void startShell() {
         if (disposed) return; // gleich wieder geschlossen: sonst liefe eine Shell ohne Tab weiter
         try {
-            Path dir = Files.isDirectory(startDirectory) ? startDirectory : Path.of(System.getProperty("user.home"));
+            // Nachzusehen, ob es einen Ordner in Linux gibt, startete hier erst einmal WSL und hielte das Fenster an
+            Path dir = profile.startsInsideLinux(startDirectory) || Files.isDirectory(startDirectory) ? startDirectory : Path.of(System.getProperty("user.home"));
             TerminalSession session = view.open(profile, app.prompt.environment(), dir);
             session.cwdProperty().addListener((o, a, p) -> directoryChanged(p));
             session.runningProperty().addListener((o, a, r) -> busyProperty().set(r));
@@ -157,11 +163,23 @@ public final class TerminalTab extends GimbalTab {
                 session.send(firstCommand.apply(profile) + "\r");
                 firstCommand = null;
             }
+            if (profile.kind() == ShellProfile.Kind.WSL) sendAnywayAfter(WSL_SECONDS);
             view.requestFocus();
         } catch (IOException | RuntimeException e) {
             app.workspace().toast(profile.name() + " could not be started: " + e.getMessage(), Tone.ERROR);
             app.workspace().closeTab(this);
         }
+    }
+
+    /** In WSL meldet sich nur Bash. Laeuft dort zsh oder fish, soll ein gestarteter Befehl trotzdem ankommen. */
+    private void sendAnywayAfter(int seconds) {
+        PauseTransition wait = new PauseTransition(Duration.seconds(seconds));
+        wait.setOnFinished(e -> {
+            if (disposed || firstCommand == null || view.session() == null) return;
+            view.session().send(firstCommand.apply(profile) + "\r");
+            firstCommand = null;
+        });
+        wait.play();
     }
 
     private void directoryChanged(Path dir) {

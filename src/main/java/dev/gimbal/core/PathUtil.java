@@ -27,6 +27,8 @@ public final class PathUtil {
      */
     public static boolean otherComputer(Path p, Path folder) {
         Path root = p.getRoot();
+        // WSL liegt auf diesem Rechner, auch wenn der Pfad wie eine Freigabe aussieht
+        if (root != null && root.toString().toLowerCase(java.util.Locale.ROOT).matches("\\\\\\\\(wsl\\.localhost|wsl\\$)\\\\.*")) return false;
         return root != null && root.toString().startsWith("\\\\") && !root.equals(folder.toAbsolutePath().getRoot());
     }
 

@@ -6,7 +6,7 @@ Gimbal soll zwei Dinge in einem sein: ein Terminal, das Windows Terminal überfl
 
 | Für das Terminal | Für die IDE |
 |---|---|
-| Blöcke auch in WSL | Debugger mit Haltepunkten |
+| Git-Infos im Prompt von WSL | Debugger auch für andere Sprachen als Java |
 | Eigene Profile mit Startbefehl und Farbe | Einzelne Tests aus dem Editor starten |
 | Als Standard-Terminal in Windows eintragen | Merge-Konflikte lösen |
 | Mehr als zwei Hälften, auch übereinander | |

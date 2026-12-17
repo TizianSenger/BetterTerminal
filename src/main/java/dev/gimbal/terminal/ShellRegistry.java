@@ -54,8 +54,11 @@ public final class ShellRegistry {
                 Map.of("PROMPT", "$e]1341;gimbal-prompt;0;$P$e\\" + oldPrompt)));
 
         for (String distro : wslDistros()) {
-            register(new ShellProfile("wsl-" + distro, distro + " (WSL)", "fth-box", Kind.OTHER,
-                    List.of(system.resolve("wsl.exe").toString(), "-d", distro), Map.of()));
+            // WSLENV sagt, welche Variablen nach Linux mitgehen
+            String shared = System.getenv().getOrDefault("WSLENV", "");
+            register(new ShellProfile("wsl-" + distro, distro + " (WSL)", "fth-box", Kind.WSL,
+                    List.of(system.resolve("wsl.exe").toString(), "-d", distro),
+                    Map.of("PROMPT_COMMAND", ShellScripts.WSL, "WSLENV", (shared.isEmpty() ? "" : shared + ":") + "PROMPT_COMMAND/u")));
         }
     }
 

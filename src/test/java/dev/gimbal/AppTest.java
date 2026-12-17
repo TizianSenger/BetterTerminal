@@ -396,6 +396,74 @@ class AppTest {
     }
 
     @Test
+    void debugsAJavaFileInTheEditor() throws Exception {
+        Path f = file("Debugg.java", """
+                public class Debugg {
+                    public static void main(String[] args) {
+                        int summe = 0;
+                        for (int i = 1; i <= 3; i++) {
+                            summe += i;
+                        }
+                        System.out.println("summe " + summe);
+                    }
+                }
+                """);
+        // Einer ist schon von frueher da, bevor die Datei aufgeht
+        Fx.run(() -> {
+            app.breakpoints.toggle(f, 3);
+            window.openFile(f);
+        });
+        Fx.await("geladen", 5, () -> code().getLength() > 0);
+        Fx.run(() -> {
+            assertEquals(java.util.Set.of(3), app.breakpoints.of(f), "Laden verschiebt nichts");
+            assertTrue(window.lookup(".run-bar").isVisible());
+            ((EditorTab) active()).goToLine(5);
+            app.commands.run("debug.breakpoint");
+            app.breakpoints.toggle(f, 3);
+            code().insertText(0, "// neu\n");
+            assertEquals(java.util.Set.of(6), app.breakpoints.of(f), "Tippen schon");
+            code().undo();
+            assertEquals(java.util.Set.of(5), app.breakpoints.of(f));
+        });
+        Fx.await("roter Punkt", 5, () -> code().lookupAll(".breakpoint.set").size() == 1);
+        Fx.run(() -> app.commands.run("debug.start"));
+        Fx.await("angehalten", 40, () -> app.debug.paused() && active() instanceof EditorTab && app.debug.locationProperty().get() != null);
+        Fx.run(() -> {
+            assertEquals(5, app.debug.locationProperty().get().line());
+            assertTrue(code().getParagraph(4).getParagraphStyle().contains("execution-line"));
+        });
+        Fx.await("Variablen in der Leiste", 10, () -> TestApp.text(window.lookup(".debug-panel")).contains("summe"));
+        assertEquals("summe = 0", app.debug.evaluate("summe").get(10, java.util.concurrent.TimeUnit.SECONDS).orElseThrow());
+        Fx.run(() -> app.commands.run("file.run")); // F5 laeuft weiter bis zur naechsten Runde
+        Fx.await("naechste Runde", 10, () -> pausedWith("summe = 1"));
+        Fx.run(() -> app.commands.run("debug.over"));
+        Fx.await("ein Schritt", 10, () -> app.debug.paused() && app.debug.locationProperty().get() != null && app.debug.locationProperty().get().line() == 4);
+        Fx.run(() -> {
+            app.commands.run("debug.clear");
+            app.commands.run("debug.continue");
+        });
+        Fx.await("zu Ende", 20, () -> !app.debug.active());
+        Fx.run(() -> {
+            assertNull(app.debug.locationProperty().get());
+            window.openFile(f);
+            assertFalse(code().getParagraph(3).getParagraphStyle().contains("execution-line"));
+        });
+        Fx.await("Ausgabe im Terminal", 10, () -> window.tabs().stream().filter(dev.gimbal.terminal.TerminalTab.class::isInstance)
+                .map(dev.gimbal.terminal.TerminalTab.class::cast).anyMatch(t -> {
+                    t.view().selectAll();
+                    return t.view().selectedText().contains("summe 6");
+                }));
+    }
+
+    private static boolean pausedWith(String value) {
+        try {
+            return app.debug.paused() && value.equals(app.debug.evaluate("summe").get(2, java.util.concurrent.TimeUnit.SECONDS).orElse(""));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Test
     void everyOpenedFileGetsItsOwnTab() throws Exception {
         Path py = file("skript.py", "print('x')\n");
         Path md = file("notiz.md", "# x\n");

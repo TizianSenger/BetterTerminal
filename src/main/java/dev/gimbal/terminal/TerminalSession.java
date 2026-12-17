@@ -83,8 +83,8 @@ public final class TerminalSession {
         env.putAll(profile.env());
 
         process = new PtyProcessBuilder()
-                .setCommand(profile.command().toArray(String[]::new))
-                .setDirectory(startDir.toString())
+                .setCommand(profile.commandIn(startDir).toArray(String[]::new))
+                .setDirectory(profile.startsInsideLinux(startDir) ? System.getProperty("user.home") : startDir.toString())
                 .setEnvironment(env)
                 .setInitialColumns(size.getColumns())
                 .setInitialRows(size.getRows())

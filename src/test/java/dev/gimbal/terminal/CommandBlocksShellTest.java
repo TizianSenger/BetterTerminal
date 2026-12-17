@@ -27,7 +27,13 @@ class CommandBlocksShellTest {
         Fx.start();
         ShellRegistry shells = new ShellRegistry();
         shells.detect();
-        return shells.all().stream().filter(ShellProfile::integrated)
+        // WSL laeuft nicht auf jedem Rechner; dasselbe Skript in Git Bash, mit einem nachgebauten wslpath
+        Stream<ShellProfile> likeWsl = shells.all().stream().filter(p -> p.kind() == Kind.BASH).map(p -> {
+            Map<String, String> env = new java.util.HashMap<>(p.env());
+            env.put("PROMPT_COMMAND", "__code=$?; wslpath() { cygpath \"$@\"; }; (exit $__code); " + ShellScripts.WSL);
+            return new ShellProfile("wsl-test", "wie WSL", p.icon(), Kind.WSL, p.command(), env);
+        });
+        return Stream.concat(shells.all().stream().filter(ShellProfile::integrated), likeWsl)
                 .map(p -> DynamicTest.dynamicTest(p.name(), () -> drive(p, dir.toRealPath())));
     }
 
@@ -58,7 +64,7 @@ class CommandBlocksShellTest {
         });
         try {
             run(v, "echo hallo-block", 1);
-            run(v, p.kind() == Kind.BASH ? "cmd //c exit 3" : "cmd /c exit 3", 2);
+            run(v, p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "cmd //c exit 3" : "cmd /c exit 3", 2);
             String lang = "echo " + "lang".repeat(40);
             run(v, lang, 3);
             List<Block> b = blocks(v);
@@ -97,18 +103,18 @@ class CommandBlocksShellTest {
             }
             assertEquals(after.get(0).above(), after.get(3).above(), "der ganze Prompt gehoert zum neuen Befehl");
 
-            run(v, p.kind() == Kind.BASH ? "clear" : "cls", 0);
+            run(v, p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "clear" : "cls", 0);
             run(v, "echo danach", 1);
             Fx.run(() -> assertEquals("danach", v.outputOf(blocks(v).get(0)).strip()));
             if (p.kind() == Kind.CMD) return; // kennt keine mehrzeiligen Befehle
-            String lines = p.kind() == Kind.BASH ? "for i in 1 2; do\necho \"zahl\\$i;$i\"\ndone" : "foreach ($i in 1,2) {\necho ('zahl\\' + $i + ';' + $i)\n}";
+            String lines = p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "for i in 1 2; do\necho \"zahl\\$i;$i\"\ndone" : "foreach ($i in 1,2) {\necho ('zahl\\' + $i + ';' + $i)\n}";
             run(v, lines, 2);
             String whole = blocks(v).get(1).command();
-            assertTrue(whole.contains("zahl\\") && whole.endsWith(p.kind() == Kind.BASH ? "done" : "}"), "ganzer Befehl: " + whole);
+            assertTrue(whole.contains("zahl\\") && whole.endsWith(p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "done" : "}"), "ganzer Befehl: " + whole);
             run(v, whole, 3);
             Fx.run(() -> {
                 String out = v.outputOf(blocks(v).get(2));
-                String word = p.kind() == Kind.BASH ? "zahl$i;" : "zahl\\"; // Bash liest \$ als Dollarzeichen
+                String word = p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "zahl$i;" : "zahl\\"; // Bash liest \$ als Dollarzeichen
                 assertTrue(out.contains(word + "1") && out.contains(word + "2"), "wiederholt: " + out);
             });
         } finally {

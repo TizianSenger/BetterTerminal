@@ -91,6 +91,61 @@ class LanguageUiTest {
         assertTrue(Files.readString(user).contains("Neu.eins()"), Files.readString(user));
     }
 
+    /** Zwei Klassen in einem Maven-Projekt; uebersetzt und Klassenpfad kommen vom Sprachserver. */
+    @org.junit.jupiter.api.Test
+    void debugsAMavenProject() throws Exception {
+        LanguageCase sample = LanguageCase.all().filter(c -> "java".equals(c.language())).findFirst().orElseThrow();
+        Path project = Files.createDirectories(dir.resolve("Debug Projekt"));
+        sample.assumeInstalled(app.app.lsp, project);
+        Files.writeString(project.resolve("pom.xml"), """
+                <project xmlns="http://maven.apache.org/POM/4.0.0">
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>demo</groupId><artifactId>demo</artifactId><version>1</version>
+                  <properties><maven.compiler.release>21</maven.compiler.release></properties>
+                </project>
+                """);
+        Path source = Files.createDirectories(project.resolve("src/main/java/demo/teil"));
+        Path main = Files.writeString(source.resolveSibling("Start.java"), """
+                package demo;
+                import demo.teil.Rechner;
+                public class Start {
+                    public static void main(String[] args) {
+                        System.out.println(Rechner.doppelt(21));
+                    }
+                }
+                """);
+        Path helper = Files.writeString(source.resolve("Rechner.java"), """
+                package demo.teil;
+                public class Rechner {
+                    public static int doppelt(int wert) {
+                        return wert * 2;
+                    }
+                }
+                """);
+        Fx.run(() -> app.window.openFile(helper));
+        Fx.await("geladen", 10, () -> app.code() != null && app.code().getLength() > 0);
+        Fx.run(() -> {
+            app.app.breakpoints.toggle(helper, 4);
+            app.window.openFile(main);
+            app.app.commands.run("debug.start");
+        });
+        Fx.await("angehalten in der zweiten Klasse", 150, () -> {
+            var at = app.app.debug.locationProperty().get();
+            return at != null && at.file().equals(helper) && at.line() == 4;
+        });
+        assertEquals("wert = 21", app.app.debug.evaluate("wert").get(10, java.util.concurrent.TimeUnit.SECONDS).orElseThrow());
+        Fx.run(() -> app.app.commands.run("debug.out"));
+        Fx.await("zurueck beim Aufrufer", 20, () -> {
+            var at = app.app.debug.locationProperty().get();
+            return at != null && at.file().equals(main) && at.line() == 5;
+        });
+        Fx.run(() -> {
+            app.app.breakpoints.clear();
+            app.app.commands.run("debug.stop");
+        });
+        Fx.await("beendet", 20, () -> !app.app.debug.active());
+    }
+
     private static boolean selectSuggestion(String text) {
         if (!(app.popup(".completion-list").orElse(null) instanceof ListView<?> list)) return false;
         for (int i = 0; i < list.getItems().size(); i++) {

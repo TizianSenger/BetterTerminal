@@ -7,6 +7,7 @@ import dev.gimbal.core.Fuzzy;
 import dev.gimbal.core.Settings;
 import dev.gimbal.core.TextChange;
 import dev.gimbal.core.Texts;
+import dev.gimbal.debug.Debugger;
 import dev.gimbal.editor.EditorTab;
 import dev.gimbal.editor.ProblemsPanel;
 import dev.gimbal.editor.WorkspaceEdits;
@@ -278,6 +279,11 @@ public final class MainWindow extends StackPane implements Workspace {
         app.lsp.setEditor(edit -> new WorkspaceEdits(app).apply(edit).ok());
         watchIncomingCommits();
         app.lastRun.addListener((o, before, run) -> showRun(run));
+        app.debug.stateProperty().addListener((o, before, now) -> {
+            if (now != Debugger.State.RUNNING && now != Debugger.State.PAUSED) return;
+            problems.showDebug();
+            problemsHolder.setOpen(true, true);
+        });
         registerCommands();
         addEventFilter(KeyEvent.KEY_PRESSED, this::onShortcut);
         sceneProperty().addListener((o, before, scene) -> {
@@ -535,7 +541,10 @@ public final class MainWindow extends StackPane implements Workspace {
         add("search.project", "Search in project", "fth-search", "Ctrl+Shift+F", () -> searchInProject(false));
         add("search.replace", "Replace in project", "fth-repeat", "Ctrl+Shift+R", () -> searchInProject(true));
         add("file.saveAll", "Save all files", "fth-save", "", this::saveAll);
-        add("file.run", "Run current file", "fth-play", "F5", () -> editor(EditorTab::run));
+        add("file.run", "Run current file", "fth-play", "F5", () -> {
+            if (app.debug.paused()) app.debug.resume(); // wie in VS Code
+            else editor(EditorTab::run);
+        });
         add("home.open", "Home", "fth-home", "Ctrl+Shift+H", () -> openTab(new HomeTab(app)));
         add("settings.open", "Settings", "fth-settings", "Ctrl+Comma", () -> openTab(new SettingsTab(app)));
         add("companion.toggle", "Companion: show or hide", "fth-smile", "",
@@ -560,6 +569,17 @@ public final class MainWindow extends StackPane implements Workspace {
         add("run.choose", "Run: choose task …", "fth-list", "Alt+Shift+F10", runner::choose);
         add("run.again", "Run: repeat last task", "fth-rotate-ccw", "Ctrl+F5", runner::again);
         add("run.stop", "Run: stop", "fth-square", "Ctrl+F2", runner::stop);
+
+        add("debug.start", "Debug: start Java program", "fth-crosshair", "Shift+F9",
+                () -> app.debug.start(active.get() instanceof EditorTab e && Texts.name(e.file()).endsWith(".java") ? e.file() : null));
+        add("debug.breakpoint", "Debug: toggle breakpoint", "fth-circle", "F9", Scope.EDITOR, () -> code("breakpoint"));
+        add("debug.clear", "Debug: remove all breakpoints", "fth-x-circle", "", app.breakpoints::clear);
+        add("debug.continue", "Debug: continue", "fth-play", "Ctrl+F8", app.debug::resume);
+        add("debug.over", "Debug: step over", "fth-corner-up-right", "F10", app.debug::over);
+        add("debug.into", "Debug: step into", "fth-corner-right-down", "F11", app.debug::into);
+        add("debug.out", "Debug: step out", "fth-corner-left-up", "Shift+F11", app.debug::out);
+        add("debug.stop", "Debug: stop", "fth-square", "Shift+F5", app.debug::stop);
+        add("debug.attach", "Debug: attach to a running program …", "fth-link", "", app.debug::attach);
 
         add("space.next", "Spaces: next project", "fth-chevrons-down", "Ctrl+Page Down", () -> cycleSpace(1));
         add("space.previous", "Spaces: previous project", "fth-chevrons-up", "Ctrl+Page Up", () -> cycleSpace(-1));
@@ -763,7 +783,10 @@ public final class MainWindow extends StackPane implements Workspace {
     private GimbalTab restore(SavedTabs.Entry e) {
         try {
             Path path = Path.of(e.path());
-            if (!e.shell().isEmpty()) return Files.isDirectory(path) ? createTerminal(app.shells.resolve(e.shell()), path) : null;
+            if (!e.shell().isEmpty()) {
+                ShellProfile shell = app.shells.resolve(e.shell());
+                return shell.startsInsideLinux(path) || Files.isDirectory(path) ? createTerminal(shell, path) : null;
+            }
             return Files.isRegularFile(path) ? createFileTab(path) : null;
         } catch (InvalidPathException x) {
             return null;
@@ -1154,6 +1177,7 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     public void shutdown() {
+        app.debug.stop();
         saveTabs.stop();
         if (rememberTabs) openTabs().save(app.dirs.tabsFile());
         rememberTabs = false;

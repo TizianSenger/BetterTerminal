@@ -6,7 +6,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 
 ## Schon umgesetzt
 
-Aus der ersten Fassung erledigt: Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil. Dazu der Vim-Modus und fast alle Ideen für Terminal und Editor; offen sind dort nur noch Blöcke in WSL und der Debugger.
+Aus der ersten Fassung erledigt: Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil. Dazu der Vim-Modus, der Debugger für Java und alle Ideen für Terminal und Editor.
 
 ## Meine Empfehlungen
 
@@ -16,19 +16,21 @@ In dieser Reihenfolge mache ich weiter:
 |---|---|---|---|
 | 1 | **Projekten vertrauen**, auch für Git | mittel | Die letzte bekannte Sicherheitslücke, siehe unten |
 | 2 | **Einzelne Tests aus dem Editor starten** | mittel | Heute laufen immer alle. Ein Play-Symbol neben dem Test spart am meisten Zeit im Alltag |
-| 3 | **Debugger mit Haltepunkten** | groß | Der letzte große Abstand zu VS Code und IntelliJ |
 
 ## Terminal
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Blöcke in WSL | mittel | Rand, Ergebnis und Dauer gibt es bisher nur in PowerShell, Git Bash und cmd. Dafür muss WSL auf dem Rechner installiert sein, sonst lässt es sich nicht prüfen |
+| Git-Infos im Prompt von WSL | mittel | Blöcke gibt es dort jetzt, die Angaben hinter dem Pfad noch nicht |
+| Blöcke auch für zsh und fish | klein | In WSL und Linux meldet sich bisher nur Bash |
 
 ## Editor
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Debugger mit Haltepunkten | groß | Der größte Abstand zu VS Code und IntelliJ. Für Java gäbe es fertige Bausteine |
+| Debugger für Python und JavaScript | groß | Bisher nur Java. Jede Sprache braucht dafür ein eigenes Hilfsprogramm |
+| Haltepunkte mit Bedingung | mittel | Nur anhalten, wenn etwa `i == 100` |
+| Vim: Blockauswahl mit `Ctrl+V` | mittel | Der Editor kann bisher nur einen zusammenhängenden Bereich markieren |
 
 ## Git und Sicherheit
 

@@ -117,6 +117,38 @@ public final class DocsTour extends Tour {
             after(1.5, () -> press(KeyCode.F5, false));
         });
         step(1.5, "letzter-lauf", () -> { });
+        Path party = repo.resolveSibling("feier").resolve("Feier.java");
+        write(party, """
+                import java.util.*;
+
+                public class Feier {
+                    record Gast(String name, int alter) {}
+
+                    public static void main(String[] args) {
+                        var gaeste = new ArrayList<>(List.of(new Gast("Ada", 36), new Gast("Linus", 54)));
+                        int summe = 0;
+                        for (Gast gast : gaeste) {
+                            summe += gast.alter();
+                        }
+                        System.out.println("Im Schnitt " + summe / gaeste.size());
+                    }
+                }
+                """);
+        await(60, "x-debug", () -> app.debug.locationProperty().get() != null, () -> {
+            app.settings.update(s -> s.files.problemsHeight = 220);
+            app.breakpoints.toggle(party, 10);
+            window.openFile(party);
+            app.commands.run("debug.start");
+        });
+        step(1.5, "x-debug-weiter", () -> app.commands.run("debug.continue"));
+        step(1.5, "debugger", () -> {
+            var tree = (javafx.scene.control.TreeView<?>) window.lookup(".debug-panel .tree-view");
+            tree.getRoot().getChildren().stream().filter(t -> !t.isLeaf()).skip(1).forEach(t -> t.setExpanded(true));
+        });
+        step(2, "x-debug-ende", () -> {
+            app.breakpoints.clear();
+            app.commands.run("debug.stop");
+        });
         step(2, "markdown", () -> {
             app.commands.run("problems.toggle");
             window.openFile(repo.resolve("ANLEITUNG.md"));

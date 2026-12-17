@@ -6,9 +6,11 @@ Gimbal findet PowerShell 7, Windows PowerShell, Git Bash, die Eingabeaufforderun
 
 | | PowerShell | Git Bash | cmd | WSL |
 |---|---|---|---|---|
-| Explorer folgt dem `cd` | ja | ja | ja | nein |
+| Explorer folgt dem `cd` | ja | ja | ja | mit Bash |
 | [Git-Infos im Prompt](git.md) | ja | ja | nein | nein |
-| Erkennt fehlgeschlagene Befehle | ja | ja | nein | nein |
+| Erkennt fehlgeschlagene Befehle | ja | ja | nein | mit Bash |
+
+In WSL meldet sich nur Bash. Mit zsh oder fish funktioniert das Terminal, aber ohne Blöcke.
 
 ## Ordner wechseln
 
@@ -38,7 +40,7 @@ Fährst du mit der Maus über einen Block, erscheinen rechts seine Aktionen: Feh
 | Befehl noch einmal ausführen | `Ctrl+Shift+R` |
 | Ausgabe des Befehls kopieren | `Ctrl+Shift+Y` |
 
-Ohne ausgewählten Block gelten die letzten beiden für den letzten Befehl. In WSL gibt es keine Blöcke. Abschalten kannst du sie unter **Settings → Terminal**.
+Ohne ausgewählten Block gelten die letzten beiden für den letzten Befehl. Abschalten kannst du sie unter **Settings → Terminal**.
 
 ## Kopieren, einfügen, suchen
 

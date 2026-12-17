@@ -1,6 +1,7 @@
 package dev.gimbal.editor;
 
 import dev.gimbal.core.Texts;
+import dev.gimbal.debug.DebugPanel;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.terminal.RunResult;
 import dev.gimbal.ui.Ui;
@@ -22,7 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Unten im Fenster: Probleme, die die Sprachserver melden, und die Fehlerstellen des letzten Laufs. */
+/** Unten im Fenster: Probleme, die die Sprachserver melden, die Fehlerstellen des letzten Laufs und der Debugger. */
 public final class ProblemsPanel extends BorderPane {
     private static final int MAX_ROWS = 2000;
 
@@ -34,6 +35,8 @@ public final class ProblemsPanel extends BorderPane {
     private final ListView<Row> run = list("Nothing run yet. F5 runs the open file.");
     private final ToggleButton problemsTab = new ToggleButton();
     private final ToggleButton runTab = new ToggleButton();
+    private final ToggleButton debugTab = new ToggleButton("Debug");
+    private final DebugPanel debug;
     private final Label runInfo = Ui.label("", "muted");
 
     public ProblemsPanel(AppContext app, Runnable onClose) {
@@ -42,14 +45,17 @@ public final class ProblemsPanel extends BorderPane {
         ToggleGroup group = new ToggleGroup();
         problemsTab.setToggleGroup(group);
         runTab.setToggleGroup(group);
+        debugTab.setToggleGroup(group);
+        debug = new DebugPanel(app);
         Ui.keepOneSelected(group);
         group.selectedToggleProperty().addListener((o, before, now) -> {
             if (now == null) return;
-            setCenter(now == runTab ? run : problems);
+            setCenter(now == runTab ? run : now == debugTab ? debug : problems);
             runInfo.setVisible(now == runTab);
         });
         runInfo.setMinWidth(0);
-        HBox head = new HBox(4, problemsTab, runTab, runInfo, Ui.spacer(), Ui.iconButton("fth-x", "Close", onClose));
+        for (ToggleButton b : List.of(problemsTab, runTab, debugTab)) b.setMinWidth(USE_PREF_SIZE);
+        HBox head = new HBox(4, problemsTab, runTab, debugTab, runInfo, Ui.spacer(), Ui.iconButton("fth-x", "Close", onClose));
         head.setAlignment(Pos.CENTER_LEFT);
         head.getStyleClass().add("problems-head");
         setTop(head);
@@ -63,6 +69,10 @@ public final class ProblemsPanel extends BorderPane {
 
     public void showLastRun() {
         runTab.setSelected(true);
+    }
+
+    public void showDebug() {
+        debugTab.setSelected(true);
     }
 
     private ListView<Row> list(String empty) {

@@ -63,7 +63,7 @@ class VimTest {
 
         @Override
         public void type(String key) {
-            if ("<BS>".equals(key)) replace(caret - 1, caret, "");
+            if ("<BS>".equals(key)) replace(Math.max(0, caret - 1), caret, "");
             else if ("<CR>".equals(key)) replace(caret, caret, "\n" + VimText.indent(text, caret));
             else if (key.length() == 1) replace(caret, caret, key);
         }
@@ -210,6 +210,33 @@ class VimTest {
         host.clipboard = "aus dem Browser";
         press(vim, host, "0P");
         assertTrue(host.text.startsWith("aus dem Browsereins"), host.text);
+    }
+
+    /** Zufaellige Tasten: Nichts darf abstuerzen, der Cursor bleibt im Text, und Esc fuehrt immer zurueck. */
+    @Test
+    void survivesRandomKeys() {
+        String[] keys = ("a b c d e f g h i j k l m n o p r s t u v w x y z A B C D E F G H I J K L M N O P R S T U V W X Y 0 1 2 3 $ ^ _ % { } ( ) [ ] < > "
+                + "' \" ` ~ . , ; / ? : * # & | + - = <Esc> <Esc> <Esc> <CR> <BS> <Del> <Up> <Down> <Left> <Right> <Home> <End> <C-d> <C-u> <C-r> <C-a> <C-x> <C-o> <C-i> <C-w>").split(" ");
+        String[] texts = {"|", "|a", "\n|\n", "|eins zwei\n\n  drei(vier, \"fuenf\") {\n    sechs[7];\n  }\n\nacht\n", "a\n|", "<p><b>|x</b>\n</p>\tende"};
+        java.util.Random random = new java.util.Random(2026);
+        for (int run = 0; run < 5000; run++) {
+            FakeHost host = new FakeHost(texts[run % texts.length]);
+            Vim vim = new Vim(host);
+            StringBuilder pressed = new StringBuilder();
+            try {
+                for (int i = 0; i < 80; i++) {
+                    String k = keys[random.nextInt(keys.length)];
+                    pressed.append(k);
+                    press(vim, host, k);
+                    if (host.text.length() > 5000) break; // 99p wird sonst riesig
+                }
+                press(vim, host, "<Esc><Esc><Esc>");
+                assertEquals(Vim.Mode.NORMAL, vim.mode());
+                assertEquals(host.caret, VimText.clamp(host.text, host.caret), "Cursor auf einem Zeichen");
+            } catch (RuntimeException | AssertionError e) {
+                throw new AssertionError("Text " + texts[run % texts.length].replace("\n", "⏎") + " Tasten " + pressed, e);
+            }
+        }
     }
 
     @Test

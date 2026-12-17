@@ -4,6 +4,8 @@ import dev.gimbal.core.AppDirs;
 import dev.gimbal.core.CommandRegistry;
 import dev.gimbal.core.Settings;
 import dev.gimbal.core.SettingsStore;
+import dev.gimbal.debug.Breakpoints;
+import dev.gimbal.debug.Debugger;
 import dev.gimbal.editor.Drafts;
 import dev.gimbal.editor.LanguageRegistry;
 import dev.gimbal.files.PathHistory;
@@ -42,6 +44,8 @@ public final class AppContext {
     public final PathHistory recentFiles;
     public final GitMonitor git;
     public final LspService lsp;
+    public final Breakpoints breakpoints;
+    public final Debugger debug;
     /** Ungespeicherter Text aus dem Editor. */
     public final Drafts drafts;
     public final WeatherService weather = new WeatherService();
@@ -73,6 +77,8 @@ public final class AppContext {
         git = new GitMonitor(settings);
         drafts = new Drafts(dirs.drafts());
         lsp = new LspService(settings, dirs.root().resolve("lsp"));
+        breakpoints = new Breakpoints(dirs.root().resolve("breakpoints.json"));
+        debug = new Debugger(this);
     }
 
     private String gitPrompt(Path dir, boolean branchShown) throws IOException {

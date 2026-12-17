@@ -187,7 +187,8 @@ final class VimText {
     }
 
     /** Textobjekt wie {@code iw}, {@code a"} oder {@code i{}; null, wenn hier keins ist. */
-    static Range object(String t, int p, boolean around, char which, int count) {
+    static Range object(String t, int position, boolean around, char which, int count) {
+        int p = clamp(t, position); // mit Auswahl kann er hinter der Zeile stehen
         return switch (which) {
             case 'w', 'W' -> word(t, p, around, which == 'W', count);
             case '"', '\'', '`' -> quotes(t, p, around, which);

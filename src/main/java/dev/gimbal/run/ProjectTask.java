@@ -28,7 +28,7 @@ public record ProjectTask(String name, Kind kind, String tool, String args, Path
                 case CMD -> script + ".cmd";
                 default -> tool;
             };
-            if ("gradlew".equals(script) && shell.kind() != ShellProfile.Kind.BASH && shell.kind() != ShellProfile.Kind.OTHER) {
+            if ("gradlew".equals(script) && shell.kind() != ShellProfile.Kind.BASH && shell.kind() != ShellProfile.Kind.WSL && shell.kind() != ShellProfile.Kind.OTHER) {
                 program = program.replace(".cmd", ".bat");
             }
         }

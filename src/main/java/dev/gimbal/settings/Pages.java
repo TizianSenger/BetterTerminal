@@ -397,6 +397,7 @@ public final class Pages {
             new KeyGroup("Editing", id -> id.startsWith("editor.") || "file.saveAll".equals(id)),
             new KeyGroup("Code", id -> id.startsWith("code.")),
             new KeyGroup("Run and test", id -> id.startsWith("run.") || "file.run".equals(id)),
+            new KeyGroup("Debug", id -> id.startsWith("debug.")),
             new KeyGroup("Git", id -> id.startsWith("git.")),
             new KeyGroup("Terminal", id -> id.startsWith("terminal.") || id.startsWith("shell.")),
             new KeyGroup("Font size", id -> id.startsWith("font.")),

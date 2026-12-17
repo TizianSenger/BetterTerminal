@@ -52,6 +52,27 @@ final class ShellScripts {
             "}");
 
     /**
+     * Meldet in Bash den letzten Befehl aus dem Verlauf; mehrzeilige kennt nur die Shell ganz. Verglichen wird mit dem
+     * Bildschirm, deshalb schadet ein alter Eintrag nicht.
+     */
+    private static final String LAST_COMMAND = String.join(" ",
+            "__gimbal_last=\"$(HISTTIMEFORMAT= builtin history 1)\";",
+            "if [[ $__gimbal_last =~ ^\\ *[0-9]+\\*?\\ +(.*)$ ]] && (( ${#__gimbal_last} < 8000 )); then",
+            "__gimbal_last=\"${BASH_REMATCH[1]//\\\\/\\\\\\\\}\";",
+            "__gimbal_last=\"${__gimbal_last//$'\\n'/\\\\n}\";",
+            "printf '\\033]1341;gimbal-command;%s\\007' \"${__gimbal_last//[[:cntrl:]]/}\";",
+            "fi");
+
+    /**
+     * Fuer Bash in WSL, in einer Zeile, weil es als Umgebungsvariable hinueberwandert. Git-Infos gibt es dort nicht: Von
+     * Linux aus ist Gimbals Auskunft auf dem Windows-Rechner je nach Netz nicht erreichbar.
+     */
+    static final String WSL = String.join(" ",
+            "__gimbal_status=$?;",
+            LAST_COMMAND + ";",
+            "printf '\\033]1341;gimbal-prompt;%s;%s\\007' \"$__gimbal_status\" \"$(wslpath -w \"$PWD\" 2>/dev/null || pwd)\"");
+
+    /**
      * Laeuft als PROMPT_COMMAND. Haengt {@code ${GIMBAL_GIT}} einmalig in PS1 ein: vor den letzten Umbruch,
      * also hinter "(main)", oder als eigene Zeile darueber, wenn der Prompt einzeilig ist.
      */
@@ -59,13 +80,7 @@ final class ShellScripts {
             "__gimbal_status=$?",
             "__gimbal_dir=\"$(pwd -W 2>/dev/null || pwd)\"",
             "GIMBAL_GIT=",
-            // Verglichen wird mit dem Bildschirm, deshalb schadet ein alter Eintrag nicht
-            "__gimbal_last=\"$(HISTTIMEFORMAT= builtin history 1)\"",
-            "if [[ $__gimbal_last =~ ^\\ *[0-9]+\\*?\\ +(.*)$ ]] && (( ${#__gimbal_last} < 8000 )); then",
-            "__gimbal_last=\"${BASH_REMATCH[1]//\\\\/\\\\\\\\}\"",
-            "__gimbal_last=\"${__gimbal_last//$'\\n'/\\\\n}\"",
-            "printf '\\033]1341;gimbal-command;%s\\007' \"${__gimbal_last//[[:cntrl:]]/}\"",
-            "fi",
+            LAST_COMMAND,
             "case \"$PS1\" in *__git_ps1*) __gimbal_branch=1 ;; *) __gimbal_branch=0 ;; esac",
             "if [ -n \"$GIMBAL_PROMPT_PORT\" ] && { exec 9<>\"/dev/tcp/127.0.0.1/$GIMBAL_PROMPT_PORT\"; } 2>/dev/null; then",
             "printf '%s\\t%s\\t%s\\n' \"$GIMBAL_PROMPT_TOKEN\" \"$__gimbal_branch\" \"$__gimbal_dir\" >&9",

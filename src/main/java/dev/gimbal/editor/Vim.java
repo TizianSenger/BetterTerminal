@@ -429,7 +429,8 @@ final class Vim {
             case "$", "<End>" -> {
                 wantedColumn = Integer.MAX_VALUE;
                 int line = VimText.line(t, p, n - 1);
-                yield new Move(Math.max(line, VimText.lineEnd(t, Math.max(0, line)) - 1), Kind.INCLUSIVE);
+                int start = line < 0 ? lineStart : line;
+                yield new Move(Math.max(start, VimText.lineEnd(t, start) - 1), Kind.INCLUSIVE);
             }
             case "|" -> exclusive(Math.min(lineEnd, lineStart + n - 1));
             case "w", "W" -> repeat(p, n, q -> VimText.wordForward(t, q, "W".equals(k)), Kind.EXCLUSIVE);

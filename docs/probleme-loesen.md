@@ -13,7 +13,7 @@ Die Java-Version im Projekt ist niedriger, siehe [Sprachen](sprachen.md#java).
 Das geht nur in PowerShell und Git Bash, und nur in einem Repository. Eigene PowerShell-Prompts bleiben unverändert.
 
 **Der Explorer folgt dem Terminal nicht.**
-In WSL ist das nicht möglich. Sonst prüfen: **Settings → Terminal → Explorer follows the terminal**.
+In WSL geht das nur mit Bash, nicht mit zsh oder fish. Sonst prüfen: **Settings → Terminal → Explorer follows the terminal**.
 
 **`PKIX path building failed` oder andere Zertifikatsfehler.**
 Siehe [Offline und Firmennetz](offline-und-firmennetz.md#eigenes-jdk-und-firmen-zertifikate).

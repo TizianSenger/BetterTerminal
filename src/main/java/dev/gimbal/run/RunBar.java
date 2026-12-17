@@ -26,6 +26,7 @@ public final class RunBar extends HBox {
     private final Button build;
     private final Button test;
     private final Button stop;
+    private final Button debug;
 
     public RunBar(AppContext app, Runner runner) {
         super(2);
@@ -41,10 +42,11 @@ public final class RunBar extends HBox {
         run.getStyleClass().add("run-start");
         build = Ui.iconButton("fth-package", "", () -> runner.run(Kind.BUILD));
         test = Ui.iconButton("fth-check-circle", "", () -> runner.run(Kind.TEST));
+        debug = Ui.iconButton("fth-crosshair", "", () -> app.commands.run("debug.start"));
         stop = Ui.iconButton("fth-square", "", runner::stop);
         stop.getStyleClass().add("run-stop");
         stop.disableProperty().bind(runner.runningProperty().not());
-        getChildren().addAll(project, run, build, test, stop);
+        getChildren().addAll(project, run, debug, build, test, stop);
 
         runner.projectProperty().addListener((o, a, p) -> update());
         runner.fileProperty().addListener((o, a, f) -> update());
@@ -57,6 +59,7 @@ public final class RunBar extends HBox {
         run.setText(on ? "Run" : "");
         build.setText(on ? "Build" : "");
         test.setText(on ? "Test" : "");
+        debug.setText(on ? "Debug" : "");
     }
 
     private void update() {
@@ -80,6 +83,11 @@ public final class RunBar extends HBox {
             b.setVisible(p != null);
             b.setManaged(p != null);
         }
+        // Bisher nur fuer Java; andere Sprachen brauchen je ein eigenes Programm dafuer
+        boolean java = p != null && (p.type().startsWith("Maven") || p.type().startsWith("Gradle")) || f != null && f.name().endsWith(".java");
+        debug.setVisible(java);
+        debug.setManaged(java);
+        tip(debug, "Debug Java program", "debug.start");
         run.setDisable(!projectRun && f == null);
         build.setDisable(p == null || p.first(Kind.BUILD).isEmpty());
         test.setDisable(p == null || p.first(Kind.TEST).isEmpty());

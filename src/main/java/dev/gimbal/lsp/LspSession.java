@@ -360,6 +360,31 @@ public final class LspSession implements LanguageClient {
         return "java.apply.workspaceEdit".equals(c.getCommand());
     }
 
+    // ---------------------------------------------------------------- Nur Java
+
+    /** Uebersetzt Geaendertes. False, wenn dabei Fehler blieben. */
+    public CompletableFuture<Boolean> build() {
+        return server.buildWorkspace(false).thenApply(r -> {
+            String status = String.valueOf(r).replaceFirst("\\.0$", "");
+            return "1".equals(status) || "SUCCEED".equals(status);
+        });
+    }
+
+    /** Klassenpfad des Projekts, zu dem die Datei gehoert. @param test auch, was nur Tests brauchen */
+    public CompletableFuture<List<String>> classpath(Path file, boolean test) {
+        ExecuteCommandParams ask = new ExecuteCommandParams("java.project.getClasspaths",
+                List.of(file.toUri().toString(), "{\"scope\":\"" + (test ? "test" : "runtime") + "\"}"));
+        return server.getWorkspaceService().executeCommand(ask).thenApply(r -> {
+            List<String> paths = new ArrayList<>();
+            // Je nach Version kommt ein JSON-Baum oder eine Map an
+            if (!(new com.google.gson.Gson().toJsonTree(r) instanceof JsonObject o)) return paths;
+            for (String key : new String[]{"classpaths", "modulepaths"}) {
+                if (o.has(key)) o.getAsJsonArray(key).forEach(p -> paths.add(p.getAsString()));
+            }
+            return paths;
+        });
+    }
+
     /** Fuehrt eine Code-Aktion aus. Die Aenderungen landen bei {@link LspService#applyEdit}. */
     public CompletableFuture<Void> run(Either<Command, CodeAction> action) {
         if (action.isLeft()) return run(action.getLeft());

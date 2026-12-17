@@ -495,8 +495,29 @@ final class EditorIntelligence {
     // ---------------------------------------------------------------- Erklaerungen
 
     private void onHover(MouseOverTextEvent e) {
-        int index = e.getCharacterIndex();
-        Point2D at = e.getScreenPosition();
+        String expression = app.debug.paused() ? expressionAt(area.getText(), e.getCharacterIndex()) : "";
+        if (expression.isEmpty()) {
+            explain(e.getCharacterIndex(), e.getScreenPosition());
+            return;
+        }
+        // Steht das Programm, zaehlt zuerst der Wert
+        app.debug.evaluate(expression).thenAccept(v -> Platform.runLater(() -> {
+            if (!area.isHover()) return;
+            if (v.isPresent()) info.show(area, e.getScreenPosition(), List.of(v.get()), "", null);
+            else explain(e.getCharacterIndex(), e.getScreenPosition());
+        }));
+    }
+
+    /** Name unter der Maus samt dem, was davor steht: bei "gast.name" ueber "name" der ganze Ausdruck. */
+    static String expressionAt(String text, int index) {
+        int end = index;
+        while (end < text.length() && CompletionPopup.isWordPart(text.charAt(end))) end++;
+        int start = index;
+        while (start > 0 && (CompletionPopup.isWordPart(text.charAt(start - 1)) || text.charAt(start - 1) == '.')) start--;
+        return end == index ? "" : text.substring(start, end);
+    }
+
+    private void explain(int index, Point2D at) {
         List<String> problems = at(index, index).stream().map(m -> message(m.diagnostic)).distinct().toList();
         boolean fixable = !problems.isEmpty() && available();
         Runnable fix = fixable ? () -> {
