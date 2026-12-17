@@ -11,6 +11,7 @@ import dev.gimbal.theme.NativeWindow;
 import dev.gimbal.ui.MainWindow;
 import dev.gimbal.ui.Ui;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
@@ -81,6 +82,10 @@ public class GimbalApp extends Application {
         app.git.start();
         window.openInitialTabs();
         companion = new Companion(app);
+        SingleInstance.current().ifPresent(i -> i.ready(shown -> Platform.runLater(() -> {
+            window.bringToFront(null);
+            shown.run();
+        })));
     }
 
     private void loadExtensions() {
@@ -111,6 +116,7 @@ public class GimbalApp extends Application {
     @Override
     @SuppressWarnings("PMD.DoNotTerminateVM") // bewusst: haengende Hintergrundarbeit darf das Beenden nicht blockieren
     public void stop() {
+        SingleInstance.current().ifPresent(SingleInstance::stopListening);
         companion.stop();
         app.git.stop();
         app.history.save();
@@ -118,6 +124,7 @@ public class GimbalApp extends Application {
         window.shutdown();
         app.lsp.shutdown();
         app.prompt.stop();
+        SingleInstance.current().ifPresent(SingleInstance::release);
         // Eine haengende Hintergrundaufgabe (z. B. ein Netzlaufwerk) soll das Beenden nicht blockieren.
         Thread.ofPlatform().daemon().start(() -> {
             try {

@@ -32,7 +32,10 @@ Der Prompt zeigt den Stand, als er gezeichnet wurde. `Enter` aktualisiert ihn.
 
 - `+` und `−` neben einer Datei stagen sie oder nehmen sie zurück.
 - Ein Klick auf eine Datei zeigt den Unterschied, ein Doppelklick öffnet sie.
+- Der Kreispfeil neben einer Datei verwirft ihre Änderungen, der neben der Überschrift alle. Der bisherige Stand landet im Papierkorb. Was gestagt ist, bleibt.
 - Nachricht eingeben, `Ctrl+Enter` erstellt den Commit.
+- **Amend last commit** ersetzt den letzten Commit, etwa für eine bessere Nachricht oder eine vergessene Datei. Liegt er schon auf dem Server, fragt Gimbal vorher nach.
+- **Stash** legt alle Änderungen beiseite, auch neue Dateien. Sie stehen dann unter **Stashed**: Ein Klick zeigt den Inhalt, der Pfeil holt sie zurück, der Papierkorb löscht sie. Passen sie nicht konfliktfrei, bleibt der Eintrag stehen.
 - Oben: abrufen (Fetch), holen (Pull), hochladen (Push).
 - Der Branch-Name öffnet die Liste zum Wechseln und Anlegen. Schneller geht `Ctrl+Shift+B`.
 - Unten steht der Verlauf. Noch nicht hochgeladene Commits sind mit „local only“ markiert.
@@ -43,7 +46,7 @@ Alle fünf Minuten holt Gimbal mit `git fetch` den Stand vom Server, damit du vo
 
 ## Was es nicht gibt
 
-Merge-Konflikte löst du im Editor von Hand. Für Rebase, Stash und Ähnliches nimmst du das Terminal.
+Merge-Konflikte löst du im Editor von Hand. Für Rebase und Ähnliches nimmst du das Terminal.
 
 ## Wenn der Pfad zu lang ist
 

@@ -1,5 +1,6 @@
 package dev.gimbal.editor;
 
+import dev.gimbal.core.TextFile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

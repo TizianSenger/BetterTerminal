@@ -4,24 +4,25 @@ Stand 17.12.2026. Entstanden beim Durchlesen des Codes in zehn Fehlerrunden. Das
 
 Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eigenes Vorhaben.
 
-## Meine fünf Empfehlungen
+## Schon umgesetzt
 
-In dieser Reihenfolge würde ich weitermachen:
+Aus der ersten Fassung erledigt: Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil.
+
+## Meine Empfehlungen
+
+In dieser Reihenfolge mache ich weiter:
 
 | # | Idee | Aufwand | Warum zuerst |
 |---|---|---|---|
-| 1 | **Änderungen verwerfen** im Git-Panel, dazu letzten Commit ergänzen und Stash | klein | Dafür muss man heute noch ins Terminal, obwohl der Rest im Panel geht |
-| 2 | **Ungespeichertes übersteht einen Absturz** | mittel | Offene Tabs kommen nach dem Neustart wieder, ungespeicherter Text nicht. Das ist der einzige Fall, in dem echte Arbeit verloren geht |
-| 3 | **Ersetzen im ganzen Projekt** | mittel | Die Suche ist da, es fehlt nur der zweite Schritt. Gehört zu jeder IDE |
-| 4 | **Nur ein Gimbal gleichzeitig** | klein | Startet man es zweimal, überschreiben sich beide gegenseitig Einstellungen und gemerkte Tabs |
-| 5 | **Einzelne Tests aus dem Editor starten** | mittel | Heute laufen immer alle. Ein Play-Symbol neben dem Test spart am meisten Zeit im Alltag |
+| 1 | **Projekten vertrauen**, auch für Git | mittel | Die letzte bekannte Sicherheitslücke, siehe unten |
+| 2 | **Einzelne Tests aus dem Editor starten** | mittel | Heute laufen immer alle. Ein Play-Symbol neben dem Test spart am meisten Zeit im Alltag |
+| 3 | **Tab offen lassen, wenn die Shell mit Fehler endet** | klein | Heute ist die letzte Ausgabe weg |
 
 ## Terminal
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
 | Blöcke in WSL | mittel | Rand, Ergebnis und Dauer gibt es bisher nur in PowerShell, Git Bash und cmd |
-| Tab offen lassen, wenn die Shell mit Fehler endet | klein | Heute schließt er sich, und die letzte Ausgabe ist weg |
 | Mehrzeilige Befehle ganz wiederholen | mittel | „Run again“ kennt nur die erste Zeile |
 | Beim Markieren am Rand weiterscrollen | klein | Heute scrollt es nur, solange sich die Maus bewegt |
 | Eingabe für Chinesisch, Japanisch, Koreanisch | mittel | Deren Eingabefenster erscheint im Terminal nicht |

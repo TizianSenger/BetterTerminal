@@ -3,7 +3,7 @@ package dev.gimbal.files;
 import dev.gimbal.core.PathUtil;
 import java.util.Locale;
 import dev.gimbal.core.Texts;
-import com.sun.jna.platform.FileUtils;
+import dev.gimbal.core.Trash;
 import dev.gimbal.core.Async;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
@@ -345,9 +345,7 @@ public final class FileExplorer extends BorderPane {
         if (!app.workspace().confirm("Delete", "Move “" + p.getFileName() + "” to the recycle bin?",
                 "Move to recycle bin")) return;
         Async.run(() -> {
-            FileUtils trash = FileUtils.getInstance();
-            if (!trash.hasTrash()) throw new IOException("There is no recycle bin");
-            trash.moveToTrash(p.toFile());
+            Trash.move(p);
             return null;
         }, x -> refresh(), t -> app.workspace().toast("Deleting failed: " + describe(t), Tone.ERROR));
     }

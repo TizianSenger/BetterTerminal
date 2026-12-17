@@ -5,6 +5,7 @@ import dev.gimbal.core.AppCommand.Scope;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Fuzzy;
 import dev.gimbal.core.Settings;
+import dev.gimbal.core.TextChange;
 import dev.gimbal.core.Texts;
 import dev.gimbal.editor.EditorTab;
 import dev.gimbal.editor.ProblemsPanel;
@@ -333,8 +334,9 @@ public final class MainWindow extends StackPane implements Workspace {
         app.settings.update(s -> s.files.gitPanelVisible = !gitHolder.isOpen());
     }
 
-    private void searchInProject() {
+    private void searchInProject(boolean replace) {
         showLeft(Left.SEARCH, false);
+        if (replace) search.showReplace(true);
         search.focus(active.get() instanceof EditorTab e ? e.selectedText() : null);
     }
 
@@ -508,7 +510,8 @@ public final class MainWindow extends StackPane implements Workspace {
             Path base = quickOpen.fileRoot(directory.get());
             if (base != null) openPalette("Find a file in " + base, quickOpen.files(base));
         });
-        add("search.project", "Search in project", "fth-search", "Ctrl+Shift+F", this::searchInProject);
+        add("search.project", "Search in project", "fth-search", "Ctrl+Shift+F", () -> searchInProject(false));
+        add("search.replace", "Replace in project", "fth-repeat", "Ctrl+Shift+R", () -> searchInProject(true));
         add("file.run", "Run current file", "fth-play", "F5", () -> editor(EditorTab::run));
         add("home.open", "Home", "fth-home", "Ctrl+Shift+H", () -> openTab(new HomeTab(app)));
         add("settings.open", "Settings", "fth-settings", "Ctrl+Comma", () -> openTab(new SettingsTab(app)));
@@ -524,6 +527,7 @@ public final class MainWindow extends StackPane implements Workspace {
         add("git.fetch", "Git: fetch", "fth-refresh-cw", "", gitPanel::fetch);
         add("git.pull", "Git: pull", "fth-download", "", gitPanel::pull);
         add("git.push", "Git: push", "fth-upload", "", gitPanel::push);
+        add("git.stash", "Git: stash changes", "fth-archive", "", gitPanel::stash);
         add("problems.toggle", "Toggle problems", "fth-alert-triangle", "Ctrl+Shift+M",
                 () -> problemsHolder.setOpen(!problemsHolder.isOpen(), true));
 
@@ -660,6 +664,7 @@ public final class MainWindow extends StackPane implements Workspace {
         }
         showDirectory(dir);
         GimbalTab last = app.prefs().window.restoreTabs ? restoreTabs() : null;
+        restoreDrafts();
         if (app.prefs().window.openHomeOnStart) {
             GimbalTab home = new HomeTab(app);
             tabs.add(0, home);
@@ -689,6 +694,20 @@ public final class MainWindow extends StackPane implements Workspace {
             recent.addFirst(last);
         }
         return last;
+    }
+
+    /** Ungespeichertes nach einem Absturz, auch wenn die Datei fehlt oder Tabs sonst nicht wiederkommen. */
+    private void restoreDrafts() {
+        List<Path> drafts = app.drafts.files();
+        for (Path f : drafts) {
+            if (tabs.stream().anyMatch(t -> FileTab.keyOf(f).equals(t.key()))) continue;
+            GimbalTab tab = new EditorTab(app, f);
+            tabs.add(tab);
+            recent.addLast(tab);
+        }
+        if (!drafts.isEmpty()) {
+            toast("Unsaved changes from last time are back in " + (drafts.size() == 1 ? Texts.name(drafts.get(0)) : drafts.size() + " files") + ".", Tone.INFO);
+        }
     }
 
     /** Null, wenn es den Ort nicht mehr gibt. */
@@ -1090,6 +1109,7 @@ public final class MainWindow extends StackPane implements Workspace {
         if (rememberTabs) openTabs().save(app.dirs.tabsFile());
         rememberTabs = false;
         List.copyOf(tabs).forEach(GimbalTab::dispose);
+        app.drafts.close();
     }
 
     // ---------------------------------------------------------------- Ordner
@@ -1175,6 +1195,21 @@ public final class MainWindow extends StackPane implements Workspace {
     private GimbalTab createFileTab(Path file) {
         FileOpener opener = app.fileOpeners.stream().filter(o -> o.accepts().test(file)).reduce((a, b) -> b).orElseThrow();
         return opener.open().apply(app, file);
+    }
+
+    private Optional<EditorTab> editorOf(Path file) {
+        String key = FileTab.keyOf(file);
+        return tabs.stream().filter(t -> t instanceof EditorTab && key.equals(t.key())).map(EditorTab.class::cast).findFirst();
+    }
+
+    @Override
+    public Optional<String> editorText(Path file) {
+        return editorOf(file).flatMap(EditorTab::text);
+    }
+
+    @Override
+    public void editInEditor(Path file, List<TextChange> changes) {
+        editorOf(file).ifPresent(e -> e.change(changes));
     }
 
     private void openExternally(Path file) {

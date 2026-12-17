@@ -307,7 +307,7 @@ public final class Pages {
         for (int i = 0; i < 3; i++) changes.add(new GitStatus.Change("a" + i, null, '.', 'M', GitStatus.Kind.TRACKED));
         for (int i = 0; i < 2; i++) changes.add(new GitStatus.Change("b" + i, null, 'M', '.', GitStatus.Kind.TRACKED));
         changes.add(new GitStatus.Change("c", null, '?', '?', GitStatus.Kind.UNTRACKED));
-        GitStatus status = new GitStatus(Path.of("projekt"), "main", false, "origin/main", 2, 1, 0, "", changes);
+        GitStatus status = new GitStatus(Path.of("projekt"), "", "main", false, "origin/main", 2, 1, 0, "", changes);
         Settings.Git prefs = app.prefs().git;
         Theme theme = app.themes.current();
         box.getChildren().setAll(sampleText("~/project", theme.ansi().get(3), null));

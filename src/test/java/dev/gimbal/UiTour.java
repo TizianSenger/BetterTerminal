@@ -43,6 +43,16 @@ public final class UiTour extends Tour {
         step(2.5, "03-terminal-output", () -> type("git log --oneline --graph --color; Get-ChildItem | Select-Object Name; "
                 + "Write-Host ([char]27 + '[1;31mrot ' + [char]27 + '[32mgruen ' + [char]27 + '[44;97m blau ' + [char]27 + '[0m ' + [char]0x250C + [char]0x2500 + [char]0x2500 + [char]0x2510 + ' ' + [char]0xE0B0 + ' aeoeue: ' + [char]0xE4 + [char]0xF6 + [char]0xFC)\r"));
         step(2.5, "04-git-panel", () -> app.commands.run("git.panel"));
+        step(2.5, "04a-stash", () -> app.commands.run("git.stash"));
+        step(2, "04b-stash-back", () -> ((javafx.scene.control.Button) window.lookupAll(".row-action").stream()
+                .filter(n -> "Bring back".equals(n.getAccessibleText())).findFirst().orElseThrow()).fire());
+        step(2, "04c-replace", () -> {
+            check("Stash ist zurueck", app.git.status().stashes() == 0 && !app.git.status().changes().isEmpty());
+            app.commands.run("search.replace");
+            window.searchPanel().focus("person");
+            ((javafx.scene.control.TextField) window.searchPanel().lookup(".search-replacement")).setText("Mensch");
+        });
+        step(0.5, "04d-files", () -> app.commands.run("explorer.toggle"));
         step(3, "05-navigate", () -> window.navigateTo(repo.resolve("src")));
         step(2.5, "06-editor", () -> window.openFile(repo.resolve("src/Main.java"), 6));
         step(1.5, "07-palette", () -> app.commands.run("palette.commands"));

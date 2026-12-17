@@ -70,6 +70,22 @@ Rechts oben schaltest du zwischen **Source**, **Split** und **Preview** um. In *
 
 Im Terminal sucht `Ctrl+Shift+F` in der Ausgabe. Dort hat das Terminal Vorrang.
 
+### Ersetzen
+
+`Ctrl+Shift+R` oder das Pfeil-Symbol über dem Suchfeld blendet **Replace with** ein. Die Liste zeigt dann an jeder Stelle den alten Text durchgestrichen und den neuen dahinter.
+
+- **Replace all** ersetzt nach einer Rückfrage alles. Fährst du über eine Datei oder Zeile, erscheint ein Knopf nur für sie.
+- Dateien, die im Editor offen sind, ändern sich dort und bleiben ungespeichert. Alle anderen ändert Gimbal direkt auf der Platte.
+- **Undo** nimmt das letzte Ersetzen zurück, solange Gimbal läuft und die Dateien sich nicht wieder geändert haben.
+- Hat sich eine Datei seit der Suche geändert, lässt Gimbal sie aus und sagt es.
+- Bei regulären Ausdrücken stehen `$1` oder `${name}` für Gruppen, `$0` für den ganzen Treffer, `\n` für einen Umbruch und `$$` für ein Dollarzeichen.
+
+Im Terminal wiederholt `Ctrl+Shift+R` den letzten Befehl.
+
+## Wenn Gimbal abstürzt
+
+Ungespeicherter Text ist nach dem nächsten Start wieder da, auch wenn die Datei inzwischen fehlt. Gimbal sichert ihn jede Sekunde in `C:\Users\<du>\.gimbal\drafts` und löscht ihn, sobald du speicherst oder verwirfst. `Ctrl+Z` führt zum Stand auf der Platte. Hat sich die Datei seitdem geändert, fragt Gimbal vor dem Überschreiben. Texte über 5 Millionen Zeichen sind ausgenommen.
+
 ## Nebeneinander arbeiten
 
 `Alt+Shift+D` teilt die Ansicht. Rechts erscheint der zuletzt benutzte andere Tab, sonst ein neues Terminal. So hast du zum Beispiel Code und Terminal oder zwei Dateien nebeneinander.

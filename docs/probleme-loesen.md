@@ -24,5 +24,8 @@ Gimbal spielt nur MP4 mit H.264.
 **Etwas klappt nicht, und es steht nirgends warum.**
 Gimbal schreibt ein Protokoll nach `C:\Users\<du>\.gimbal\logs\gimbal-0.log`. Bei einem Fehler hilft es, das Ende dieser Datei mitzuschicken.
 
+**Ein zweites Gimbal öffnet sich nicht.**
+Das ist Absicht: Ein zweiter Start holt das offene Fenster nach vorn, sonst würden sich beide Einstellungen und Tabs überschreiben. Hängt das erste, startet nach zehn Sekunden trotzdem ein neues. Wer wirklich zwei braucht, gibt dem zweiten über die Umgebungsvariable `GIMBAL_HOME` einen eigenen Ordner.
+
 **Gimbal startet mit Standardwerten.**
 `settings.json` war nicht lesbar. Die alte Datei liegt daneben als `settings.json.broken`.

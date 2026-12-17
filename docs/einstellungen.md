@@ -28,7 +28,7 @@ Die wichtigsten Voreinstellungen:
 |---|---|
 | `Ctrl+Shift+P` | alle Befehle |
 | `Ctrl+P` | Datei suchen |
-| `Ctrl+Shift+F` | im Projekt suchen |
+| `Ctrl+Shift+F` / `Ctrl+Shift+R` | im Projekt suchen / ersetzen |
 | `Shift+F10` / `Ctrl+F9` / `Ctrl+Shift+F10` | Projekt starten / bauen / testen |
 | `Alt+Shift+D` | Ansicht teilen |
 | `F6` | andere Hälfte |

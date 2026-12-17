@@ -16,7 +16,7 @@ class GitPromptTest {
         List<GitStatus.Change> c = new ArrayList<>();
         for (int i = 0; i < staged; i++) c.add(new GitStatus.Change("s" + i, null, 'M', '.', GitStatus.Kind.TRACKED));
         for (int i = 0; i < unstaged; i++) c.add(new GitStatus.Change("u" + i, null, '.', 'M', GitStatus.Kind.TRACKED));
-        return new GitStatus(Path.of("x"), "main", false, "origin/main", local, incoming, 0, "", c);
+        return new GitStatus(Path.of("x"), "", "main", false, "origin/main", local, incoming, 0, "", c);
     }
 
     private String text(GitStatus s, boolean branchShown) {

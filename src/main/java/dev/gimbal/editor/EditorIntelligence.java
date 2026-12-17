@@ -1,5 +1,7 @@
 package dev.gimbal.editor;
 
+import dev.gimbal.core.TextChange;
+import dev.gimbal.core.TextFile;
 import dev.gimbal.core.Texts;
 import java.util.Locale;
 import dev.gimbal.core.Async;
@@ -475,13 +477,13 @@ final class EditorIntelligence {
             }
             TextEdits.Snippet s = item.getInsertTextFormat() == InsertTextFormat.Snippet
                     ? TextEdits.snippet(insert.replace("\r\n", "\n")) : new TextEdits.Snippet(insert, insert.length(), insert.length());
-            List<TextEdits.Replacement> all = new ArrayList<>(TextEdits.replacements(text,
+            List<TextChange> all = new ArrayList<>(TextEdits.replacements(text,
                     item.getAdditionalTextEdits() == null ? List.of() : item.getAdditionalTextEdits()));
             int main = start;
             int shift = all.stream().filter(x -> x.start() <= main).mapToInt(x -> x.text().length() - (x.end() - x.start())).sum();
-            all.add(new TextEdits.Replacement(start, caret, s.text()));
-            all.sort(Comparator.comparingInt(TextEdits.Replacement::start).reversed());
-            for (TextEdits.Replacement x : all) area.replaceText(x.start(), x.end(), x.text());
+            all.add(new TextChange(start, caret, s.text()));
+            all.sort(Comparator.comparingInt(TextChange::start).reversed());
+            for (TextChange x : all) area.replaceText(x.start(), x.end(), x.text());
             area.selectRange(start + shift + s.from(), start + shift + s.to());
             area.requestFollowCaret();
             if (s.text().contains("(") && s.from() < s.text().length()) requestSignature();

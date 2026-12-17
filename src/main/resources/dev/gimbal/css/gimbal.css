@@ -423,6 +423,11 @@
 .search-count { -fx-font-size: 11px; -fx-text-fill: -gimbal-muted; -fx-background-color: -gimbal-raised; -fx-background-radius: 8; -fx-padding: 0 6 0 6; }
 .search-text { -fx-fill: -gimbal-text; -fx-font-size: 12px; }
 .search-match { -fx-fill: -gimbal-accent; -fx-font-weight: bold; }
+.search-removed { -fx-fill: -gimbal-danger; -fx-font-weight: normal; -fx-strikethrough: true; }
+.search-added { -fx-fill: -gimbal-success; -fx-font-weight: bold; }
+.search-results .row-action { -fx-padding: 0 2 0 2; -fx-opacity: 0; }
+.search-results .list-cell:hover .row-action { -fx-opacity: 1; }
+.search-undo { -fx-padding: 2 8 2 8; -fx-font-size: 12px; }
 .search-line { -fx-min-width: 26; -fx-alignment: center-right; }
 
 /* ------------------------------------------------ Starten, Bauen, Testen */

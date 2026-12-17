@@ -31,6 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -238,6 +239,43 @@ class AppTest {
             ((javafx.scene.control.Button) close).fire();
             assertFalse(app.prefs().files.gitPanelVisible);
         });
+    }
+
+    @Test
+    void gitPanelAmendsStashesAndBringsBack() throws Exception {
+        Path repo = Files.createDirectories(dir.resolve("panel-repo"));
+        Path f = repo.resolve("a.txt");
+        Files.writeString(f, "eins\n");
+        for (String[] c : new String[][]{{"init", "-q"}, {"config", "user.name", "Test"}, {"config", "user.email", "test@example.invalid"},
+            {"config", "commit.gpgsign", "false"}, {"add", "-A"}, {"commit", "-qm", "Erster"}}) {
+            List<String> command = new ArrayList<>(List.of("git"));
+            command.addAll(List.of(c));
+            assertEquals(0, new ProcessBuilder(command).directory(repo.toFile()).start().waitFor());
+        }
+        Files.writeString(f, "zwei\n");
+        Fx.run(() -> {
+            app.settings.update(s -> s.files.gitPanelVisible = true);
+            window.openFile(f);
+        });
+        Node panel = Fx.get(() -> stage.getScene().getRoot().lookup(".git-panel"));
+        Fx.await("Aenderung im Panel", 10, () -> TestApp.text(panel).contains("Unstaged") && TestApp.text(panel).contains("Erster"));
+        Fx.run(() -> ((javafx.scene.control.CheckBox) panel.lookup(".check-box")).fire());
+        javafx.scene.control.TextArea message = Fx.get(() -> (javafx.scene.control.TextArea) panel.lookup(".text-area"));
+        Fx.await("alte Nachricht", 5, () -> "Erster".equals(message.getText()));
+        Fx.run(() -> {
+            message.setText("Besser");
+            ((javafx.scene.control.Button) panel.lookup(".commit-box .primary")).fire();
+        });
+        Fx.await("ersetzt", 10, () -> TestApp.text(panel).contains("Besser") && !TestApp.text(panel).contains("Erster")
+                && message.getText().isEmpty());
+        Fx.run(() -> app.commands.run("git.stash"));
+        Fx.await("beiseite, Editor zeigt den alten Stand", 10, () -> TestApp.text(panel).contains("Stashed") && "eins\n".equals(code().getText()));
+        Fx.run(() -> {
+            Node button = panel.lookupAll(".row-action").stream().filter(b -> "Bring back".equals(b.getAccessibleText())).findFirst().orElseThrow();
+            ((javafx.scene.control.Button) button).fire();
+        });
+        Fx.await("wieder da", 10, () -> !TestApp.text(panel).contains("Stashed") && "zwei\n".equals(code().getText()));
+        Fx.run(() -> app.settings.update(s -> s.files.gitPanelVisible = false));
     }
 
     @Test

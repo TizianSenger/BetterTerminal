@@ -6,11 +6,12 @@ import java.util.List;
 /**
  * Momentaufnahme eines Repositorys.
  *
+ * @param head            Hash des aktuellen Commits, leer ohne Commit
  * @param localCommits    eigene Commits, die noch nicht hochgeladen sind
  * @param incomingCommits Commits auf dem Server, die lokal fehlen (Stand des letzten Fetch)
  * @param operation       laufender Vorgang wie "Merge" oder "Rebase", sonst leer
  */
-public record GitStatus(Path root, String branch, boolean detached, String upstream,
+public record GitStatus(Path root, String head, String branch, boolean detached, String upstream,
                         int localCommits, int incomingCommits, int stashes, String operation,
                         List<Change> changes) {
 
@@ -51,6 +52,6 @@ public record GitStatus(Path root, String branch, boolean detached, String upstr
     }
 
     public GitStatus withLocalCommits(int n) {
-        return new GitStatus(root, branch, detached, upstream, n, incomingCommits, stashes, operation, changes);
+        return new GitStatus(root, head, branch, detached, upstream, n, incomingCommits, stashes, operation, changes);
     }
 }

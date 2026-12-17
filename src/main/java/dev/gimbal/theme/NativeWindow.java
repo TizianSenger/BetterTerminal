@@ -27,7 +27,25 @@ public final class NativeWindow {
         int DwmSetWindowAttribute(HWND hwnd, int attribute, IntByReference value, int size);
     }
 
+    /** Muss public sein, damit JNA sie laden kann. */
+    @SuppressWarnings("PMD.ImplicitFunctionalInterface")
+    public interface Foreground extends Library {
+        boolean AllowSetForegroundWindow(int process);
+    }
+
+    private static final int ANY_PROCESS = -1;
+
     private NativeWindow() {}
+
+    /** Windows laesst sonst nur das gerade benutzte Programm ein Fenster nach vorn holen. */
+    public static void allowOthersToFront() {
+        if (!System.getProperty("os.name").startsWith("Windows")) return;
+        try {
+            Native.load("user32", Foreground.class).AllowSetForegroundWindow(ANY_PROCESS);
+        } catch (LinkageError | RuntimeException e) {
+            LOG.log(Level.FINE, "Fenster darf nicht nach vorn", e);
+        }
+    }
 
     public static void applyTheme(Stage stage, Theme theme) {
         if (!System.getProperty("os.name").startsWith("Windows")) return;

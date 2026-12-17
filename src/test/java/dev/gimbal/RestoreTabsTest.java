@@ -81,4 +81,55 @@ class RestoreTabsTest {
         Fx.run(() -> assertEquals(List.of("Start"), titles(app)));
         app.close();
     }
+
+    /** Wie nach einem Absturz: Der Entwurf liegt noch da, niemand hat gespeichert oder verworfen. */
+    @Test
+    void unsavedTextSurvivesACrash(@TempDir Path temp) throws Exception {
+        Path dir = temp.toRealPath();
+        Path kept = Files.writeString(dir.resolve("kept.txt"), "alt");
+        Path gone = Files.writeString(dir.resolve("gone.txt"), "weg");
+        TestApp first = TestApp.start(dir, SETTINGS.formatted("true", "false"));
+        for (Path f : new Path[]{kept, gone}) {
+            Fx.run(() -> first.window.openFile(f));
+            Fx.await("geladen", 5, () -> first.code() != null && first.code().getLength() == 3);
+            Fx.run(() -> first.code().insertText(0, "neu "));
+        }
+        Path drafts = first.app.dirs.drafts();
+        Path copy = Files.createDirectories(dir.resolve("kopie"));
+        Fx.await("Entwuerfe geschrieben", 5, () -> first.app.drafts.files().size() == 2);
+        for (Path p : list(drafts)) Files.copy(p, copy.resolve(p.getFileName()));
+        Fx.run(() -> {
+            first.app.commands.run("editor.save");
+            first.window.openFile(kept);
+            first.app.commands.run("editor.save");
+        });
+        Fx.await("Gespeichertes braucht keinen Entwurf", 5, () -> first.app.drafts.files().isEmpty());
+        first.close();
+
+        for (Path p : list(copy)) Files.copy(p, drafts.resolve(p.getFileName()));
+        Files.writeString(kept, "inzwischen geaendert");
+        Files.setLastModifiedTime(kept, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        Files.delete(gone);
+        TestApp second = TestApp.start(dir, SETTINGS.formatted("true", "false"));
+        Fx.await("beide wieder ungespeichert", 10, () -> second.window.tabs().stream().filter(t -> t.modifiedProperty().get()).count() == 2);
+        Fx.run(() -> {
+            second.window.openFile(kept);
+            assertEquals("neu alt", second.code().getText());
+            second.code().undo();
+            assertEquals("inzwischen geaendert", second.code().getText(), "rueckgaengig fuehrt zum Stand auf der Platte");
+            GimbalTab lost = second.window.tabs().stream().filter(t -> t.titleProperty().get().startsWith("gone")).findFirst().orElseThrow();
+            second.window.openTab(lost);
+            assertEquals("neu weg", second.code().getText());
+            second.app.commands.run("editor.save");
+        });
+        assertEquals("neu weg", Files.readString(gone), "Speichern legt die fehlende Datei wieder an");
+        second.close();
+        assertEquals(0, list(drafts).size(), "nach dem Beenden bleibt nichts liegen");
+    }
+
+    private static java.util.List<Path> list(Path folder) throws java.io.IOException {
+        try (var files = Files.list(folder)) {
+            return files.toList();
+        }
+    }
 }

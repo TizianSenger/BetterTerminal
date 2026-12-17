@@ -156,6 +156,85 @@ class GitTest {
     }
 
     @Test
+    void discardsOnlyWhatIsNotStaged() throws Exception {
+        Files.writeString(repo.resolve("a.txt"), "gestagt\n");
+        GitService.stage(repo, List.of("a.txt"));
+        Files.writeString(repo.resolve("a.txt"), "danach\n");
+        Files.delete(repo.resolve("b.txt"));
+        Files.writeString(Files.createDirectories(repo.resolve("neu")).resolve("x.txt"), "x");
+        GitStatus s = GitService.status(repo);
+        GitService.discard(repo, s.unstaged());
+        assertEquals("gestagt", Files.readString(repo.resolve("a.txt")).strip());
+        assertTrue(Files.exists(repo.resolve("b.txt")), "Geloeschtes ist wieder da");
+        assertTrue(Files.exists(repo.resolve("neu/x.txt")), "neue Dateien bleiben");
+        if (dev.gimbal.core.Trash.available()) {
+            GitService.discard(repo, s.untracked());
+            assertFalse(Files.exists(repo.resolve("neu")));
+        }
+    }
+
+    @Test
+    void discardsFilesAnnouncedWithIntentToAdd() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(dev.gimbal.core.Trash.available());
+        Files.writeString(repo.resolve("neu.txt"), "x");
+        git(repo, "add", "-N", "neu.txt");
+        GitService.discard(repo, GitService.status(repo).unstaged());
+        assertTrue(GitService.status(repo).changes().isEmpty());
+    }
+
+    @Test
+    void amendsOnlyTheCommitItWasMeantFor() throws Exception {
+        GitService.LastCommit last = GitService.lastCommit(repo);
+        assertEquals("start", last.message());
+        assertFalse(last.pushed());
+        Files.writeString(repo.resolve("c.txt"), "c");
+        GitService.stage(repo, List.of("c.txt"));
+        GitService.amend(repo, "Anfang\n\n# kein Kommentar", last);
+        assertEquals(1, GitService.log(repo, 5).size());
+        assertEquals("Anfang\n\n# kein Kommentar", GitService.lastCommit(repo).message());
+        assertThrows(GitService.GitException.class, () -> GitService.amend(repo, "falsch", last));
+        GitService.push(repo, false);
+        assertTrue(GitService.lastCommit(repo).pushed());
+    }
+
+    @Test
+    void stashesAndBringsBack() throws Exception {
+        Files.writeString(repo.resolve("a.txt"), "eins beiseite\n");
+        Files.writeString(repo.resolve("neu.txt"), "neu\n");
+        GitService.stage(repo, List.of("a.txt"));
+        GitService.stash(repo);
+        assertTrue(GitService.status(repo).changes().isEmpty());
+        GitService.Stash first = GitService.stashes(repo).get(0);
+        assertTrue(first.title().startsWith("main: "), first.title());
+        String diff = GitService.showStash(repo, first);
+        assertTrue(diff.contains("+eins beiseite") && diff.contains("+neu"), diff);
+
+        Files.writeString(repo.resolve("b.txt"), "zweiter\n");
+        GitService.stash(repo); // schiebt den ersten auf stash@{1}
+        GitService.unstash(repo, first);
+        assertEquals("eins beiseite", Files.readString(repo.resolve("a.txt")).strip());
+        assertTrue(Files.exists(repo.resolve("neu.txt")));
+        assertEquals("a.txt", GitService.status(repo).staged().get(0).path(), "Gestagtes bleibt gestagt");
+        List<GitService.Stash> rest = GitService.stashes(repo);
+        assertEquals(1, rest.size());
+        assertNotEquals(first.hash(), rest.get(0).hash());
+        GitService.dropStash(repo, rest.get(0));
+        assertEquals(0, GitService.status(repo).stashes());
+    }
+
+    @Test
+    void conflictingStashStaysInTheList() throws Exception {
+        Files.writeString(repo.resolve("a.txt"), "beiseite\n");
+        GitService.stash(repo);
+        Files.writeString(repo.resolve("a.txt"), "anders\n");
+        git(repo, "commit", "-qam", "anders");
+        GitService.Stash stash = GitService.stashes(repo).get(0);
+        assertThrows(GitService.GitException.class, () -> GitService.unstash(repo, stash));
+        assertEquals(1, GitService.status(repo).stashes());
+        assertEquals("a.txt", GitService.status(repo).conflicts().get(0).path());
+    }
+
+    @Test
     void formatsAge() {
         assertEquals("just now", GitService.ago(100, 130));
         assertEquals("5 min ago", GitService.ago(0, 300));

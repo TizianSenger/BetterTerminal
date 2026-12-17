@@ -209,3 +209,9 @@ Optisch:
   | 10 | Gepackte App, eigene Korrekturen | Es gab kein Protokoll, jetzt `.gimbal\logs`; vier Fehler in den Korrekturen der Runden 1 bis 9 |
 
   Nebenbei neu: `Ctrl+Mausrad` zoomt in Terminal und Editor.
+- **17.12.2026, aus IDEEN.md:**
+  - **Git-Panel:** Änderungen verwerfen (der alte Stand geht in den Papierkorb), letzten Commit ergänzen, Stash.
+  - **Entwürfe:** Ungespeicherter Text übersteht einen Absturz (`editor/Drafts`).
+  - **Ersetzen im ganzen Projekt:** mit Vorschau, einzeln oder alles, und mit **Undo**.
+  - **Nur ein Gimbal je Profil:** Ein zweiter Start holt das offene Fenster nach vorn.
+  - **Dabei behoben:** `git commit --amend` im Terminal aktualisierte den Verlauf im Panel nicht; ein Klick auf `+` oder `−` neben einer Datei öffnete auch ihren Unterschied; die Projektsuche fand Umlaute in alten Windows-Dateien nicht und übersah Ungespeichertes.

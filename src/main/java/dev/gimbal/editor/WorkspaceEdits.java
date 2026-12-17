@@ -1,6 +1,7 @@
 package dev.gimbal.editor;
 
 import dev.gimbal.core.PathUtil;
+import dev.gimbal.core.TextFile;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.lsp.LspService;

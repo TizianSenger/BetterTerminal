@@ -63,6 +63,6 @@ final class GitStatusParser {
         if (!upstreamExists) upstream = "";
         boolean detached = "(detached)".equals(branch);
         if (detached) branch = oid.length() > 8 ? oid.substring(0, 8) : oid;
-        return new GitStatus(root, branch, detached, upstream, ahead, behind, stashes, operation, List.copyOf(changes));
+        return new GitStatus(root, oid.startsWith("(") ? "" : oid, branch, detached, upstream, ahead, behind, stashes, operation, List.copyOf(changes));
     }
 }

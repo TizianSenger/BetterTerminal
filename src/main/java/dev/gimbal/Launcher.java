@@ -5,6 +5,8 @@ import dev.gimbal.core.AppDirs;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Optional;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -38,11 +40,28 @@ public final class Launcher {
         }
     }
 
+    /** False, wenn schon ein Gimbal mit diesem Profil laeuft; dessen Fenster ist dann vorn. */
+    private static boolean claim() {
+        try {
+            Optional<SingleInstance> instance = SingleInstance.claim(AppDirs.standard().root(), Duration.ofSeconds(10));
+            if (instance.isEmpty()) {
+                // fuer den Start aus einer Konsole, etwa beim Entwickeln
+                System.out.println("Gimbal is already running. To start a second one, give it its own profile: -Dgimbal.home=<folder>");
+                return false;
+            }
+            SingleInstance.setCurrent(instance.get());
+        } catch (IOException | RuntimeException e) { // lieber ohne Schutz starten als gar nicht
+            Logger.getLogger(Launcher.class.getName()).log(Level.WARNING, "Laufendes Gimbal nicht erkennbar", e);
+        }
+        return true;
+    }
+
     public static void main(String[] args) {
         // Die Bibliotheken melden jede unbekannte Steuersequenz; das interessiert nur beim Debuggen.
         QUIET.setLevel(Level.SEVERE);
         PDF.setLevel(Level.SEVERE);
         PTY.setLevel(Level.WARNING);
+        if (!claim()) return;
         logToFile();
         GimbalApp.launch(GimbalApp.class, args);
     }

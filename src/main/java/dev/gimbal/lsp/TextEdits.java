@@ -1,5 +1,6 @@
 package dev.gimbal.lsp;
 
+import dev.gimbal.core.TextChange;
 import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.TextEdit;
 
@@ -29,26 +30,23 @@ public final class TextEdits {
         return new Position(line, offset - start);
     }
 
-    /** @param start Zeichenposition im Ausgangstext */
-    public record Replacement(int start, int end, String text) {}
-
     /** Von hinten nach vorne sortiert, damit fruehere Positionen beim Anwenden gueltig bleiben. */
-    public static List<Replacement> replacements(String text, List<? extends TextEdit> edits) {
-        List<Replacement> list = new ArrayList<>();
+    public static List<TextChange> replacements(String text, List<? extends TextEdit> edits) {
+        List<TextChange> list = new ArrayList<>();
         for (TextEdit e : edits) {
-            list.add(new Replacement(offset(text, e.getRange().getStart()), offset(text, e.getRange().getEnd()),
+            list.add(new TextChange(offset(text, e.getRange().getStart()), offset(text, e.getRange().getEnd()),
                     e.getNewText().replace("\r\n", "\n")));
         }
-        List<Replacement> sorted = new ArrayList<>(list);
+        List<TextChange> sorted = new ArrayList<>(list);
         // Gleiche Stelle: Reihenfolge des Servers erhalten, also beim Rueckwaertslauf umdrehen
         java.util.Collections.reverse(sorted);
-        sorted.sort(Comparator.comparingInt(Replacement::start).reversed());
+        sorted.sort(Comparator.comparingInt(TextChange::start).reversed());
         return sorted;
     }
 
     public static String apply(String text, List<? extends TextEdit> edits) {
         StringBuilder out = new StringBuilder(text);
-        for (Replacement r : replacements(text, edits)) out.replace(r.start, r.end, r.text);
+        for (TextChange r : replacements(text, edits)) out.replace(r.start(), r.end(), r.text());
         return out.toString();
     }
 

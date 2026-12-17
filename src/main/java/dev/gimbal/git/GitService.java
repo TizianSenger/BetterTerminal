@@ -1,10 +1,13 @@
 package dev.gimbal.git;
 
+import dev.gimbal.core.Trash;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -107,9 +110,101 @@ public final class GitService {
     }
 
     public static void commit(Path root, String message) throws IOException {
+        commit(root, message, List.of());
+    }
+
+    private static void commit(Path root, String message, List<String> options) throws IOException {
+        List<String> args = new ArrayList<>(List.of("commit", "-F", "-"));
+        args.addAll(options);
         // Ueber stdin: Windows verschluckt sonst Anfuehrungszeichen in Argumenten.
-        Result r = exec(root, NETWORK_TIMEOUT, Map.of(), List.of("commit", "-F", "-"), message);
-        check(r);
+        check(exec(root, NETWORK_TIMEOUT, Map.of(), args, message));
+    }
+
+    /** @param pushed liegt schon auf einem Server */
+    public record LastCommit(String hash, String message, boolean pushed) {}
+
+    public static LastCommit lastCommit(Path root) throws IOException {
+        String[] p = run(root, LOCAL_TIMEOUT, "log", "-1", "--format=%H%n%B").split("\n", 2);
+        boolean pushed = run(root, LOCAL_TIMEOUT, "rev-list", "-n", "1", "HEAD", "--not", "--remotes").isBlank();
+        return new LastCommit(p[0].strip(), p[1].strip(), pushed);
+    }
+
+    /** Ersetzt den letzten Commit. Kam inzwischen einer dazu, etwa aus dem Terminal, bleibt alles, wie es ist. */
+    public static void amend(Path root, String message, LastCommit expected) throws IOException {
+        if (!expected.hash.equals(run(root, LOCAL_TIMEOUT, "rev-parse", "HEAD").strip())) {
+            throw new GitException("The last commit has changed in the meantime. Tick “Amend” again.");
+        }
+        commit(root, message, List.of("--amend"));
+    }
+
+    /**
+     * Verwirft Aenderungen im Arbeitsverzeichnis; Gestagtes bleibt. Der bisherige Stand jeder Datei landet im
+     * Papierkorb, wenn es einen gibt. Submodule bleiben unberuehrt.
+     */
+    public static void discard(Path root, Collection<GitStatus.Change> changes) throws IOException {
+        List<String> restore = new ArrayList<>();
+        List<String> added = new ArrayList<>();
+        List<Path> trash = new ArrayList<>();
+        for (GitStatus.Change c : changes) {
+            Path file = root.resolve(c.path());
+            boolean untracked = c.kind() == GitStatus.Kind.UNTRACKED;
+            if (c.kind() == GitStatus.Kind.CONFLICT || !untracked && Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) trash.add(file);
+            if (untracked) continue;
+            // Mit "git add -N" angemeldet: Im Index steht nur der Name, es gibt nichts zurueckzuholen
+            if (c.worktree() == 'A' || c.worktree() == 'R' || c.worktree() == 'C') {
+                added.add(c.path());
+                if (c.worktree() == 'R' && c.originalPath() != null) restore.add(c.originalPath());
+            } else {
+                restore.add(c.path());
+            }
+        }
+        if (Trash.available()) {
+            for (Path file : trash) Trash.move(file);
+        } else if (restore.size() < trash.size()) {
+            throw new GitException("There is no recycle bin, so new files are not deleted.");
+        }
+        if (!added.isEmpty()) unstage(root, added);
+        runWithPaths(root, List.of("restore", "--worktree"), restore);
+    }
+
+    /** @param ref z. B. stash@{0}; verschiebt sich, sobald ein anderer dazukommt */
+    public record Stash(String ref, String hash, String when, String title) {}
+
+    public static List<Stash> stashes(Path root) throws IOException {
+        long now = System.currentTimeMillis() / 1000;
+        return run(root, LOCAL_TIMEOUT, "stash", "list", "--format=%gd%x1f%H%x1f%ct%x1f%gs").lines()
+                .map(l -> l.split("\u001f", 4)).filter(p -> p.length == 4)
+                .map(p -> new Stash(p[0], p[1], ago(Long.parseLong(p[2]), now), p[3].replaceFirst("^(WIP on|On) ", ""))).toList();
+    }
+
+    /** Legt alles Geaenderte beiseite, auch neue Dateien. */
+    public static void stash(Path root) throws IOException {
+        // Git raeumt hier selbst mit einem Muster auf; woertlich genommen blieben die neuen Dateien liegen
+        run(root, LOCAL_TIMEOUT, Map.of("GIT_LITERAL_PATHSPECS", "0"), "stash", "push", "--include-untracked");
+    }
+
+    /** Holt einen Stash zurueck. Passt er nicht konfliktfrei, bleibt er in der Liste. */
+    public static void unstash(Path root, Stash stash) throws IOException {
+        try {
+            run(root, LOCAL_TIMEOUT, "stash", "apply", "--index", stash.hash); // Gestagtes soll wieder gestagt sein
+        } catch (GitException e) {
+            if (!status(root).conflicts().isEmpty()) throw e;
+            run(root, LOCAL_TIMEOUT, "stash", "apply", stash.hash);
+        }
+        dropStash(root, stash);
+    }
+
+    public static void dropStash(Path root, Stash stash) throws IOException {
+        // Die Nummern verschieben sich; der Hash nicht
+        Stash now = stashes(root).stream().filter(s -> s.hash.equals(stash.hash)).findFirst()
+                .orElseThrow(() -> new GitException("This stash is already gone."));
+        run(root, LOCAL_TIMEOUT, "stash", "drop", "--quiet", now.ref);
+    }
+
+    public static String showStash(Path root, Stash stash) throws IOException {
+        return run(root, LOCAL_TIMEOUT, "stash", "show", "--include-untracked", "--no-ext-diff", "--no-textconv", "--no-color",
+                "--stat", "--patch", stash.hash);
     }
 
     public static void fetch(Path root) throws IOException {

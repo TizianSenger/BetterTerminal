@@ -2,16 +2,21 @@ package dev.gimbal.git;
 
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Texts;
+import dev.gimbal.core.Trash;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.WorkEvents;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitService.Commit;
+import dev.gimbal.git.GitService.LastCommit;
+import dev.gimbal.git.GitService.Stash;
 import dev.gimbal.git.GitStatus.Change;
 import dev.gimbal.ui.Ui;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
@@ -20,6 +25,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -36,7 +42,7 @@ public final class GitPanel extends BorderPane {
     private static final int MAX_ROWS = 300;
 
     /** Eine Git-Aktion, die fehlschlagen darf. */
-@FunctionalInterface
+    @FunctionalInterface
     private interface GitAction {
         void run() throws IOException;
     }
@@ -47,6 +53,12 @@ public final class GitPanel extends BorderPane {
     private final Button commit;
     private final VBox lists = new VBox(14);
     private final VBox history = new VBox();
+    private final VBox stashes = new VBox();
+    private final CheckBox amend = new CheckBox("Amend last commit");
+    private final Button stash = Ui.button("Stash", "fth-archive", this::stash);
+    /** Der Commit, den ein Haken bei "Amend" ersetzt; null = keiner. */
+    private LastCommit amended;
+    private Path shownRoot;
     private final HBox actions;
     private final VBox commitBox;
     private final Region fill = Ui.spacer();
@@ -84,10 +96,21 @@ public final class GitPanel extends BorderPane {
         });
         commit = Ui.button("Commit", "fth-check", this::commit, "primary");
         commit.setMaxWidth(Double.MAX_VALUE);
-        commitBox = new VBox(8, message, commit);
+        amend.setTooltip(Ui.tooltip("Replace the last commit: change its message or add the staged files"));
+        amend.setMinWidth(0);
+        amend.setOnAction(e -> {
+            if (amend.isSelected()) startAmend();
+            else stopAmend();
+        });
+        stash.setTooltip(Ui.tooltip("Put all changes aside, including new files"));
+        stash.setMinWidth(USE_PREF_SIZE);
+        HBox extras = new HBox(8, amend, Ui.spacer(), stash);
+        extras.setAlignment(Pos.CENTER_LEFT);
+        commitBox = new VBox(8, message, commit, extras);
         commitBox.getStyleClass().add("commit-box");
 
-        VBox body = new VBox(14, commitBox, lists, history);
+        stashes.managedProperty().bind(Bindings.isNotEmpty(stashes.getChildren()));
+        VBox body = new VBox(14, commitBox, lists, stashes, history);
         body.getStyleClass().add("panel-body");
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
@@ -111,9 +134,15 @@ public final class GitPanel extends BorderPane {
             n.setManaged(repo);
         }
         lists.getChildren().clear();
+        Path root = repo ? s.root() : null;
+        if (!Objects.equals(root, shownRoot)) {
+            shownRoot = root;
+            stopAmend(); // der Haken gilt dem Commit des vorigen Projekts
+        }
         updateCommitButton();
         if (!repo) {
             history.getChildren().clear();
+            stashes.getChildren().clear();
             historyKey = "";
             Label title = Ui.label("No repository here", "empty-title");
             Label text = Ui.label("Create one to see changes, commit and compare versions. Your files stay as they are.", "muted", "wrap");
@@ -129,6 +158,7 @@ public final class GitPanel extends BorderPane {
         if (s.changes().isEmpty()) {
             lists.getChildren().add(Ui.label("All clean, no changes.", "muted", "wrap"));
         }
+        loadStashes(s);
         loadHistory(s);
     }
 
@@ -147,8 +177,37 @@ public final class GitPanel extends BorderPane {
     private void updateCommitButton() {
         GitStatus s = app.git.status();
         int staged = s == null ? 0 : s.staged().size();
-        commit.setText(staged == 0 ? "Commit" : "Commit (" + staged + ")");
-        commit.setDisable(working || staged == 0 || message.getText().isBlank());
+        String verb = amended == null ? "Commit" : "Amend";
+        commit.setText(staged == 0 ? verb : verb + " (" + staged + ")");
+        commit.setDisable(working || staged == 0 && amended == null || message.getText().isBlank());
+        amend.setDisable(working);
+        stash.setDisable(working || s == null || s.changes().isEmpty());
+    }
+
+    private void startAmend() {
+        GitStatus s = app.git.status();
+        if (s == null) return;
+        Async.run(() -> GitService.lastCommit(s.root()), last -> {
+            if (!amend.isSelected() || !s.root().equals(shownRoot)) return;
+            if (last.pushed() && !app.workspace().confirm("Amend last commit", "This commit is already on the server. "
+                    + "If you replace it, the next push will be rejected unless you force it. Amend anyway?", "Amend")) {
+                amend.setSelected(false);
+                return;
+            }
+            amended = last;
+            if (message.getText().isBlank()) message.setText(last.message());
+            updateCommitButton();
+        }, t -> {
+            amend.setSelected(false);
+            app.workspace().toast("There is no commit to amend yet.", Tone.INFO);
+        });
+    }
+
+    private void stopAmend() {
+        amend.setSelected(false);
+        if (amended != null && message.getText().strip().equals(amended.message())) message.clear();
+        amended = null;
+        updateCommitButton();
     }
 
     private void addGroup(String title, List<Change> changes, GitStatus s, boolean staged, String tone) {
@@ -158,7 +217,11 @@ public final class GitPanel extends BorderPane {
                 ? Ui.iconButton("fth-minus", "Unstage all", () -> act(() -> GitService.unstage(s.root(), paths), null))
                 : Ui.iconButton("fth-plus", "Stage all", () -> act(() -> GitService.stage(s.root(), paths), null));
         HBox head = new HBox(8, Ui.label(title, "group-title"), Ui.label(String.valueOf(changes.size()), "badge", "tone-" + tone),
-                Ui.spacer(), all);
+                Ui.spacer());
+        if (discardable(changes.get(0), staged)) {
+            head.getChildren().add(Ui.iconButton("fth-rotate-ccw", "Discard all", () -> discard(s.root(), changes)));
+        }
+        head.getChildren().add(all);
         head.setAlignment(Pos.CENTER_LEFT);
         VBox group = new VBox(head);
         for (Change c : changes.subList(0, Math.min(MAX_ROWS, changes.size()))) {
@@ -175,6 +238,20 @@ public final class GitPanel extends BorderPane {
         return unstage && c.index() == 'R' && c.originalPath() != null ? List.of(c.path(), c.originalPath()) : List.of(c.path());
     }
 
+    private static boolean discardable(Change c, boolean staged) {
+        return !staged && c.kind() != GitStatus.Kind.CONFLICT;
+    }
+
+    private void discard(Path root, List<Change> changes) {
+        boolean isNew = changes.get(0).kind() == GitStatus.Kind.UNTRACKED;
+        String what = changes.size() == 1 ? "“" + changes.get(0).path() + "”" : changes.size() + " files";
+        String question = isNew ? "Delete " + what + "?" : "Discard the unstaged changes in " + what + "?";
+        String after = !Trash.available() ? " This can't be undone."
+                : isNew ? " You can get them back from the recycle bin." : " The current version goes to the recycle bin.";
+        if (!app.workspace().confirm("Discard changes", question + after, isNew ? "Delete" : "Discard")) return;
+        act(() -> GitService.discard(root, changes), null);
+    }
+
     private Node changeRow(Change c, Path root, boolean staged, String tone) {
         int slash = c.path().lastIndexOf('/', c.path().length() - 2);
         Label name = Ui.label(c.path().substring(slash + 1), "file-name");
@@ -183,10 +260,13 @@ public final class GitPanel extends BorderPane {
         char code = staged ? c.index() : c.kind() == GitStatus.Kind.UNTRACKED ? 'N' : c.worktree();
         Label letter = Ui.label(String.valueOf(code), "status-letter", "tone-" + tone);
         Button move = staged
-                ? Ui.iconButton("fth-minus", "Unstage", () -> act(() -> GitService.unstage(root, pathsOf(c, true)), null))
-                : Ui.iconButton("fth-plus", "Stage", () -> act(() -> GitService.stage(root, List.of(c.path())), null));
-        move.getStyleClass().add("row-action");
-        HBox row = new HBox(8, letter, name, dir, Ui.spacer(), move);
+                ? rowAction("fth-minus", "Unstage", () -> act(() -> GitService.unstage(root, pathsOf(c, true)), null))
+                : rowAction("fth-plus", "Stage", () -> act(() -> GitService.stage(root, List.of(c.path())), null));
+        HBox row = new HBox(8, letter, name, dir, Ui.spacer());
+        if (discardable(c, staged)) {
+            row.getChildren().add(rowAction("fth-rotate-ccw", "Discard changes", () -> discard(root, List.of(c))));
+        }
+        row.getChildren().add(move);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("file-row");
         row.setOnMouseClicked(e -> {
@@ -194,6 +274,44 @@ public final class GitPanel extends BorderPane {
             else app.workspace().openTab(new DiffTab(app, name.getText() + (staged ? " (staged)" : " (diff)"),
                     root + ":" + c.path() + ":" + staged, root, () -> GitService.diff(root, c, staged)));
         });
+        return row;
+    }
+
+    private static Button rowAction(String icon, String tip, Runnable action) {
+        Button b = Ui.iconButton(icon, tip, action);
+        b.getStyleClass().add("row-action");
+        b.setOnMouseClicked(MouseEvent::consume); // sonst oeffnet der Klick auch die Zeile
+        return b;
+    }
+
+    private void loadStashes(GitStatus s) {
+        if (s.stashes() == 0) {
+            stashes.getChildren().clear();
+            return;
+        }
+        Async.run(() -> GitService.stashes(s.root()), list -> {
+            if (!s.root().equals(shownRoot)) return;
+            stashes.getChildren().clear();
+            if (!list.isEmpty()) stashes.getChildren().add(Ui.label("Stashed", "group-title"));
+            for (Stash x : list) stashes.getChildren().add(stashRow(s.root(), x));
+        });
+    }
+
+    private Node stashRow(Path root, Stash x) {
+        Label title = Ui.label(x.title(), "file-name");
+        VBox text = new VBox(title, Ui.label(x.when(), "muted", "small"));
+        text.setMinWidth(0);
+        HBox row = new HBox(8, text, Ui.spacer(),
+                rowAction("fth-trash-2", "Delete stash", () -> {
+                    if (app.workspace().confirm("Delete stash", "Delete “" + x.title() + "” with its changes? This can't be undone.", "Delete")) {
+                        act(() -> GitService.dropStash(root, x), null);
+                    }
+                }),
+                rowAction("fth-corner-left-up", "Bring back", () -> act(() -> GitService.unstash(root, x), "Changes are back")));
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("file-row");
+        row.setOnMouseClicked(e -> app.workspace().openTab(new DiffTab(app, "Stash", root + "@" + x.hash(), root,
+                () -> GitService.showStash(root, x))));
         return row;
     }
 
@@ -258,14 +376,23 @@ public final class GitPanel extends BorderPane {
     private void commit() {
         GitStatus s = app.git.status();
         String text = message.getText().strip();
-        if (s == null || text.isEmpty() || s.staged().isEmpty()) return;
+        LastCommit replaced = amended;
+        if (s == null || text.isEmpty() || s.staged().isEmpty() && replaced == null) return;
         act(() -> {
-            GitService.commit(s.root(), text);
+            if (replaced == null) GitService.commit(s.root(), text);
+            else GitService.amend(s.root(), text, replaced);
             javafx.application.Platform.runLater(() -> {
                 message.clear();
+                stopAmend();
                 app.work.tell(WorkEvents.Listener::committed);
             });
-        }, "Commit created");
+        }, replaced == null ? "Commit created" : "Commit replaced");
+    }
+
+    public void stash() {
+        GitStatus s = app.git.status();
+        if (s == null || s.changes().isEmpty()) return;
+        act(() -> GitService.stash(s.root()), "Changes put aside. They are in the Git panel under “Stashed”.");
     }
 
     public void fetch() {

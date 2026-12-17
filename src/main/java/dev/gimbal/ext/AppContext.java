@@ -4,6 +4,7 @@ import dev.gimbal.core.AppDirs;
 import dev.gimbal.core.CommandRegistry;
 import dev.gimbal.core.Settings;
 import dev.gimbal.core.SettingsStore;
+import dev.gimbal.editor.Drafts;
 import dev.gimbal.editor.LanguageRegistry;
 import dev.gimbal.files.PathHistory;
 import dev.gimbal.git.GitMonitor;
@@ -41,6 +42,8 @@ public final class AppContext {
     public final PathHistory recentFiles;
     public final GitMonitor git;
     public final LspService lsp;
+    /** Ungespeicherter Text aus dem Editor. */
+    public final Drafts drafts;
     public final WeatherService weather = new WeatherService();
     /** Liefert den Shells die Git-Infos fuer ihren Prompt. */
     public final PromptServer prompt = new PromptServer(this::gitPrompt);
@@ -68,6 +71,7 @@ public final class AppContext {
         history = new PathHistory(dirs.historyFile(), Files::isDirectory);
         recentFiles = new PathHistory(dirs.root().resolve("files.json"), Files::isRegularFile);
         git = new GitMonitor(settings);
+        drafts = new Drafts(dirs.drafts());
         lsp = new LspService(settings, dirs.root().resolve("lsp"));
     }
 

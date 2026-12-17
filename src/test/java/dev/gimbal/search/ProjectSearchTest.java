@@ -48,6 +48,57 @@ class ProjectSearchTest {
         return r.files().stream().map(f -> f.file().getFileName().toString()).toList();
     }
 
+    private static String expand(String template, String... groups) {
+        return ProjectReplace.expand(template, List.of(groups), java.util.Map.of("name", 1));
+    }
+
+    @Test
+    void fillsInGroupsWhenReplacing() {
+        assertEquals("<ab>", expand("<$0>", "ab"));
+        assertEquals("b-a", expand("$2-$1", "ab", "a", "b"));
+        assertEquals("a2", expand("$12", "ab", "a"), "keine Gruppe 12: Gruppe 1 und eine 2");
+        assertEquals("a!", expand("${name}!", "ab", "a"));
+        assertEquals("$3 ${x} $ 5$", expand("$3 ${x} $ 5$$", "ab", "a"), "was es nicht gibt, bleibt stehen");
+        assertEquals("\n\t\\ $1 \\d", expand("\\n\\t\\\\ \\$1 \\d", "ab", "a"));
+        assertEquals("\\", expand("\\", "ab"), "Schraegstrich am Ende");
+    }
+
+    @Test
+    void replacesOnlyWhatWasFoundAndKeepsEveryOtherByte() throws Exception {
+        Path f = dir.resolve("alt.txt");
+        // windows-1252 mit gemischten Zeilenenden: nichts ausser den Treffern darf sich aendern
+        java.nio.charset.Charset western = java.nio.charset.Charset.forName("windows-1252");
+        byte[] before = "Größe rot\r\nzwei\nrot rot\r\nEnde\r\n".getBytes(western);
+        Files.write(f, before);
+        FileHits found = search(new Query("rot")).files().get(0);
+        assertEquals(3, found.hits().size());
+        var written = ProjectReplace.write(found, new ProjectReplace.Replacement("gelb\n$1", null));
+        assertEquals("Größe gelb\r\n$1\r\nzwei\ngelb\r\n$1 gelb\r\n$1\r\nEnde\r\n", new String(Files.readAllBytes(f), western));
+        assertNull(ProjectReplace.write(found, new ProjectReplace.Replacement("x", null)), "seit der Suche geaendert");
+        assertTrue(written.undo());
+        assertArrayEquals(before, Files.readAllBytes(f));
+        assertFalse(written.undo(), "inzwischen steht etwas anderes darin");
+
+        ProjectReplace.write(found, new ProjectReplace.Replacement("→", null));
+        assertEquals("Größe →\r\nzwei\n→ →\r\nEnde\r\n", Files.readString(f), "passt nicht in den alten Zeichensatz: UTF-8");
+    }
+
+    @Test
+    void keepsTheByteOrderMarkAndReplacesAcrossLines() throws Exception {
+        write("bom.txt", "\uFEFFa(1)\r\nb(2)\r\n");
+        Query q = new Query("(\\w)\\((\\d)\\)\\n(\\w)", false, false, true, "", "");
+        FileHits found = search(q).files().get(0);
+        ProjectReplace.write(found, new ProjectReplace.Replacement("$2$1\\n\\n$3", ProjectSearch.compile(q).namedGroups()));
+        assertEquals("\uFEFF1a\r\n\r\nb(2)\r\n", Files.readString(dir.resolve("bom.txt")));
+    }
+
+    @Test
+    void searchesWhatIsTypedButNotSaved() throws Exception {
+        Path f = write("offen.txt", "alt\n");
+        Result r = ProjectSearch.run(dir, new Query("neu"), java.util.Map.of(dev.gimbal.ui.FileTab.keyOf(f), "ganz neu\n"), () -> false);
+        assertEquals(1, r.hits());
+    }
+
     @Test
     void findsTextWithLineAndColumn() throws Exception {
         write("src/Main.java", "class Main {\n    void zaehlen() {}\n    int Zaehlen;\n}\n");

@@ -1,5 +1,6 @@
 package dev.gimbal.ext;
 
+import dev.gimbal.core.TextChange;
 import dev.gimbal.terminal.ShellProfile;
 import dev.gimbal.terminal.TerminalTab;
 import dev.gimbal.ui.GimbalTab;
@@ -49,6 +50,14 @@ public interface Workspace {
     default boolean saveAll() {
         return true;
     }
+
+    /** Was im Editor steht, auch Ungespeichertes; leer, wenn die Datei dort nicht offen ist. */
+    default Optional<String> editorText(Path file) {
+        return Optional.empty();
+    }
+
+    /** Aendert eine im Editor offene Datei als einen Schritt. Gespeichert wird nicht. */
+    default void editInEditor(Path file, List<TextChange> changes) {}
 
     TerminalTab openTerminal(ShellProfile profile, Path directory);
 

@@ -1,6 +1,8 @@
 package dev.gimbal.search;
 
+import dev.gimbal.core.TextFile;
 import dev.gimbal.core.Texts;
+import dev.gimbal.ui.FileTab;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,6 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -48,10 +51,15 @@ public final class ProjectSearch {
         }
     }
 
-    /** @param line ab 1, column ab 0 */
-    public record Hit(int line, int column, int length, String text, int textOffset) {}
+    /**
+     * @param line   ab 1, column ab 0
+     * @param start  Stelle im ganzen Text (mit \n als Zeilenende)
+     * @param groups gefundener Text, dahinter die Gruppen eines regulaeren Ausdrucks
+     */
+    public record Hit(int line, int column, int length, String text, int textOffset, int start, List<String> groups) {}
 
-    public record FileHits(Path file, List<Hit> hits) {}
+    /** @param textHash erkennt, ob sich die Datei seit der Suche geaendert hat */
+    public record FileHits(Path file, List<Hit> hits, int textHash) {}
 
     public record Result(List<FileHits> files, int hits, int filesSearched, boolean truncated) {}
 
@@ -75,6 +83,11 @@ public final class ProjectSearch {
     }
 
     public static Result run(Path root, Query q, BooleanSupplier cancelled) throws IOException {
+        return run(root, q, Map.of(), cancelled);
+    }
+
+    /** @param unsaved Text von Dateien mit ungespeicherten Aenderungen, nach {@link FileTab#keyOf} */
+    public static Result run(Path root, Query q, Map<String, String> unsaved, BooleanSupplier cancelled) throws IOException {
         Pattern pattern = compile(q);
         List<Glob> include = globs(q.include());
         List<Glob> exclude = globs(q.exclude());
@@ -86,7 +99,8 @@ public final class ProjectSearch {
             String rel = relative(root, file);
             if (!include.isEmpty() && include.stream().noneMatch(g -> g.matches(rel))) continue;
             if (exclude.stream().anyMatch(g -> g.matches(rel))) continue;
-            String text = read(file);
+            String typed = unsaved.isEmpty() ? null : unsaved.get(FileTab.keyOf(file));
+            String text = typed != null ? typed : read(file);
             if (text == null) continue;
             searched++;
             List<Hit> hits;
@@ -98,7 +112,7 @@ public final class ProjectSearch {
                 break;
             }
             if (hits.isEmpty()) continue;
-            found.add(new FileHits(file, hits));
+            found.add(new FileHits(file, hits, text.hashCode()));
             total += hits.size();
             if (total >= MAX_HITS) return new Result(found, total, searched, true);
         }
@@ -164,7 +178,9 @@ public final class ProjectSearch {
             int to = Math.min(lineEnd, Math.max(m.end(), from + MAX_LINE));
             String shown = text.substring(from, to).replace('\t', ' ').stripTrailing();
             if (shown.endsWith("\r")) shown = shown.substring(0, shown.length() - 1);
-            hits.add(new Hit(line, column, Math.max(1, length), shown, m.start() - from));
+            List<String> groups = new ArrayList<>();
+            for (int i = 0; i <= m.groupCount(); i++) groups.add(m.group(i) == null ? "" : m.group(i));
+            hits.add(new Hit(line, column, Math.max(1, length), shown, m.start() - from, m.start(), groups));
         }
         return hits;
     }
@@ -222,12 +238,7 @@ public final class ProjectSearch {
     private static String read(Path file) {
         try {
             if (Files.size(file) > MAX_FILE) return null;
-            byte[] bytes = Files.readAllBytes(file);
-            for (int i = 0; i < Math.min(bytes.length, 8000); i++) {
-                if (bytes[i] == 0) return null;
-            }
-            String text = new String(bytes, StandardCharsets.UTF_8);
-            return text.startsWith("\uFEFF") ? text.substring(1) : text; // der Editor zaehlt die Markierung nicht mit
+            return TextFile.decode(Files.readAllBytes(file)).text(); // genau wie im Editor, sonst passen die Stellen nicht
         } catch (IOException e) {
             return null;
         }

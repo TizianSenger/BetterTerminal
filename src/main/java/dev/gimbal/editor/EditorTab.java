@@ -3,7 +3,10 @@ package dev.gimbal.editor;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Settings;
 import dev.gimbal.core.Settings.MarkdownMode;
+import dev.gimbal.core.TextChange;
+import dev.gimbal.core.TextFile;
 import dev.gimbal.core.Texts;
+import dev.gimbal.editor.Drafts.Draft;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.lsp.TextEdits;
@@ -11,6 +14,7 @@ import dev.gimbal.terminal.Installed;
 import dev.gimbal.ui.Dialogs;
 import dev.gimbal.ui.FileTab;
 import dev.gimbal.ui.Ui;
+import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -40,13 +44,16 @@ import org.fxmisc.richtext.MultiChangeBuilder;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
 
@@ -70,11 +77,14 @@ public final class EditorTab extends FileTab {
     /** Steht nicht im Editor, sondern in der Horizon-Leiste des Fensters. */
     private final HBox status;
     private final PauseTransition highlightDelay = new PauseTransition(Duration.millis(90));
+    private final PauseTransition draftDelay = new PauseTransition(Duration.seconds(1));
     private final Runnable unsubscribe;
 
     private TextFile source;
     private boolean seen;
     private boolean disposed;
+    /** Im Profil liegt ein Entwurf dieser Datei. */
+    private boolean drafted;
     private int pendingLine;
     private int pendingColumn;
     private int pendingLength;
@@ -119,6 +129,12 @@ public final class EditorTab extends FileTab {
         area.plainTextChanges().subscribe(c -> {
             updateModified();
             highlightDelay.playFromStart();
+            // Nicht neu starten: Auch wer ohne Pause tippt, bekommt jede Sekunde eine Sicherung
+            if (modifiedProperty().get() && draftDelay.getStatus() != Animation.Status.RUNNING) draftDelay.play();
+        });
+        draftDelay.setOnFinished(e -> keepDraft());
+        modifiedProperty().addListener((o, a, modified) -> {
+            if (!modified) forgetDraft();
         });
         area.caretPositionProperty().addListener((o, a, b) -> updatePosition());
         highlightDelay.setOnFinished(e -> highlight());
@@ -184,16 +200,43 @@ public final class EditorTab extends FileTab {
 
     // ---------------------------------------------------------------- Laden und Speichern
 
+    private record Loaded(TextFile file, Optional<Draft> draft) {}
+
+    private Loaded read(boolean again) throws IOException, InterruptedException {
+        if (again) return new Loaded(TextFile.load(file()), Optional.empty());
+        Optional<Draft> draft = app.drafts.find(file());
+        try {
+            return new Loaded(TextFile.load(file()), draft);
+        } catch (NoSuchFileException e) {
+            if (draft.isEmpty()) throw e;
+            return new Loaded(TextFile.missing(), draft); // Speichern legt sie neu an
+        }
+    }
+
+    private void keepDraft() {
+        if (disposed || !modifiedProperty().get() || area.getLength() > Drafts.MAX_CHARS) return;
+        drafted = true;
+        app.drafts.keep(file(), area.getText(), source.modified());
+    }
+
+    private void forgetDraft() {
+        draftDelay.stop();
+        if (drafted) app.drafts.forget(file());
+        drafted = false;
+    }
+
     private void load() {
         boolean again = source != null;
-        Async.run(() -> TextFile.load(file()), t -> {
+        Async.run(() -> read(again), loaded -> {
+            TextFile t = loaded.file;
             // Geschlossen, oder waehrend des Nachladens getippt: Das Getippte zaehlt, beim Speichern kommt eine Rueckfrage
             if (disposed || again && modifiedProperty().get()) return;
             source = t;
             int caret = Math.min(area.getCaretPosition(), t.text().length());
             area.replaceText(t.text());
             area.getUndoManager().forgetHistory();
-            area.moveTo(caret);
+            loaded.draft.ifPresent(this::restoreDraft); // rueckgaengig machen fuehrt zum Stand auf der Platte
+            area.moveTo(Math.min(caret, area.getLength()));
             area.setEditable(true);
             encoding.setText(t.charset().displayName() + " · " + (t.crlf() ? "CRLF" : "LF"));
             updateModified();
@@ -206,6 +249,16 @@ public final class EditorTab extends FileTab {
             app.workspace().toast(file().getFileName() + ": " + Texts.message(t), Tone.ERROR);
             if (!again) app.workspace().closeTab(this); // sonst ist sie nur gerade gesperrt, der Text hier bleibt
         });
+    }
+
+    private void restoreDraft(Draft draft) {
+        drafted = true;
+        if (draft.text().equals(source.text())) {
+            forgetDraft();
+            return;
+        }
+        if (source.modified() != null) source = source.basedOn(draft.base());
+        area.replaceText(draft.text());
     }
 
     private void updateModified() {
@@ -384,12 +437,17 @@ public final class EditorTab extends FileTab {
 
     /** Aenderungen des Sprachservers als ein zusammenhaengender Schritt; der Cursor bleibt an seiner Stelle. */
     void applyEdits(List<? extends TextEdit> edits) {
+        change(TextEdits.replacements(area.getText(), edits));
+    }
+
+    /** Aendert mehrere Stellen als einen Schritt, der sich zusammen rueckgaengig machen laesst. */
+    public void change(List<TextChange> edits) {
         if (edits.isEmpty() || !area.isEditable()) return;
-        String text = area.getText();
         int caret = area.getCaretPosition();
         int shift = 0;
         MultiChangeBuilder<Collection<String>, String, Collection<String>> change = area.createMultiChange(edits.size());
-        for (TextEdits.Replacement r : TextEdits.replacements(text, edits)) {
+        // Von hinten nach vorn, damit fruehere Positionen gueltig bleiben; gleiche Stellen behalten ihre Reihenfolge
+        for (TextChange r : edits.stream().sorted(Comparator.comparingInt(TextChange::start).reversed()).toList()) {
             change.replaceTextAbsolutely(r.start(), r.end(), r.text());
             if (r.end() <= caret) shift += r.text().length() - (r.end() - r.start());
         }
@@ -400,6 +458,11 @@ public final class EditorTab extends FileTab {
     /** False, solange der Inhalt noch geladen wird; bis dahin gehen Aenderungen hier verloren. */
     boolean loaded() {
         return source != null;
+    }
+
+    /** Text samt Ungespeichertem; leer, solange geladen wird. */
+    public Optional<String> text() {
+        return source == null ? Optional.empty() : Optional.of(area.getText());
     }
 
     /** Vor dem Umbenennen der Datei: alles auf die Platte, ohne Rueckfragen. */
@@ -512,6 +575,8 @@ public final class EditorTab extends FileTab {
     @Override
     public void dispose() {
         disposed = true;
+        draftDelay.stop();
+        if (source != null) forgetDraft(); // gespeichert oder verworfen; liess sie sich nicht laden, bleibt der Entwurf
         unsubscribe.run();
         intelligence.dispose();
         area.dispose();

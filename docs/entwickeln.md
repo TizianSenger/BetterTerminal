@@ -16,6 +16,8 @@ JDK 21 (`JAVA_HOME` gesetzt), Maven, Git. Für das fertige Paket zusätzlich Nod
 
 In der IDE `dev.gimbal.Launcher` starten, nicht `GimbalApp`.
 
+Läuft daneben schon ein Gimbal, braucht der Start aus den Quellen ein eigenes Profil: `mvn compile exec:java "-Dgimbal.home=C:\gimbal-dev"`. Sonst kommt nur das offene Fenster nach vorn.
+
 Das Paket baut immer für das System, auf dem das Skript läuft. `scripts/build-app.sh` ist für Linux vorbereitet, dort aber noch nicht erprobt.
 
 ## Tests

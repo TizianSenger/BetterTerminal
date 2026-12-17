@@ -11,8 +11,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Die offenen Tabs fuer den naechsten Start. Gemerkt werden nur Orte, kein Inhalt: Ungespeichertes und die Ausgabe
- * der Terminals gehoeren nicht dazu.
+ * Die offenen Tabs fuer den naechsten Start. Gemerkt werden nur Orte, kein Inhalt: Ungespeichertes
+ * merken sich die {@link dev.gimbal.editor.Drafts}, die Ausgabe der Terminals geht verloren.
  *
  * @param active Nummer des aktiven Tabs, -1 = keiner davon
  */

@@ -285,6 +285,10 @@ class WorkbenchTest {
     private static void pressReset(String answer) throws Exception {
         javafx.application.Platform.runLater(() -> active().content().lookupAll(".nav-button").stream()
                 .filter(n -> n instanceof javafx.scene.control.Button).map(n -> (javafx.scene.control.Button) n).findFirst().orElseThrow().fire());
+        answer(answer);
+    }
+
+    private static void answer(String answer) throws Exception {
         Fx.await("Rueckfrage", 5, () -> dialogButton(answer) != null);
         Fx.run(() -> dialogButton(answer).fire());
         Fx.await("Rueckfrage zu", 5, () -> dialogButton(answer) == null);
@@ -294,6 +298,50 @@ class WorkbenchTest {
         return javafx.stage.Window.getWindows().stream().filter(w -> w.getScene() != null && w.getScene().getRoot() instanceof javafx.scene.control.DialogPane)
                 .flatMap(w -> w.getScene().getRoot().lookupAll(".button").stream()).map(n -> (javafx.scene.control.Button) n)
                 .filter(b -> b.getText().equals(text)).findFirst().orElse(null);
+    }
+
+    @Test
+    void replacesInTheProjectAndTakesItBack() throws Exception {
+        Path open = file("ersetzen/offen.txt", "Apfel und Apfel\nBirne\n");
+        Path closed = file("ersetzen/zu.txt", "ein Apfel\r\n");
+        Path other = file("ersetzen/anders.txt", "Apfel\n");
+        Fx.run(() -> {
+            window.navigateTo(open.getParent());
+            window.openFile(open);
+        });
+        Fx.await("geladen", 5, () -> test.code() != null && test.code().getText().startsWith("Apfel"));
+        Fx.run(() -> test.code().appendText("Apfel ungespeichert\n"));
+        SearchPanel search = window.searchPanel();
+        Fx.run(() -> {
+            app.commands.run("search.replace");
+            search.focus("Apfel");
+            ((javafx.scene.control.TextField) search.lookup(".search-replacement")).setText("Kirsche");
+        });
+        Fx.await("auch Ungespeichertes gefunden", 10, () -> "5 results in 3 files".equals(search.status()));
+        Files.writeString(other, "Apfel, von aussen geaendert\n");
+        Fx.run(() -> {
+            search.applyCss();
+            search.layout();
+        });
+        javafx.application.Platform.runLater(() -> searchButton("Replace all").fire());
+        answer("Replace all");
+        Fx.await("ersetzt", 10, () -> search.status().startsWith("1 result"));
+        assertEquals("ein Kirsche\r\n", Files.readString(closed));
+        assertEquals("Apfel, von aussen geaendert\n", Files.readString(other), "seit der Suche geaendert: bleibt");
+        Fx.run(() -> {
+            assertEquals("Kirsche und Kirsche\nBirne\nKirsche ungespeichert\n", test.code().getText());
+            assertTrue(active().modifiedProperty().get(), "offene Datei bleibt ungespeichert");
+            assertTrue(TestApp.text(search).contains("Left alone"), TestApp.text(search));
+            searchButton("Undo").fire();
+        });
+        Fx.await("zurueck", 10, () -> "5 results in 3 files".equals(search.status()));
+        assertEquals("ein Apfel\r\n", Files.readString(closed));
+        Fx.run(() -> assertEquals("Apfel und Apfel\nBirne\nApfel ungespeichert\n", test.code().getText()));
+    }
+
+    private static javafx.scene.control.Button searchButton(String text) {
+        return window.searchPanel().lookupAll(".button").stream().map(javafx.scene.control.Button.class::cast)
+                .filter(b -> text.equals(b.getText())).findFirst().orElseThrow();
     }
 
     @Test
@@ -309,8 +357,7 @@ class WorkbenchTest {
             assertTrue(search.isVisible() && search.getScene() != null, "Suche steht in der linken Leiste");
             search.focus("nadel");
         });
-        Fx.await("Treffer", 10, () -> search.results().size() == 3);
-        assertEquals("4 results in 3 files", search.status());
+        Fx.await("Treffer", 10, () -> "4 results in 3 files".equals(search.status()));
         Fx.run(() -> {
             ListView<?> list = (ListView<?>) search.lookup(".search-results");
             assertEquals(6, list.getItems().size(), "drei Dateien, je eine Zeile; zwei Treffer in einer Zeile sind eine Zeile");
