@@ -24,6 +24,7 @@ Das Paket baut immer für das System, auf dem das Skript läuft. `scripts/build-
 |---|---|
 | Logik | Git-Status, Zeichensätze, Textänderungen, Fehlerstellen in der Ausgabe |
 | Farben | `LanguageColorsTest`: ein Beispiel für jede eingebaute Sprache |
+| Startseite, Markdown | `GridTest`, `MarkdownTest`: Plätze der Widgets, Spaltenbreiten |
 | Sprachserver | `LanguageServerTest`: startet jeden Server, prüft Fehler und Vorschlag |
 | Oberfläche je Sprache | `LanguageUiTest`: öffnen, Unterringelung, Vorschlag übernehmen |
 | Oberfläche allgemein | `AppTest`: Einstellungen, Widgets, Markdown, PDF, Bilder, Video, Diff, Terminal, Ausführen |

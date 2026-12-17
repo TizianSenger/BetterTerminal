@@ -25,7 +25,7 @@ Ab wann ein Befehl als lang gilt, steht unter **Settings → Terminal**. Nachts 
 - **Ziehen** setzt ihn um, auch auf einen anderen Monitor. Setzt du ihn über der Taskleiste ab, bleibt er dort und geht nicht spazieren.
 - **Werfen** geht auch. Er prallt an den Rändern ab und fliegt auf den Nachbarmonitor, wenn dort einer ist.
 - **Mausrad** über ihm ändert seine Größe.
-- **Rechtsklick**: nicht stören, Farbe, alle Bewegungen ansehen, Einstellungen, ausblenden.
+- **Rechtsklick** öffnet ein Menü in den Farben deines Themes: Farbe, Größe, nicht stören, Bewegungen vorführen, Einstellungen, ausblenden.
 
 ## Einstellungen
 

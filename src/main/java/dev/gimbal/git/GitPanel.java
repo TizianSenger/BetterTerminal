@@ -23,6 +23,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.io.IOException;
@@ -48,6 +49,7 @@ public final class GitPanel extends BorderPane {
     private final VBox history = new VBox();
     private final HBox actions;
     private final VBox commitBox;
+    private final Region fill = Ui.spacer();
     private String historyKey = "";
     private boolean working;
 
@@ -65,7 +67,9 @@ public final class GitPanel extends BorderPane {
                 Ui.iconButton("fth-refresh-cw", "Fetch", this::fetch),
                 Ui.iconButton("fth-download", "Pull", this::pull),
                 Ui.iconButton("fth-upload", "Push", this::push));
-        HBox header = new HBox(6, branch, actions);
+        Button close = Ui.iconButton("fth-x", "Close this panel", () -> app.commands.run("git.panel"));
+        close.getStyleClass().add("git-close");
+        HBox header = new HBox(6, branch, fill, actions, close);
         header.setAlignment(Pos.CENTER);
         header.getStyleClass().add("panel-header");
 
@@ -101,7 +105,8 @@ public final class GitPanel extends BorderPane {
     private void show(GitStatus s) {
         boolean repo = s != null;
         // Ohne Repository gibt es nichts zu tun, also auch keine ausgegrauten Felder
-        for (Node n : new Node[]{getTop(), commitBox}) {
+        fill.setManaged(!repo);
+        for (Node n : new Node[]{branch, actions, commitBox}) {
             n.setVisible(repo);
             n.setManaged(repo);
         }

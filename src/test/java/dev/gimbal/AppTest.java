@@ -118,6 +118,110 @@ class AppTest {
         Fx.run(() -> assertTrue(text(active().content()).contains("Tasks")));
     }
 
+    private static Settings.Tile tile(String id) {
+        return app.prefs().home.tiles.stream().filter(t -> t.id.equals(id)).findFirst().orElseThrow();
+    }
+
+    private static void mouse(Node n, javafx.event.EventType<javafx.scene.input.MouseEvent> type, double sceneX, double sceneY) {
+        n.fireEvent(new javafx.scene.input.MouseEvent(type, sceneX, sceneY, sceneX, sceneY, javafx.scene.input.MouseButton.PRIMARY, 1,
+                false, false, false, false, true, false, false, false, false, true, null));
+    }
+
+    /** Drueckt in der Mitte und zieht um so viele Pixel. */
+    private static void drag(Node n, double dx, double dy) {
+        var b = n.localToScene(n.getBoundsInLocal());
+        double x = b.getCenterX();
+        double y = b.getCenterY();
+        mouse(n, javafx.scene.input.MouseEvent.MOUSE_PRESSED, x, y);
+        for (int i = 1; i <= 4; i++) {
+            mouse(n, javafx.scene.input.MouseEvent.MOUSE_DRAGGED, x + dx * i / 4, y + dy * i / 4);
+            stage.getScene().getRoot().layout();
+        }
+        mouse(n, javafx.scene.input.MouseEvent.MOUSE_RELEASED, x + dx, y + dy);
+        stage.getScene().getRoot().layout();
+    }
+
+    @Test
+    void widgetsGoWhereTheyAreDroppedAndStayThere() throws Exception {
+        double[] size = {stage.getWidth(), stage.getHeight()};
+        Fx.run(() -> {
+            stage.setWidth(1400);
+            stage.setHeight(900);
+            app.settings.update(s -> {
+                s.files.explorerVisible = false;
+                s.home.tiles = new java.util.ArrayList<>(List.of(new Settings.Tile("clock", 2, 2, 0, 0), new Settings.Tile("system", 2, 2, 2, 0)));
+            });
+            GimbalTab old = active();
+            app.commands.run("settings.open");
+            window.closeTab(old);
+            app.commands.run("home.open");
+        });
+        Fx.await("Startseite steht", 5, () -> active().content().lookup(".dashboard") != null
+                && ((javafx.scene.layout.Region) active().content().lookup(".dashboard")).getWidth() > 1200);
+        Fx.run(() -> {
+            ((HomeTab) active()).setEditing(true);
+            stage.getScene().getRoot().layout();
+            double column = (((javafx.scene.layout.Region) active().content().lookup(".dashboard")).getWidth() + 10) / 8;
+            Node clock = active().content().lookupAll(".widget-handle").stream()
+                    .filter(n -> n.getAccessibleText().startsWith("Clock")).findFirst().orElseThrow();
+            drag(clock, column * 5, 114);
+            assertEquals("5,1", tile("clock").column + "," + (tile("clock").row), "dort, wo es losgelassen wurde");
+            assertEquals("2,0", tile("system").column + "," + tile("system").row, "das andere bleibt stehen");
+            drag(clock, -column * 3, 0);
+            assertEquals("2,0", tile("clock").column + "," + tile("clock").row);
+            assertEquals("2,2", tile("system").column + "," + tile("system").row, "macht Platz");
+            Node corner = clock.getParent().lookup(".widget-corner");
+            drag(corner, column, 114);
+            assertEquals("3x3", tile("clock").width + "x" + tile("clock").height);
+            assertEquals(3, tile("system").row, "weicht dem groesseren aus");
+            clock.fireEvent(key(KeyCode.LEFT));
+            assertEquals(1, tile("clock").column, "geht auch mit der Tastatur");
+            ((HomeTab) active()).setEditing(false);
+        });
+        Fx.run(() -> {
+            stage.setWidth(600);
+        });
+        Fx.await("schmal", 5, () -> ((javafx.scene.layout.Region) active().content().lookup(".dashboard")).getWidth() < 560);
+        Fx.run(() -> {
+            stage.getScene().getRoot().layout();
+            assertEquals("1,0,3x3", tile("clock").column + "," + tile("clock").row + "," + tile("clock").width + "x" + tile("clock").height,
+                    "ein schmales Fenster aendert nichts Gespeichertes");
+            stage.setWidth(size[0]);
+            stage.setHeight(size[1]);
+            app.settings.update(s -> {
+                s.files.explorerVisible = true;
+                s.home.tiles = null;
+            });
+        });
+    }
+
+    @Test
+    void bottomBarHidesToAStripAndComesBack() throws Exception {
+        Fx.run(() -> {
+            Node bar = stage.getScene().getRoot().lookup(".horizon");
+            Node strip = stage.getScene().getRoot().lookup(".horizon-handle");
+            assertTrue(bar.isVisible() && !strip.isVisible());
+            ((javafx.scene.control.Button) bar.lookup(".horizon-hide")).fire();
+            assertFalse(bar.isVisible() || bar.isManaged());
+            assertFalse(app.prefs().window.bottomBar, "wird gemerkt");
+            ((javafx.scene.control.Button) strip).fire();
+            assertTrue(bar.isVisible() && !strip.isVisible());
+        });
+    }
+
+    @Test
+    void gitPanelHasACloseButtonEvenWithoutRepository() throws Exception {
+        Fx.run(() -> {
+            app.settings.update(s -> s.files.gitPanelVisible = false);
+            app.commands.run("git.panel");
+            assertTrue(app.prefs().files.gitPanelVisible);
+            Node close = stage.getScene().getRoot().lookup(".git-close");
+            assertTrue(close.isVisible() && close.getParent().isVisible());
+            ((javafx.scene.control.Button) close).fire();
+            assertFalse(app.prefs().files.gitPanelVisible);
+        });
+    }
+
     @Test
     void everyOpenedFileGetsItsOwnTab() throws Exception {
         Path py = file("skript.py", "print('x')\n");
@@ -191,6 +295,41 @@ class AppTest {
             assertNull(active().content().lookup(".markdown"));
             assertEquals(Settings.MarkdownMode.SOURCE, app.prefs().editor.markdownMode);
             app.settings.update(s -> s.editor.markdownMode = Settings.MarkdownMode.SPLIT);
+        });
+    }
+
+    @Test
+    void markdownShowsAlertsYamlAndWholeTables() throws Exception {
+        Path f = file("tabelle.md", """
+                ---
+                title: Probe
+                ---
+                > [!WARNING]
+                > Vorsicht
+
+                > Nur ein Zitat
+
+                | Kurz | Lang |
+                |---|---|
+                | Donaudampfschiff | %s |
+                """.formatted("viel Text ".repeat(60)));
+        Fx.run(() -> window.openFile(f));
+        Fx.await("Vorschau", 5, () -> active().content().lookup(".md-table") != null);
+        Fx.run(() -> {
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            Node preview = active().content().lookup(".markdown");
+            assertEquals(1, preview.lookupAll(".md-warning").size());
+            assertEquals(2, preview.lookupAll(".md-quote").size());
+            String shown = text(preview);
+            assertTrue(shown.contains("Warning") && shown.contains("title") && !shown.contains("[!WARNING]"), shown);
+            javafx.scene.layout.Region table = (javafx.scene.layout.Region) preview.lookup(".md-table");
+            assertTrue(table.getWidth() <= ((javafx.scene.layout.Region) preview).getWidth(), "Tabelle passt auf die Seite");
+            var cells = List.copyOf(table.getChildrenUnmodifiable());
+            double line = ((javafx.scene.layout.Region) cells.get(0)).getHeight();
+            double word = ((javafx.scene.layout.Region) cells.get(2)).getChildrenUnmodifiable().get(0).prefHeight(
+                    ((javafx.scene.layout.Region) cells.get(2)).getWidth() - 24);
+            assertTrue(word < line * 1.2, "das lange Wort steht in einer Zeile");
         });
     }
 

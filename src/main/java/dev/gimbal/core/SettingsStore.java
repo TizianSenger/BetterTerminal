@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -116,7 +117,15 @@ public final class SettingsStore {
         if (s.home == null) s.home = d.home;
         if (s.home.todos == null) s.home.todos = d.home.todos;
         if (s.home.projectHues == null) s.home.projectHues = d.home.projectHues;
-        if (s.home.tiles != null) s.home.tiles.removeIf(t -> t == null || t.id == null);
+        if (s.home.tiles != null) {
+            s.home.tiles.removeIf(t -> t == null || t.id == null);
+            for (Settings.Tile t : s.home.tiles) {
+                t.width = (int) clamp(t.width, 1, 8);
+                t.height = (int) clamp(t.height, 1, 6);
+                t.column = (int) clamp(t.column, -1, 8 - t.width);
+                t.row = (int) clamp(t.row, -1, 200);
+            }
+        }
         if (s.companion == null) s.companion = d.companion;
         if (s.companion.color == null) s.companion.color = d.companion.color;
         s.companion.size = (int) clamp(s.companion.size, 80, 420);
@@ -126,12 +135,12 @@ public final class SettingsStore {
         return s;
     }
 
-    /** Version 2: neues Standard-Theme. Wer bewusst ein anderes gewaehlt hatte, behaelt es. */
     /**
      * Einmalige Umstellungen. Version 2: neues Standard-Theme, wer bewusst ein anderes gewaehlt hatte, behaelt es.
      * Version 3: Die App heisst Gimbal statt Nox, die Theme-IDs wandern mit.
      * Version 4: Gimbal Ink loest Gimbal Dark als Standard ab.
-     * Version 5: Die Startseite zeigt Projekte fest oben. Wer die alte Standard-Anordnung nie geaendert hat, bekommt die neue.
+     * Version 5: neue Startseite. Wer die alte Standard-Anordnung nie geaendert hat, bekommt die neue.
+     * Version 6: Projekte und letzte Dateien sind Widgets. Eigene Anordnungen bekommen sie unter Wetter und Uhr dazu.
      */
     static void migrate(Settings s) {
         if (s.appearance != null && s.appearance.theme != null && s.appearance.theme.startsWith("nox-")) {
@@ -143,7 +152,29 @@ public final class SettingsStore {
                 .map(t -> t.id + t.width + t.height).collect(Collectors.joining(" ")))) {
             s.home.tiles = null;
         }
+        if (s.version < 6 && s.home != null && s.home.tiles != null) addProjects(s);
         s.version = Settings.VERSION;
+    }
+
+    private static void addProjects(Settings s) {
+        List<Settings.Tile> all = new ArrayList<>(s.home.tiles);
+        all.removeIf(t -> t == null || t.id == null);
+        List<Settings.Tile> tiles = new ArrayList<>();
+        boolean place = s.weather != null && s.weather.city != null && !s.weather.city.isBlank();
+        // Das Wetter stand bisher auch ohne Widget oben auf der Seite
+        if (!take("weather", all, tiles) && place) tiles.add(new Settings.Tile("weather", 4, 2));
+        take("clock", all, tiles);
+        if (!take("projects", all, tiles)) tiles.add(new Settings.Tile("projects", 4, 3));
+        if (!take("files", all, tiles)) tiles.add(new Settings.Tile("files", 2, 3));
+        tiles.addAll(all);
+        s.home.tiles = tiles;
+    }
+
+    private static boolean take(String id, List<Settings.Tile> from, List<Settings.Tile> to) {
+        List<Settings.Tile> found = from.stream().filter(t -> id.equals(t.id)).toList();
+        from.removeAll(found);
+        to.addAll(found);
+        return !found.isEmpty();
     }
 
     private static double clamp(double v, double min, double max) {

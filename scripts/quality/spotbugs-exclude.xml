@@ -13,4 +13,8 @@
     <Class name="dev.gimbal.companion.FigureRenderer"/>
     <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE,AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
   </Match>
+  <!-- Einstellungen sind bewusst offene Felder: Jackson schreibt sie, geaendert wird nur ueber SettingsStore. -->
+  <Match><Class name="~dev\.gimbal\.(core\.Settings|editor\.EditorStyle)"/><Bug pattern="PA_PUBLIC_PRIMITIVE_ATTRIBUTE"/></Match>
+  <!-- Swing-Bauteile sind nur dem Namen nach serialisierbar; das Menue wird nie gespeichert. -->
+  <Match><Class name="~dev\.gimbal\.companion\.CompanionMenu.*"/><Bug pattern="SE_BAD_FIELD_INNER_CLASS"/></Match>
 </FindBugsFilter>

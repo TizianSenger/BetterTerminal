@@ -1,15 +1,20 @@
 package dev.gimbal.home;
 
-import dev.gimbal.core.Settings;
 import dev.gimbal.core.Settings.Tile;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.HomeWidget;
+import dev.gimbal.home.Grid.Slot;
 import dev.gimbal.ui.Ui;
+import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
 import javafx.animation.TranslateTransition;
+import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -18,52 +23,55 @@ import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 /**
- * Raster der Startseite. Gespeichert werden nur Reihenfolge und Groesse, keine festen Plaetze. Deshalb
- * ordnet es sich bei jeder Fensterbreite neu, ohne Luecken oder Ueberlappungen.
+ * Raster der Startseite. Widgets lassen sich auf jedes Feld ziehen, die anderen machen Platz; gerechnet wird in
+ * {@link Grid}. Passt die Anordnung nicht in ein schmales Fenster, wird sie nur fuer die Anzeige umgebrochen. Erst wer
+ * dort etwas verschiebt, speichert die umgebrochene.
  */
 final class Dashboard extends Pane {
-    static final double GAP = 10;
+    private static final double GAP = Grid.GAP;
     private static final double ROW = 104;
-    private static final double MIN_COLUMN = 150;
-    private static final int MAX_COLUMNS = 12;
     private static final int MAX_HEIGHT = 6;
-
-    record Slot(int column, int row, int width, int height) {}
+    /** Freie Zeilen unter dem letzten Widget, damit man auch dorthin ziehen kann. */
+    private static final int SPARE_ROWS = 2;
+    /** So nah am Rand scrollt die Seite beim Ziehen mit. */
+    private static final double SCROLL_EDGE = 48;
 
     private final AppContext app;
     private final Runnable onChanged;
     private final List<Frame> frames = new ArrayList<>();
-    private Map<Frame, Slot> slots = new HashMap<>();
+    /** Zeigt beim Ziehen, wo das Widget landet. */
+    private final Region ghost = new Region();
+    /** false = der Nutzer hat nichts geaendert, dann haengt die Anordnung von der Breite ab. */
+    private boolean custom;
+    /** Platz je Rahmen, in derselben Reihenfolge wie frames. */
+    private List<Slot> slots = List.of();
+    /** Anordnung zu Beginn des Ziehens; null = es wird nicht gezogen. */
+    private List<Slot> before;
     private int columns = 1;
-    private double columnWidth = MIN_COLUMN;
+    private double columnWidth = 150;
     private boolean editing;
     private boolean animate;
     private Frame dragged;
 
+    /** @param onChanged laeuft nach jeder Aenderung und wenn die Anordnung umbricht oder wieder passt */
     Dashboard(AppContext app, Runnable onChanged) {
         this.app = app;
         this.onChanged = onChanged;
         getStyleClass().add("dashboard");
-        for (Tile t : tiles()) find(t.id).ifPresent(w -> frames.add(new Frame(w, t)));
-        getChildren().setAll(frames);
+        ghost.getStyleClass().add("widget-ghost");
+        ghost.setManaged(false);
+        ghost.setVisible(false);
+        custom = app.prefs().home.tiles != null;
+        for (Tile t : custom ? app.prefs().home.tiles : Grid.standard(columns)) find(t.id).ifPresent(w -> frames.add(new Frame(w, t)));
+        getChildren().add(ghost);
+        getChildren().addAll(frames);
     }
 
-    private List<Tile> tiles() {
-        Settings.Home home = app.prefs().home;
-        return home.tiles == null ? standard() : home.tiles;
-    }
-
-    private List<Tile> standard() {
-        return new ArrayList<>(List.of(new Tile("todo", 2, 2), new Tile("notes", 2, 2), new Tile("system", 2, 2),
-                new Tile("hours", 4, 2), new Tile("calendar", 2, 2)));
-    }
-
-    private java.util.Optional<HomeWidget> find(String id) {
+    private Optional<HomeWidget> find(String id) {
         return app.homeWidgets.stream().filter(w -> w.id().equals(id)).findFirst();
     }
 
@@ -72,86 +80,86 @@ final class Dashboard extends Pane {
     void setEditing(boolean on) {
         editing = on;
         frames.forEach(Frame::updateControls);
+        requestLayout();
     }
 
     boolean contains(String id) {
         return frames.stream().anyMatch(f -> f.widget.id().equals(id));
     }
 
+    /** Ist das Fenster gerade zu schmal fuer die gespeicherte Anordnung? */
+    boolean wrapped() {
+        return custom && !Grid.fits(tiles(columns), columns);
+    }
+
     void add(HomeWidget w) {
-        Tile t = new Tile(w.id(), w.width(), w.height());
-        Frame f = new Frame(w, t);
+        settle();
+        Frame f = new Frame(w, new Tile(w.id(), w.width(), w.height()));
         frames.add(f);
         getChildren().add(f);
         f.updateControls();
-        changed();
+        if (!wrapped()) save(Grid.arrange(tiles(columns), columns));
+        else save(null);
         Ui.reveal(f, 10, 0);
     }
 
     void remove(String id) {
+        settle();
         frames.removeIf(f -> {
             if (!f.widget.id().equals(id)) return false;
             getChildren().remove(f);
             return true;
         });
-        changed();
+        save(null);
     }
 
     void reset() {
         app.settings.update(s -> s.home.tiles = null);
     }
 
-    private void changed() {
-        List<Tile> now = frames.stream().map(f -> f.tile).toList();
-        app.settings.updateQuietly(s -> s.home.tiles = new ArrayList<>(now));
-        relayout();
+    /** Macht aus der Standard-Anordnung eine eigene, die nicht mehr von der Breite abhaengt. */
+    private void settle() {
+        if (!custom) save(Grid.arrange(tiles(columns), columns));
+    }
+
+    /** @param placed neue Plaetze fuer alle Widgets; null = sie behalten ihre */
+    private void save(List<Slot> placed) {
+        if (placed != null) {
+            int top = placed.stream().mapToInt(Slot::row).min().orElse(0);
+            for (int i = 0; i < placed.size(); i++) {
+                Slot s = placed.get(i);
+                Tile t = frames.get(i).tile;
+                t.column = s.column();
+                t.row = s.row() - top;
+                t.width = s.width();
+                t.height = s.height();
+            }
+        }
+        custom = true;
+        List<Tile> now = new ArrayList<>(frames.stream().map(f -> f.tile).toList());
+        app.settings.updateQuietly(s -> s.home.tiles = now);
+        animate = true;
+        requestLayout();
         onChanged.run();
     }
 
-    private void relayout() {
-        animate = true;
-        requestLayout();
+    /** Setzt ein Widget auf einen Platz und speichert. */
+    private void put(Frame f, Slot target) {
+        List<Slot> now = slots.size() == frames.size() ? slots : Grid.arrange(tiles(columns), columns);
+        save(Grid.put(now, frames.indexOf(f), target));
+        slots = Grid.arrange(tiles(columns), columns); // die naechste Taste kann vor dem Layout kommen
     }
 
     // ---------------------------------------------------------------- Anordnung
 
-    /** Setzt jedes Feld an die erste freie Stelle, zeilenweise von links oben. */
-    static List<Slot> place(List<Tile> tiles, int columns) {
-        List<boolean[]> used = new ArrayList<>();
-        List<Slot> result = new ArrayList<>();
-        for (Tile t : tiles) {
-            int w = Math.max(1, Math.min(t.width, columns));
-            int h = Math.max(1, t.height);
-            search:
-            for (int row = 0; ; row++) {
-                for (int col = 0; col + w <= columns; col++) {
-                    if (!free(used, col, row, w, h, columns)) continue;
-                    for (int y = row; y < row + h; y++) for (int x = col; x < col + w; x++) used.get(y)[x] = true;
-                    result.add(new Slot(col, row, w, h));
-                    break search;
-                }
-            }
-        }
-        return result;
+    private List<Tile> tiles(int cols) {
+        if (custom) return frames.stream().map(f -> f.tile).toList();
+        List<Tile> standard = Grid.standard(cols);
+        return frames.stream().map(f -> standard.stream().filter(t -> t.id.equals(f.tile.id)).findFirst().orElse(f.tile)).toList();
     }
 
-    private static boolean free(List<boolean[]> used, int col, int row, int w, int h, int columns) {
-        while (used.size() < row + h) used.add(new boolean[columns]);
-        for (int y = row; y < row + h; y++) for (int x = col; x < col + w; x++) if (used.get(y)[x]) return false;
-        return true;
-    }
-
-    /** Ab zwei Spalten immer gerade: Die meisten Widgets sind zwei oder vier breit, eine einzelne bliebe leer. */
-    static int columnsFor(double width) {
-        int fit = Math.max(1, Math.min(MAX_COLUMNS, (int) ((width + GAP) / (MIN_COLUMN + GAP))));
-        return fit > 1 ? fit - fit % 2 : fit;
-    }
-
-    private Map<Frame, Slot> arrange(int cols) {
-        List<Slot> placed = place(frames.stream().map(f -> f.tile).toList(), cols);
-        Map<Frame, Slot> map = new HashMap<>();
-        for (int i = 0; i < frames.size(); i++) map.put(frames.get(i), placed.get(i));
-        return map;
+    private int columnsFor(double width) {
+        return before != null ? columns : Grid.columns(width, custom ? Grid.needed(tiles(columns)) : 0);
     }
 
     @Override
@@ -161,8 +169,9 @@ final class Dashboard extends Pane {
 
     @Override
     protected double computePrefHeight(double width) {
-        int rows = arrange(columnsFor(width < 0 ? getWidth() : width)).values().stream()
-                .mapToInt(s -> s.row + s.height).max().orElse(1);
+        int cols = columnsFor(width < 0 ? getWidth() : width);
+        List<Slot> all = before != null ? slots : Grid.arrange(tiles(cols), cols);
+        int rows = all.stream().mapToInt(Slot::bottom).max().orElse(1) + (editing ? SPARE_ROWS : 0);
         return rows * (ROW + GAP) - GAP;
     }
 
@@ -178,51 +187,63 @@ final class Dashboard extends Pane {
 
     @Override
     protected void layoutChildren() {
+        boolean wasWrapped = wrapped();
         columns = columnsFor(getWidth());
         columnWidth = (getWidth() - GAP * (columns - 1)) / columns;
-        slots = arrange(columns);
-        for (Frame f : frames) {
-            Slot s = slots.get(f);
-            double x = Math.round(s.column * (columnWidth + GAP));
-            double y = s.row * (ROW + GAP);
-            double w = Math.round(s.width * columnWidth + (s.width - 1) * GAP);
-            double h = s.height * ROW + (s.height - 1) * GAP;
+        if (before == null) slots = Grid.arrange(tiles(columns), columns);
+        for (int i = 0; i < frames.size(); i++) {
+            Frame f = frames.get(i);
             double oldX = f.getLayoutX() + f.getTranslateX();
             double oldY = f.getLayoutY() + f.getTranslateY();
-            f.resizeRelocate(x, y, w, h);
+            place(f, slots.get(i));
             if (f == dragged) {
                 f.setTranslateX(oldX - f.getLayoutX());
                 f.setTranslateY(oldY - f.getLayoutY());
-            } else if (animate && Ui.animations() && (Double.compare(oldX, x) != 0 || Double.compare(oldY, y) != 0)) {
-                f.glide(oldX - x, oldY - y);
+            } else if (animate && Ui.animations()
+                    && (Double.compare(oldX, f.getLayoutX()) != 0 || Double.compare(oldY, f.getLayoutY()) != 0)) {
+                f.glide(oldX - f.getLayoutX(), oldY - f.getLayoutY());
             }
         }
         animate = false;
+        if (wasWrapped != wrapped()) javafx.application.Platform.runLater(onChanged);
     }
 
-    /** Beim Ziehen: an die Stelle des Feldes ruecken, ueber dem die Maus steht. */
-    private void moveTo(Frame f, double x, double y) {
-        for (Frame other : frames) {
-            if (other == f) continue;
-            boolean over = x >= other.getLayoutX() && x <= other.getLayoutX() + other.getWidth()
-                    && y >= other.getLayoutY() && y <= other.getLayoutY() + other.getHeight();
-            if (!over) continue;
-            int from = frames.indexOf(f);
-            int to = frames.indexOf(other);
-            // Erst tauschen, wenn die Mitte erreicht ist, sonst springen ungleich grosse Felder hin und her.
-            boolean forward = to > from;
-            double mx = other.getLayoutX() + other.getWidth() / 2;
-            double my = other.getLayoutY() + other.getHeight() / 2;
-            boolean sameRow = slots.get(other).row == slots.get(f).row;
-            boolean passed;
-            if (sameRow) passed = forward ? x > mx : x < mx;
-            else passed = forward ? y > my || x > mx : y < my || x < mx;
-            if (!passed) return;
-            frames.remove(f);
-            frames.add(to, f);
-            relayout();
-            return;
-        }
+    private void place(Region r, Slot s) {
+        r.resizeRelocate(Math.round(s.column() * (columnWidth + GAP)), s.row() * (ROW + GAP),
+                Math.round(s.width() * columnWidth + (s.width() - 1) * GAP), s.height() * ROW + (s.height() - 1) * GAP);
+    }
+
+    // ---------------------------------------------------------------- Ziehen
+
+    private void startDrag(Frame f) {
+        before = slots;
+        ghost.setVisible(true);
+        place(ghost, slots.get(frames.indexOf(f)));
+    }
+
+    /** Zeigt, wie es aussaehe, wenn das Widget jetzt dort losgelassen wuerde. Gerechnet wird immer vom Anfang aus. */
+    private void preview(Frame f, Slot target) {
+        int i = frames.indexOf(f);
+        if (target.equals(slots.get(i))) return;
+        slots = Grid.put(before, i, target);
+        place(ghost, target);
+        animate = true;
+        requestLayout();
+    }
+
+    private void endDrag() {
+        if (before == null) return;
+        List<Slot> result = slots;
+        boolean moved = !result.equals(before);
+        before = null;
+        ghost.setVisible(false);
+        if (moved) save(result);
+        else requestLayout();
+    }
+
+    private ScrollPane scroller() {
+        for (Node n = getParent(); n != null; n = n.getParent()) if (n instanceof ScrollPane s) return s;
+        return null;
     }
 
     /** Rahmen um ein Widget mit Griff zum Verschieben, Vergroessern und Entfernen. */
@@ -234,7 +255,13 @@ final class Dashboard extends Pane {
         private final HBox controls;
         private double grabX;
         private double grabY;
+        private double mouseX;
+        private double mouseY;
         private TranslateTransition motion;
+        private final AnimationTimer edgeScroll = new AnimationTimer() {
+            @Override
+            public void handle(long now) { scrollAtEdge(); }
+        };
 
         Frame(HomeWidget widget, Tile tile) {
             this.widget = widget;
@@ -272,61 +299,95 @@ final class Dashboard extends Pane {
                 if (motion != null) motion.stop();
                 toFront();
                 getStyleClass().add("dragging");
+                startDrag(this);
             });
-            handle.setOnMouseDragged(this::drag);
+            handle.setOnMouseDragged(e -> {
+                track(e);
+                follow();
+                edgeScroll.start();
+            });
             handle.setOnMouseReleased(e -> {
+                edgeScroll.stop();
                 dragged = null;
                 getStyleClass().remove("dragging");
                 glide(getTranslateX(), getTranslateY());
-                changed();
+                endDrag();
             });
-            handle.setOnKeyPressed(e -> {
-                int dx = switch (e.getCode()) {
-                    case LEFT -> -1;
-                    case RIGHT -> 1;
-                    default -> 0;
-                };
-                int dy = switch (e.getCode()) {
-                    case UP -> -1;
-                    case DOWN -> 1;
-                    default -> 0;
-                };
-                if (dx == 0 && dy == 0) return;
-                e.consume();
-                if (e.isShiftDown()) {
-                    resizeTile(tile.width + dx, tile.height + dy);
-                } else {
-                    int i = frames.indexOf(this);
-                    int to = Math.max(0, Math.min(frames.size() - 1, i + dx + dy));
-                    frames.remove(this);
-                    frames.add(to, this);
-                }
-                changed();
+            handle.setOnKeyPressed(this::moveByKey);
+            corner.setOnMousePressed(e -> {
+                toFront();
+                startDrag(this);
             });
             corner.setOnMouseDragged(e -> {
-                var p = Dashboard.this.sceneToLocal(e.getSceneX(), e.getSceneY());
-                int w = (int) Math.round((p.getX() - getLayoutX() + GAP) / (columnWidth + GAP));
-                int h = (int) Math.round((p.getY() - getLayoutY() + GAP) / (ROW + GAP));
-                if (resizeTile(w, h)) relayout();
+                track(e);
+                stretch();
             });
-            corner.setOnMouseReleased(e -> changed());
+            corner.setOnMouseReleased(e -> endDrag());
             updateControls();
         }
 
-        private boolean resizeTile(int w, int h) {
-            int nw = Math.max(Math.min(widget.minWidth(), columns), Math.min(w, columns));
-            int nh = Math.max(widget.minHeight(), Math.min(h, MAX_HEIGHT));
-            if (nw == tile.width && nh == tile.height) return false;
-            tile.width = nw;
-            tile.height = nh;
-            return true;
+        private Slot slot() { return slots.get(frames.indexOf(this)); }
+
+        private void track(MouseEvent e) {
+            mouseX = e.getSceneX();
+            mouseY = e.getSceneY();
         }
 
-        private void drag(MouseEvent e) {
-            var p = Dashboard.this.sceneToLocal(e.getSceneX(), e.getSceneY());
-            setTranslateX(p.getX() - grabX - getLayoutX());
-            setTranslateY(p.getY() - grabY - getLayoutY());
-            moveTo(this, p.getX(), p.getY());
+        /** Das Widget haengt an der Maus, sein Platz ist das naechste Feld. */
+        private void follow() {
+            var p = Dashboard.this.sceneToLocal(mouseX, mouseY);
+            double x = p.getX() - grabX;
+            double y = p.getY() - grabY;
+            setTranslateX(x - getLayoutX());
+            setTranslateY(y - getLayoutY());
+            int lowest = before.stream().mapToInt(Slot::bottom).max().orElse(0);
+            Slot s = slot();
+            preview(this, new Slot(clamp((int) Math.round(x / (columnWidth + GAP)), 0, columns - s.width()),
+                    clamp((int) Math.round(y / (ROW + GAP)), 0, lowest), s.width(), s.height()));
+        }
+
+        private void stretch() {
+            var p = Dashboard.this.sceneToLocal(mouseX, mouseY);
+            preview(this, sized((int) Math.round((p.getX() - getLayoutX() + GAP) / (columnWidth + GAP)),
+                    (int) Math.round((p.getY() - getLayoutY() + GAP) / (ROW + GAP))));
+        }
+
+        private Slot sized(int width, int height) {
+            Slot s = slot();
+            int widest = columns - s.column();
+            return new Slot(s.column(), s.row(), clamp(width, Math.min(widget.minWidth(), widest), widest),
+                    clamp(height, widget.minHeight(), MAX_HEIGHT));
+        }
+
+        private void scrollAtEdge() {
+            ScrollPane pane = scroller();
+            if (pane == null) return;
+            Bounds view = pane.localToScene(pane.getLayoutBounds());
+            double hidden = pane.getContent().getLayoutBounds().getHeight() - pane.getViewportBounds().getHeight();
+            double over = mouseY < view.getMinY() + SCROLL_EDGE ? mouseY - view.getMinY() - SCROLL_EDGE
+                    : mouseY > view.getMaxY() - SCROLL_EDGE ? mouseY - view.getMaxY() + SCROLL_EDGE : 0;
+            if (over == 0 || hidden <= 0) return;
+            pane.setVvalue(Math.max(0, Math.min(1, pane.getVvalue() + over * 0.2 / hidden)));
+            follow();
+        }
+
+        private void moveByKey(KeyEvent e) {
+            int dx = switch (e.getCode()) {
+                case LEFT -> -1;
+                case RIGHT -> 1;
+                default -> 0;
+            };
+            int dy = switch (e.getCode()) {
+                case UP -> -1;
+                case DOWN -> 1;
+                default -> 0;
+            };
+            if (dx == 0 && dy == 0) return;
+            e.consume();
+            Slot s = slot();
+            Slot target = e.isShiftDown() ? sized(s.width() + dx, s.height() + dy)
+                    : new Slot(clamp(s.column() + dx, 0, columns - s.width()), Math.max(0, s.row() + dy), s.width(), s.height());
+            if (!target.equals(s)) put(this, target);
         }
 
         private void glide(double fromX, double fromY) {
@@ -351,5 +412,9 @@ final class Dashboard extends Pane {
             getStyleClass().remove("editing");
             if (editing) getStyleClass().add("editing");
         }
+    }
+
+    private static int clamp(int v, int min, int max) {
+        return Math.max(min, Math.min(max, v));
     }
 }

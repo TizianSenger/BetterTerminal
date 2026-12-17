@@ -9,6 +9,7 @@ import dev.gimbal.ext.HomeWidget;
 import dev.gimbal.git.GitService;
 import dev.gimbal.git.GitStatus;
 import dev.gimbal.terminal.ShellProfile;
+import dev.gimbal.ui.Spaces;
 import dev.gimbal.ui.Ui;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -51,6 +52,7 @@ public final class Widgets {
 
     public static List<HomeWidget> builtIn() {
         return List.of(
+                new HomeWidget("projects", "Projects", "where you worked last, with branch and changes", 4, 3, 2, 2, ProjectsWidget::new),
                 new HomeWidget("weather", "Weather", "current conditions", 4, 2, 1, 1, WeatherWidgets::now),
                 new HomeWidget("hours", "Weather, hourly", "temperature and rain until tomorrow", 4, 2, 2, 2, WeatherWidgets::hours),
                 new HomeWidget("week", "Weather, week", "the next seven days", 4, 2, 1, 2, WeatherWidgets::week),
@@ -212,16 +214,24 @@ public final class Widgets {
         return v;
     }
 
+    private record RecentFile(Path path, String project) {}
+
+    /** Name des Projekts, ausserhalb von Projekten der Ordner. */
+    private static String projectOf(Path file) {
+        Path root = Spaces.rootOf(file.getParent());
+        return Spaces.HOME.equals(root) ? parent(file) : Spaces.name(root);
+    }
+
     private static Region files(AppContext app) {
         VBox list = new VBox(2);
-        VBox v = body("Recently opened", scroll(list));
-        every(v, 60, () -> Async.run(() -> app.recentFiles.latest(14), files -> {
+        VBox v = body("Recent files", scroll(list));
+        every(v, 60, () -> Async.run(() -> app.recentFiles.latest(14).stream().map(f -> new RecentFile(f, projectOf(f))).toList(), files -> {
             list.getChildren().setAll(files.stream().map(f -> {
-                Button b = row(Texts.name(f), parent(f), () -> app.workspace().openFile(f));
-                b.setTooltip(Ui.tooltip(f.toString()));
+                Button b = row(Texts.name(f.path), f.project, () -> app.workspace().openFile(f.path));
+                b.setTooltip(Ui.tooltip(f.path.toString()));
                 return b;
             }).toList());
-            if (files.isEmpty()) list.getChildren().add(Ui.label("No files opened yet.", "muted", "wrap"));
+            if (files.isEmpty()) list.getChildren().add(Ui.label("Files you open show up here.", "muted", "wrap"));
         }));
         return v;
     }

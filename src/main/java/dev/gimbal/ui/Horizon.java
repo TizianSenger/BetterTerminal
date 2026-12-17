@@ -16,7 +16,9 @@ import java.nio.file.Path;
  * Starten/Bauen/Testen, und rechts die Angaben des aktiven Tabs, etwa Zeile und Spalte im Editor.
  * Der Name: Ein Gimbal haelt den Horizont gerade, diese Leiste die Orientierung.
  */
-final class Horizon extends HBox {
+final class Horizon extends StackPane {
+    private final HBox bar = new HBox(4);
+    private final Button handle;
     private final AppContext app;
     private final Button place = new Button();
     private final Button branch = new Button();
@@ -26,11 +28,16 @@ final class Horizon extends HBox {
     private static final double LABELS = 900;
 
     Horizon(AppContext app, RunBar runControls) {
-        super(4);
         this.app = app;
-        getStyleClass().add("horizon");
-        setAlignment(Pos.CENTER_LEFT);
+        bar.getStyleClass().add("horizon");
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setMinWidth(0);
         setMinWidth(0);
+        handle = Ui.iconButton("fth-chevron-up", "Show the bottom bar", this::toggle);
+        handle.getStyleClass().add("horizon-handle");
+        handle.setMaxWidth(Double.MAX_VALUE);
+        Button hide = Ui.iconButton("fth-chevron-down", "Hide this bar", this::toggle);
+        hide.getStyleClass().add("horizon-hide");
         place.getStyleClass().addAll("flat", "horizon-item", "horizon-place");
         place.setMnemonicParsing(false);
         place.setMinWidth(0);
@@ -43,9 +50,24 @@ final class Horizon extends HBox {
         tabStatus.setAlignment(Pos.CENTER_RIGHT);
         tabStatus.setMinWidth(0);
         widthProperty().addListener((o, a, b) -> runControls.showLabels(b.doubleValue() >= LABELS));
-        getChildren().addAll(place, branch, runControls, Ui.spacer(), tabStatus);
+        bar.getChildren().addAll(place, branch, runControls, Ui.spacer(), tabStatus, hide);
+        getChildren().addAll(bar, handle);
+        app.settings.onChange(s -> showBar(s.window.bottomBar));
+        showBar(app.prefs().window.bottomBar);
         app.git.statusProperty().addListener((o, a, s) -> showBranch(s));
         showBranch(app.git.status());
+    }
+
+    private void toggle() {
+        app.commands.run("view.bottomBar");
+    }
+
+    /** Ausgeblendet bleibt ein schmaler Streifen, mit dem man sie zurueckholt. */
+    private void showBar(boolean on) {
+        bar.setVisible(on);
+        bar.setManaged(on);
+        handle.setVisible(!on);
+        handle.setManaged(!on);
     }
 
     /** Zeigt Ort und Statusangaben des aktiven Tabs. */

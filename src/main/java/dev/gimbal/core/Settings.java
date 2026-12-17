@@ -17,7 +17,7 @@ public class Settings {
     /** Stand des Formats, fuer einmalige Umstellungen beim Update. */
     public int version = VERSION;
 
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
     public Appearance appearance = new Appearance();
     public Terminal terminal = new Terminal();
     public Editor editor = new Editor();
@@ -50,6 +50,7 @@ public class Settings {
         weather.fahrenheit = d.weather.fahrenheit;
         window.openHomeOnStart = d.window.openHomeOnStart;
         window.restoreTabs = d.window.restoreTabs;
+        window.bottomBar = d.window.bottomBar;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -159,6 +160,9 @@ public class Settings {
         public String id = "";
         public int width = 2;
         public int height = 2;
+        /** Platz im Raster, ab 0; -1 = noch keiner, dann kommt das Widget an die erste freie Stelle. */
+        public int column = -1;
+        public int row = -1;
 
         public Tile() {}
 
@@ -166,6 +170,12 @@ public class Settings {
             this.id = id;
             this.width = width;
             this.height = height;
+        }
+
+        public Tile(String id, int width, int height, int column, int row) {
+            this(id, width, height);
+            this.column = column;
+            this.row = row;
         }
     }
 
@@ -207,5 +217,7 @@ public class Settings {
         public boolean openHomeOnStart = true;
         /** Offene Dateien und Terminals beim naechsten Start wieder oeffnen. */
         public boolean restoreTabs = true;
+        /** Die Leiste am unteren Rand; false = nur ein schmaler Streifen zum Aufklappen. */
+        public boolean bottomBar = true;
     }
 }

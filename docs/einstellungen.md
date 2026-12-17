@@ -4,7 +4,13 @@
 
 ## Aussehen
 
-Neun Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweitern](erweitern.md). Animationen lassen sich abschalten.
+Neun Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweitern](erweitern.md). Animationen lassen sich abschalten. **Bottom bar** blendet die Leiste unten aus, siehe [Die Oberfläche](erste-schritte.md#die-oberfläche).
+
+## Terminal und Editor
+
+![Einstellungen des Terminals mit Vorschau](bilder/einstellungen-terminal.png)
+
+Beide Seiten zeigen eine Vorschau, die sich mit jeder Änderung anpasst. Im Beispiel des Editors kannst du tippen und so Einrückung und Klammern ausprobieren.
 
 ## Tastenkürzel
 
@@ -40,6 +46,10 @@ Die wichtigsten Voreinstellungen:
 | `Ctrl+,` | Einstellungen |
 
 Die Kürzel für den [Editor](editor.md), etwa Umbenennen und Formatieren, stehen dort. Was zum Starten und Testen gehört, steht unter [Starten, bauen, testen](ausfuehren.md).
+
+## Zurücksetzen
+
+**Reset to defaults** unten links stellt nach einer Rückfrage alles zurück, was sich auf diesen Seiten wählen lässt, auch die Tastenkürzel. Aufgaben, Startseite, Projektfarben, vertraute Projekte und der Wetterort bleiben. Der alte Stand liegt danach als `settings.json.before-reset` daneben.
 
 ## Wo Gimbal etwas ablegt
 

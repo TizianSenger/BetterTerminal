@@ -176,6 +176,8 @@ public final class DocsTour extends Tour {
             app.commands.run("home.open");
             app.commands.run("explorer.toggle");
         });
+        step(1, "startseite-anordnen", () -> ((dev.gimbal.home.HomeTab) window.activeTabProperty().get()).setEditing(true));
+        step(1, "x-fertig", () -> ((dev.gimbal.home.HomeTab) window.activeTabProperty().get()).setEditing(false));
         step(2, "x-home-hell", () -> app.settings.update(s -> s.appearance.theme = "daylight"));
         step(2, "x-home-schmal", () -> stage.setWidth(760));
         step(2, "x-paper", () -> {

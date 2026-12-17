@@ -6,6 +6,7 @@ import com.jediterm.terminal.util.CharUtils;
 import dev.gimbal.core.Settings;
 import dev.gimbal.core.Settings.CursorStyle;
 import dev.gimbal.theme.Theme;
+import javafx.scene.Node;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
@@ -39,6 +40,12 @@ final class TerminalPainter {
     private Color selectionColor = Color.GRAY;
     private final Color[] ansi = new Color[16];
     private final Map<Integer, Color> rgbCache = new HashMap<>();
+
+    /** Zeichnet in der Aufloesung des Fensters, in dem das Element steht. */
+    static TerminalPainter in(Node owner) {
+        return new TerminalPainter(() -> owner.getScene() == null || owner.getScene().getWindow() == null ? 1
+                : owner.getScene().getWindow().getOutputScaleX());
+    }
 
     /** @param screenScale Skalierung des Bildschirms, damit Zellkanten auf ganzen Pixeln liegen */
     TerminalPainter(DoubleSupplier screenScale) {

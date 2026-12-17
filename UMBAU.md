@@ -8,45 +8,19 @@ Zuletzt aktualisiert am 17.12.2026
 
 ## 1. Plan und Stand
 
-**Hier morgen weitermachen:** zuerst Schritt 18 (Markdown) fertig prüfen, dann 19 (Widgets), dann 20 (untere Leiste).
+**Alle Wünsche vom 17.12.2026 sind gebaut.** Offen sind nur noch die Punkte unter „Danach, nicht dringend“ und die Entscheidung zum Ordner `gimbalModel3d`.
 
-### Auftrag vom 17.12.2026, noch offen
-
-| # | Dein Wunsch | Stand | Was noch fehlt |
-|---|---|---|---|
-| 18 | **Markdown-Vorschau besser**, vor allem die Tabellenspalten | 🔶 Code fertig, ungeprüft | Tests schreiben, Bilder ansehen, Feinschliff |
-| 19 | **Wetter nach oben** an die markierte Stelle (über die Projekte). **Widgets frei platzieren** und einzeln in der Größe ziehen | ⏳ geplant, kein Code | alles, Plan steht unten |
-| 20 | **„Git-Leiste“ ausblenden oder minimieren** | ⏳ geplant, kein Code | alles, Plan steht unten |
-| 21 | Abschluss für 15 bis 20 | ⏳ offen | volle Testsuite, Qualitätsprüfung, Doku, Bilder, Paket `dist\Gimbal` neu bauen |
-
-### Heute gebaut
+### Auftrag vom 17.12.2026
 
 | # | Dein Wunsch | Stand |
 |---|---|---|
-| 15 | **Reset to defaults** in den Einstellungen | ✅ gebaut, Tests grün. Knopf unten links in den Einstellungen, mit Rückfrage. Aufgaben, Startseite, Projektfarben, vertraute Projekte und Wetterort bleiben. Der alte Stand liegt danach als `settings.json.before-reset` daneben |
-| 16 | **Schöneres Rechtsklick-Menü** am Companion | ✅ gebaut, Tests grün. Eigenes Menü in den Farben des Themes: Farbe, Größe, nicht stören, Bewegungen vorführen, Einstellungen, ausblenden |
-| 17 | **Vorschau bei Terminal und Editor** in den Einstellungen | ✅ gebaut, auf Bildern geprüft. Im Editor-Beispiel kann man tippen |
-| – | Nebenbei gefunden: Tabulatoren waren im Editor immer 4 Zeichen breit, egal was eingestellt war | ✅ behoben |
-| – | Nebenbei gefunden: Die Pfadleiste im Explorer schnitt den aktuellen Ordner ab (Test `explorerPathShowsTheCurrentFolder` war auch ohne die neuen Änderungen rot) | ✅ behoben (`files/EndPane`), Test wieder grün |
-
-### Einzelheiten zu den offenen Schritten
-
-**18 Markdown.** Neu sind `editor/MarkdownTable`, `MarkdownFlow` und `WideBox`, `MarkdownView` ist umgebaut.
-- Enthalten: Spaltenbreiten nach Inhalt ohne zerrissene Wörter, hinterlegter Code im Text, farbige Hinweise (`> [!NOTE]`), anklickbare blanke Adressen, YAML-Kopf, Bilder aus `<img>`, Sprache am Codeblock, Bilder in Tabellen passen sich an. Beim Tippen wird nur Geändertes neu gebaut, und die Vorschau scrollt mit dem Quelltext mit.
-- Noch prüfen: diese Datei und README.md in der Vorschau ansehen (breit, schmal, helles Theme), `MarkdownTable.widths`, `frontMatter` und Hinweise mit Tests absichern, Mitscrollen von Hand ausprobieren.
-
-**19 Widgets.** Heute speichert die Startseite nur die Reihenfolge, deshalb geht frei platzieren nicht. Plan:
-- `Settings.Tile` bekommt `column` und `row`. Ziehen setzt ein Widget auf ein Rasterfeld, andere weichen nach unten aus, Lücken sind erlaubt. Beim Ziehen zeigt ein Umriss das Ziel.
-- Aus `home/Overview` wird ein normales Widget **Projects**; „Recent files“ übernimmt das vorhandene Widget **Files**.
-- Neue Anordnung: Wetter 4×2 und Uhr 2×2 oben, darunter Projekte 4×3 und Dateien 2×3, dann der Rest. Deine gespeicherte Anordnung wird übernommen (Einstellungen Version 6).
-- **Customize** wandert nach oben neben das Datum. Das kleine Wetter dort verschwindet, wenn das Wetter-Widget zu sehen ist. Die Seite darf breiter werden als 1180 Pixel.
-- Passt die Anordnung nicht in ein schmales Fenster, wird sie nur für die Anzeige umgebrochen, die Plätze bleiben gespeichert.
-- Anpassen: `DashboardTest`, `CoreTest` (Migration), Schritt `43a` in `UiTour`, docs/startseite.md.
-
-**20 Leiste.** Ich verstehe darunter die Leiste unten mit Ordner, Branch, Run, Build und Test. Plan: ein Knopf in der Leiste klappt sie zu einem schmalen Streifen ein, ein Klick darauf holt sie zurück; dazu ein Befehl und ein Schalter unter **Appearance**.
-- **Frage an dich:** Meinst du diese untere Leiste oder das Git-Panel rechts? Das rechte Panel lässt sich schon mit `Ctrl+Shift+G` oder einem Klick auf den Branch aus- und einblenden. Es bekommt zusätzlich einen Schließen-Knopf.
-
-**21 Abschluss.** In docs/einstellungen.md (Reset, Vorschauen), companion.md (neues Menü), editor.md (Markdown) und startseite.md nachtragen. `dist\Gimbal` ist noch der Stand von `1bb1df7`, die Änderungen von heute sind darin **nicht** enthalten.
+| 15 | **Reset to defaults** in den Einstellungen | ✅ Knopf unten links in den Einstellungen, mit Rückfrage. Aufgaben, Startseite, Projektfarben, vertraute Projekte und Wetterort bleiben. Der alte Stand liegt danach als `settings.json.before-reset` daneben |
+| 16 | **Schöneres Rechtsklick-Menü** am Companion | ✅ eigenes Menü in den Farben des Themes |
+| 17 | **Vorschau bei Terminal und Editor** in den Einstellungen | ✅ im Editor-Beispiel kann man tippen |
+| 18 | **Markdown-Vorschau besser**, vor allem die Tabellenspalten | ✅ auf Bildern geprüft (breit, schmal, hell), mit Tests abgesichert |
+| 19 | **Wetter nach oben**, **Widgets frei platzieren** und einzeln in der Größe ziehen | ✅ fertig, deine gespeicherte Anordnung wird übernommen |
+| 20 | **„Git-Leiste“ ausblenden oder minimieren** | ✅ beides gelöst: Die untere Leiste klappt zu einem Streifen ein, das Git-Panel rechts hat einen Schließen-Knopf |
+| 21 | Abschluss | ✅ Tests, Qualitätsprüfung, Doku, Bilder, Paket |
 
 ### Danach, nicht dringend
 
@@ -77,7 +51,7 @@ Zuletzt aktualisiert am 17.12.2026
 | 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | `160538e` |
 | 14 | **Companion:** der Roboter lebt auf dem Desktop und spiegelt die Arbeit | ✅ fertig | `1bb1df7` |
 
-**Prüfstand:** Nach den Änderungen von heute liefen die 49 Tests der betroffenen Klassen ohne Fehler. Die volle Testsuite mit allen Sprachservern (zuletzt 200 Tests ohne Fehler, Stand `1bb1df7`) sowie PMD, CPD und SpotBugs wurden danach **noch nicht** wiederholt. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
+**Prüfstand (17.12.2026, nach Schritt 21):** 217 Tests, kein Fehler. 10 davon wurden übersprungen, weil die Werkzeuge für Go, Rust, C/C++ und C# hier nicht installiert sind (`scripts/sprach-werkzeuge.sh` lädt sie, rund 2 GB). PMD, CPD und SpotBugs melden nichts; zwei gewollte Muster stehen begründet in `scripts/quality/spotbugs-exclude.xml`. Der automatische Rundgang läuft ohne Fehler, `dist\Gimbal` ist neu gebaut und startet. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
 
 ### Vorher und nachher
 
@@ -211,3 +185,10 @@ Optisch:
 - **17.12.2026, 13:** Neues Icon: der Kopf des Gimbal-Roboters mit `>_` als Gesicht, flach gezeichnet. Das alte (dünne Ringe auf dunklem Verlauf) war klein nicht lesbar. Verglichen habe ich fünf Entwürfe in allen Größen auf heller und dunkler Taskleiste. Gezeichnet wird es von `scripts/icon/GimbalIcon.java`, jede Größe eigens.
 - **17.12.2026, behoben:** Lag im Benutzer- oder Temp-Ordner eine vergessene `package.json`, hielt der Sprachserver den ganzen Ordner für das Projekt und fragte dafür nach Vertrauen. Solche Ordner gelten jetzt nie als Projekt.
 - **17.12.2026, 14:** Companion eingebaut, auf Basis von `gimbalModel3d/gimbal2`. Er reagiert auf Builds, Tests, Befehle, Commit, Push, Konflikte und Suche, auch wenn man sie selbst ins Terminal tippt. Bei Musik setzt er Kopfhörer auf. Farbe, Verhalten und Größe stehen unter Settings → Companion, die Größe für jeden Monitor einzeln. Ab Werk ist er aus. Einzelheiten in [docs/companion.md](docs/companion.md).
+- **17.12.2026, 18:** Markdown-Vorschau fertig. Beim Ansehen gefunden und behoben: Das Feld mit Sprache und Kopierknopf verdeckte lange Codezeilen, es erscheint jetzt erst unter der Maus.
+- **17.12.2026, 19:** Startseite aus frei platzierbaren Widgets.
+  - **Ziehen:** Ein Umriss zeigt den Platz. Was im Weg ist, weicht auf dem kürzesten Weg aus, nach oben oder unten; der Rest bleibt stehen. Am Rand scrollt die Seite mit. Die Rechnung steht in `home/Grid`, das Ziehen in `home/Dashboard`.
+  - **Projects** und **Recent files** sind jetzt Widgets. Wer eine eigene Anordnung hatte, bekommt sie unter Wetter und Uhr dazu (Einstellungen Version 6).
+  - **Breite:** bis 8 Spalten. Im schmalen Fenster wird nur die Anzeige umgebrochen.
+  - Das kleine Wetter oben rechts erscheint nur, wenn das Wetter-Widget fehlt.
+- **17.12.2026, 20:** Untere Leiste ausblendbar: Pfeil ganz rechts, Befehl **View: show or hide bottom bar** (ohne Kürzel, in den Einstellungen belegbar) oder **Settings → Appearance → Bottom bar**. Das Git-Panel hat ein `×`.

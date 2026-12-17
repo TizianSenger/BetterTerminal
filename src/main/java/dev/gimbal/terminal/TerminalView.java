@@ -92,8 +92,7 @@ public final class TerminalView extends Region {
     private final Canvas canvas = new Canvas();
     private final Rectangle cursorNode = new Rectangle();
     private final ScrollBar scrollBar = new ScrollBar();
-    private final TerminalPainter painter = new TerminalPainter(() ->
-            getScene() == null || getScene().getWindow() == null ? 1 : getScene().getWindow().getOutputScaleX());
+    private final TerminalPainter painter = TerminalPainter.in(this);
     private final Display display = new Display();
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("");
 

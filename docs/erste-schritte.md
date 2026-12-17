@@ -20,7 +20,7 @@ Für die Git-Funktionen muss [Git](https://git-scm.com) installiert sein. Ohne G
 - **Oben**: Tabs. Terminals, Dateien und Einstellungen liegen nebeneinander. `+` öffnet ein Terminal, der Pfeil daneben eine andere Shell. Heißen zwei gleich, steht der Ordner oder eine Nummer dabei.
 - **Mitte**: der aktive Tab, mit `Alt+Shift+D` auch zwei nebeneinander.
 - **Rechts**: das Git-Panel, wenn es eingeblendet ist.
-- **Unten**: wo du bist, der Branch (ein Klick öffnet das Git-Panel), das Projekt mit Starten, Bauen und Testen, im Editor auch Fehler, Zeile und Sprache.
+- **Unten**: wo du bist, der Branch (ein Klick öffnet das Git-Panel), das Projekt mit Starten, Bauen und Testen, im Editor auch Fehler, Zeile und Sprache. Der Pfeil ganz rechts klappt die Leiste zu einem schmalen Streifen ein, ein Klick darauf holt sie zurück.
 
 Wird das Fenster schmal, klappen die Seitenleisten von selbst ein und kommen bei mehr Platz zurück.
 

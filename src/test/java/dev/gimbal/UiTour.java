@@ -189,13 +189,12 @@ public final class UiTour extends Tour {
         step(1, "43a-dashboard-edit", () -> {
             app.commands.run("home.open");
             ((dev.gimbal.home.HomeTab) window.activeTabProperty().get()).setEditing(true);
-            Node handle = window.lookupAll(".widget-handle").iterator().next();
-            String first = app.prefs().home.tiles.get(0).id;
-            handle.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.RIGHT, false, false, false, false));
-            check("Widget verschoben", app.prefs().home.tiles.get(1).id.equals(first));
-            int width = app.prefs().home.tiles.get(1).width;
+            Node handle = window.lookupAll(".widget-handle").stream()
+                    .filter(n -> n.getAccessibleText().startsWith("Weather:")).findFirst().orElseThrow();
             handle.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.LEFT, true, false, false, false));
-            check("Widget verkleinert", app.prefs().home.tiles.get(1).width == width - 1);
+            check("Widget verkleinert", app.prefs().home.tiles.get(0).width == 3);
+            handle.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.RIGHT, false, false, false, false));
+            check("Widget verschoben", app.prefs().home.tiles.get(0).column == 1);
         });
         step(2, "44-narrow-home", () -> {
             stage.setWidth(1000);

@@ -44,6 +44,17 @@ Umbenennen ändert offene Dateien im Editor, sie müssen noch gespeichert werden
 - `F8` springt zum nächsten Problem, `Shift+F8` zum vorigen.
 - `Ctrl+Shift+M` öffnet die Liste **Problems** mit Datei und Zeile.
 
+## Markdown
+
+![Markdown mit Vorschau](bilder/markdown.png)
+
+Rechts oben schaltest du zwischen **Source**, **Split** und **Preview** um. In **Split** scrollt die Vorschau mit dem Quelltext mit.
+
+- Tabellen teilen den Platz nach Inhalt auf, ohne Wörter zu zerreißen. Reicht die Breite nicht, lassen sie sich waagerecht schieben.
+- Hinweise wie auf GitHub: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` und `[!CAUTION]`.
+- Fährst du mit der Maus über Code, erscheint ein Knopf zum Kopieren.
+- Bilder aus dem Netz lädt Gimbal nicht, statt ihrer steht dort ein Link. HTML wird nicht ausgeführt.
+
 ## Im ganzen Projekt suchen
 
 ![Projektsuche mit Treffern](bilder/suche.png)

@@ -45,8 +45,7 @@ public final class TerminalPreview extends Region {
     private final Canvas canvas = new Canvas();
     private final Rectangle cursor = new Rectangle();
     private final Timeline blink = new Timeline();
-    private final TerminalPainter painter = new TerminalPainter(() ->
-            getScene() == null || getScene().getWindow() == null ? 1 : getScene().getWindow().getOutputScaleX());
+    private final TerminalPainter painter = TerminalPainter.in(this);
     private final BlockLayer layer = new BlockLayer(painter, this::requestLayout, b -> { });
 
     public TerminalPreview(AppContext app) {

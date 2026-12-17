@@ -62,7 +62,20 @@ class CoreTest {
         own.version = 4;
         own.home.tiles = new java.util.ArrayList<>(List.of(new Settings.Tile("clock", 2, 1)));
         SettingsStore.migrate(own);
-        assertEquals(1, own.home.tiles.size(), "eigene Anordnung bleibt");
+        assertEquals(List.of("clock", "projects", "files"), own.home.tiles.stream().map(t -> t.id).toList(), "eigene Anordnung bleibt");
+    }
+
+    @Test
+    void ownHomeLayoutGetsProjectsBelowTheWeather() {
+        Settings s = new Settings();
+        s.version = 5;
+        s.weather.city = "Hamburg";
+        s.home.tiles = new java.util.ArrayList<>(List.of(new Settings.Tile("todo", 2, 3), new Settings.Tile("clock", 2, 2), new Settings.Tile("files", 3, 2)));
+        SettingsStore.migrate(s);
+        assertEquals(List.of("weather", "clock", "projects", "files", "todo"), s.home.tiles.stream().map(t -> t.id).toList());
+        assertEquals(3, s.home.tiles.get(3).width, "Groessen bleiben");
+        SettingsStore.migrate(s);
+        assertEquals(5, s.home.tiles.size(), "nur einmal");
     }
 
     @Test

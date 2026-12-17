@@ -38,7 +38,8 @@ public final class HomeTab extends GimbalTab {
     private final VBox column = new VBox(10);
     private final Button edit;
     private final Button widgets;
-    private final Label hint = Ui.label("Drag to move, use the bottom-right corner to resize.", "muted");
+    private final Label hint = Ui.label("", "muted", "small");
+    private final Button weather;
     private Dashboard dashboard;
     private boolean editing;
 
@@ -52,17 +53,14 @@ public final class HomeTab extends GimbalTab {
         widgets.setMinWidth(Button.USE_PREF_SIZE);
         Label date = Ui.label("", "home-date");
         date.setMinWidth(Label.USE_PREF_SIZE);
-        Button weather = Ui.button("", null, () -> openWeather(), "flat", "home-weather");
+        weather = Ui.button("", null, () -> openWeather(), "flat", "home-weather");
         weather.setMinWidth(0);
-        HBox head = new HBox(6, date, Ui.spacer(), weather);
+        HBox head = new HBox(6, date, Ui.spacer(), hint, weather, widgets, edit);
         head.setAlignment(Pos.CENTER_LEFT);
         column.getStyleClass().add("home");
-        HBox tools = new HBox(6, hint, Ui.spacer(), widgets, edit);
-        tools.setAlignment(Pos.CENTER_RIGHT);
-        tools.getStyleClass().add("home-tools");
-        column.getChildren().addAll(head, new Overview(app), tools);
-        ChangeListener<Object> refresh = (o, a, b) -> showHead(date, weather);
-        Timeline minute = new Timeline(new KeyFrame(Duration.seconds(20), e -> showHead(date, weather)));
+        column.getChildren().add(head);
+        ChangeListener<Object> refresh = (o, a, b) -> showHead(date);
+        Timeline minute = new Timeline(new KeyFrame(Duration.seconds(20), e -> showHead(date)));
         minute.setCycleCount(Animation.INDEFINITE);
         head.sceneProperty().addListener((o, a, scene) -> {
             if (scene == null) {
@@ -72,17 +70,16 @@ public final class HomeTab extends GimbalTab {
                 app.weather.dataProperty().addListener(refresh);
                 app.weather.refresh(app.prefs().weather);
                 minute.play();
-                showHead(date, weather);
+                showHead(date);
             }
         });
         scroll.setContent(column);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         build();
-        updateHead();
     }
 
-    private void showHead(Label date, Button weather) {
+    private void showHead(Label date) {
         date.setText(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH).format(LocalDate.now()));
         WeatherData d = app.weather.dataProperty().get();
         boolean place = !app.prefs().weather.city.isBlank();
@@ -99,9 +96,10 @@ public final class HomeTab extends GimbalTab {
 
     private void build() {
         if (dashboard != null) column.getChildren().remove(dashboard);
-        dashboard = new Dashboard(app, () -> { });
+        dashboard = new Dashboard(app, this::updateHead);
         dashboard.setEditing(editing);
         column.getChildren().add(dashboard);
+        updateHead();
     }
 
     private void toggleEditing() {
@@ -115,6 +113,14 @@ public final class HomeTab extends GimbalTab {
         widgets.setVisible(editing);
         widgets.setManaged(editing);
         hint.setVisible(editing);
+        hint.setManaged(editing);
+        hint.setText(dashboard.wrapped() ? "Narrow view: moving a widget replaces your wide layout."
+                : "Drag to move, use the bottom-right corner to resize.");
+        hint.setTooltip(Ui.tooltip(hint.getText()));
+        // Das kleine Wetter nur, wenn es nicht schon gross darunter steht
+        boolean small = !editing && !dashboard.contains("weather");
+        weather.setVisible(small);
+        weather.setManaged(small);
     }
 
     private void showWidgets() {

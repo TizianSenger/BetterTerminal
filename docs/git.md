@@ -28,7 +28,7 @@ Der Prompt zeigt den Stand, als er gezeichnet wurde. `Enter` aktualisiert ihn.
 
 ## Git-Panel
 
-`Ctrl+Shift+G` öffnet es.
+`Ctrl+Shift+G` oder ein Klick auf den Branch unten öffnet es, das `×` oben rechts schließt es.
 
 - `+` und `−` neben einer Datei stagen sie oder nehmen sie zurück.
 - Ein Klick auf eine Datei zeigt den Unterschied, ein Doppelklick öffnet sie.

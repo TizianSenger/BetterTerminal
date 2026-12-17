@@ -493,6 +493,8 @@ public final class MainWindow extends StackPane implements Workspace {
 
         add("space.next", "Spaces: next project", "fth-chevrons-down", "Ctrl+Page Down", () -> cycleSpace(1));
         add("space.previous", "Spaces: previous project", "fth-chevrons-up", "Ctrl+Page Up", () -> cycleSpace(-1));
+        add("view.bottomBar", "View: show or hide bottom bar", "fth-credit-card", "",
+                () -> app.settings.update(s -> s.window.bottomBar = !s.window.bottomBar));
         add("view.split", "View: split or join", "fth-columns", "Alt+Shift+D", () -> {
             if (splitOn) unsplit();
             else split(null);
