@@ -15,6 +15,20 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProjectDetectorTest {
+    @Test
+    void forgottenPomInTheTempFolderIsNotTheParent(@TempDir Path dir) throws Exception {
+        String before = System.getProperty("java.io.tmpdir");
+        Path project = Files.createDirectories(dir.resolve("app"));
+        Files.writeString(dir.resolve("pom.xml"), "<project/>");
+        Files.writeString(project.resolve("pom.xml"), "<project/>");
+        System.setProperty("java.io.tmpdir", dir.toString());
+        try {
+            assertEquals(project, ProjectDetector.detect(project).orElseThrow().root());
+        } finally {
+            System.setProperty("java.io.tmpdir", before);
+        }
+    }
+
     @TempDir
     Path dir;
 

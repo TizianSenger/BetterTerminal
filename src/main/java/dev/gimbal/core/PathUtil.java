@@ -17,6 +17,15 @@ public final class PathUtil {
                 || dir.equals(Path.of(System.getProperty("java.io.tmpdir")));
     }
 
+    /**
+     * Zeigt der Pfad auf einen anderen Rechner als der Ordner? Windows meldet sich dort schon beim Nachsehen, ob es die
+     * Datei gibt, mit dem Konto des Nutzers an. Pfade aus fremdem Text duerfen das nicht ausloesen.
+     */
+    public static boolean otherComputer(Path p, Path folder) {
+        Path root = p.getRoot();
+        return root != null && root.toString().startsWith("\\\\") && !root.equals(folder.toAbsolutePath().getRoot());
+    }
+
     /** Legt den Ordner an, in dem die Datei liegen soll. */
     public static void createParents(Path file) throws IOException {
         Path parent = file.toAbsolutePath().getParent();

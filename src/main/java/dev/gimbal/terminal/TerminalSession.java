@@ -62,6 +62,7 @@ public final class TerminalSession {
     /** Befehl, den Gimbal selbst abgeschickt hat; leer, wenn getippt wurde. */
     private String submitted = "";
     private String submitting = "";
+    private boolean submittingSoon;
     private Consumer<CommandResult> onCommandFinished = r -> {};
     private Runnable onPrompt = () -> {};
     private Runnable onCommandStarted = () -> {};
@@ -206,12 +207,16 @@ public final class TerminalSession {
         return runCommand(profile.cdCommand(dir));
     }
 
+    @SuppressWarnings("PMD.UnusedAssignment") // die Aktion nach der Pause und der naechste Aufruf lesen das Feld
     public boolean runCommand(String command) {
-        if (!isAtPrompt()) return false;
+        if (!isAtPrompt() || submittingSoon) return false;
+        submittingSoon = true; // ein zweiter Befehl in dieser Pause landete sonst beim Programm, das der erste startet
         starter.sendString(profile.clearLine(), false);
         // Kurz warten, sonst liest die Konsole Esc + erstes Zeichen als Alt-Kombination.
         PauseTransition gap = new PauseTransition(javafx.util.Duration.millis(60));
         gap.setOnFinished(e -> {
+            submittingSoon = false;
+            if (!isAlive()) return;
             submitting = command.strip();
             send(command + "\r");
             submitting = "";

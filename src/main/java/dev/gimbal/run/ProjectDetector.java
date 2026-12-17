@@ -14,6 +14,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 /**
@@ -38,6 +40,8 @@ public final class ProjectDetector {
         }
     }
 
+    private static final Logger LOG = Logger.getLogger(ProjectDetector.class.getName());
+
     public static Optional<Project> detect(Path start) {
         if (start == null) return Optional.empty();
         for (Path dir = Files.isDirectory(start) ? start : start.getParent(); dir != null; dir = dir.getParent()) {
@@ -52,11 +56,11 @@ public final class ProjectDetector {
     private static Path topmost(Path dir) {
         Path best = dir;
         if (Files.isRegularFile(dir.resolve("pom.xml"))) {
-            for (Path p = dir.getParent(); p != null && Files.isRegularFile(p.resolve("pom.xml")); p = p.getParent()) best = p;
+            for (Path p = dir.getParent(); p != null && !PathUtil.neverAProject(p) && Files.isRegularFile(p.resolve("pom.xml")); p = p.getParent()) best = p;
         }
         if (gradle(dir)) {
-            for (Path p = dir.getParent(); p != null && gradle(p); p = p.getParent()) best = p;
-            for (Path p = best; p != null; p = p.getParent()) {
+            for (Path p = dir.getParent(); p != null && !PathUtil.neverAProject(p) && gradle(p); p = p.getParent()) best = p;
+            for (Path p = best; p != null && !PathUtil.neverAProject(p); p = p.getParent()) {
                 if (exists(p, "settings.gradle", "settings.gradle.kts")) return p;
             }
         }
@@ -169,6 +173,7 @@ public final class ProjectDetector {
         try {
             scripts = Json.MAPPER.readTree(dir.resolve("package.json").toFile()).path("scripts");
         } catch (IOException e) {
+            LOG.log(Level.FINE, "package.json nicht lesbar", e);
             return;
         }
         List<String> names = new ArrayList<>();

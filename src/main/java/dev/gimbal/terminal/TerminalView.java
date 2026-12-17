@@ -114,6 +114,7 @@ public final class TerminalView extends Region {
     private boolean selecting;
     private List<Match> matches = List.of();
     private volatile int currentMatch = -1;
+    private String searched = "";
     private boolean updatingScrollBar;
     private double cursorX;
     private double cursorY;
@@ -435,6 +436,8 @@ public final class TerminalView extends Region {
         } finally {
             buffer.unlock();
         }
+        matches = find(searched); // die Treffer stehen jetzt in anderen Zeilen
+        currentMatch = Math.min(currentMatch, matches.size() - 1);
         layer.hover(null);
         layer.select(null);
         requestPaint();
@@ -871,34 +874,37 @@ public final class TerminalView extends Region {
 
     /** Sucht in Verlauf und Bildschirm und springt zum letzten Treffer. Liefert die Trefferzahl. */
     public int search(String query) {
-        matches = List.of();
+        searched = query;
+        matches = find(query);
         currentMatch = -1;
-        if (session != null && !query.isEmpty()) {
-            List<Match> found = new ArrayList<>();
-            String q = query.toLowerCase(Locale.ROOT);
-            TerminalTextBuffer buffer = session.buffer();
-            buffer.lock();
-            try {
-                long end = base() + buffer.getHeight();
-                long row = base() - buffer.getHistoryLinesCount();
-                while (row < end) {
-                    LogicalLine line = logicalLine(row);
-                    String text = line.text.toLowerCase(Locale.ROOT);
-                    for (int at = text.indexOf(q); at >= 0; at = text.indexOf(q, at + q.length())) {
-                        Cell last = line.cell(at + q.length() - 1);
-                        found.add(new Match(line.cell(at), new Cell(last.row, last.col + 1)));
-                    }
-                    while (wrapsIntoNext(row)) row++;
-                    row++;
-                }
-            } finally {
-                buffer.unlock();
-            }
-            matches = found;
-            if (!found.isEmpty()) showMatch(found.size() - 1);
-        }
+        if (!matches.isEmpty()) showMatch(matches.size() - 1);
         requestPaint();
         return matches.size();
+    }
+
+    private List<Match> find(String query) {
+        List<Match> found = new ArrayList<>();
+        if (session == null || query.isEmpty()) return found;
+        String q = query.toLowerCase(Locale.ROOT);
+        TerminalTextBuffer buffer = session.buffer();
+        buffer.lock();
+        try {
+            long end = base() + buffer.getHeight();
+            long row = base() - buffer.getHistoryLinesCount();
+            while (row < end) {
+                LogicalLine line = logicalLine(row);
+                String text = line.text.toLowerCase(Locale.ROOT);
+                for (int at = text.indexOf(q); at >= 0; at = text.indexOf(q, at + q.length())) {
+                    Cell last = line.cell(at + q.length() - 1);
+                    found.add(new Match(line.cell(at), new Cell(last.row, last.col + 1)));
+                }
+                while (wrapsIntoNext(row)) row++;
+                row++;
+            }
+        } finally {
+            buffer.unlock();
+        }
+        return found;
     }
 
     /** Naechster (+1) oder vorheriger (-1) Treffer. Liefert dessen Nummer ab 1, 0 ohne Treffer. */

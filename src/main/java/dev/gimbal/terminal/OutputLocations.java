@@ -1,5 +1,6 @@
 package dev.gimbal.terminal;
 
+import dev.gimbal.core.PathUtil;
 import dev.gimbal.core.Texts;
 import java.util.Locale;
 import java.io.IOException;
@@ -50,11 +51,14 @@ public final class OutputLocations {
 
     private static final Set<String> SKIPPED = Set.of(".git", "node_modules", "target", "build", "dist", "bin", "out", ".venv", "venv");
     private static final int MAX_LOCATIONS = 200;
+    private static final int MAX_LINE = 2000;
     private static final int MAX_FILES = 30_000;
 
     private OutputLocations() {}
 
-    static Optional<Mention> mention(String line) {
+    static Optional<Mention> mention(String whole) {
+        // Riesige Zeilen, etwa aus gepacktem JavaScript, wuerden die Muster sehr lange beschaeftigen
+        String line = whole.length() <= MAX_LINE ? whole : whole.substring(0, MAX_LINE);
         for (Pattern p : FORMATS) {
             Matcher m = p.matcher(line);
             if (!m.find()) continue;
@@ -106,6 +110,7 @@ public final class OutputLocations {
         Optional<Path> resolve(String name) {
             try {
                 Path direct = folder.resolve(name).normalize();
+                if (PathUtil.otherComputer(direct, folder)) return Optional.empty();
                 if (Files.isRegularFile(direct)) return Optional.of(direct);
                 Path wanted = Path.of(name).normalize();
                 if (wanted.isAbsolute()) return Optional.empty();

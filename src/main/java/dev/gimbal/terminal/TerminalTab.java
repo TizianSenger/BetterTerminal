@@ -59,6 +59,7 @@ public final class TerminalTab extends GimbalTab {
     private long commandMark;
     private boolean fromEditor;
     private boolean started;
+    private boolean disposed;
     private boolean visible;
 
     public TerminalTab(AppContext app, ShellProfile profile, Path directory) {
@@ -128,6 +129,7 @@ public final class TerminalTab extends GimbalTab {
     }
 
     private void startShell() {
+        if (disposed) return; // gleich wieder geschlossen: sonst liefe eine Shell ohne Tab weiter
         try {
             Path dir = Files.isDirectory(startDirectory) ? startDirectory : Path.of(System.getProperty("user.home"));
             TerminalSession session = view.open(profile, app.prompt.environment(), dir);
@@ -430,6 +432,7 @@ public final class TerminalTab extends GimbalTab {
 
     @Override
     public void dispose() {
+        disposed = true;
         unsubscribe.run();
         app.themes.currentProperty().removeListener(themeListener);
         if (view.session() != null) view.session().close();

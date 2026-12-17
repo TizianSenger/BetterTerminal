@@ -49,6 +49,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -176,6 +177,11 @@ public final class MainWindow extends StackPane implements Workspace {
             panes[i].setMinSize(0, 0);
             panes[i].getStyleClass().add("content-pane");
             panes[i].addEventFilter(MouseEvent.MOUSE_PRESSED, e -> focusPane(pane));
+            panes[i].addEventFilter(ScrollEvent.SCROLL, e -> {
+                if (!e.isControlDown() || e.getDeltaY() == 0 || !(shown[pane] instanceof EditorTab || shown[pane] instanceof TerminalTab)) return;
+                e.consume();
+                zoom((int) Math.signum(e.getDeltaY()), shown[pane] instanceof EditorTab);
+            });
         }
         split.getItems().setAll(panes[0]);
         split.getStyleClass().add("content-split");
@@ -621,7 +627,10 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     private void zoom(int by) {
-        boolean editor = active.get() instanceof EditorTab;
+        zoom(by, active.get() instanceof EditorTab);
+    }
+
+    private void zoom(int by, boolean editor) {
         app.settings.update(s -> {
             double size = editor ? s.editor.fontSize : s.terminal.fontSize;
             size = by == 0 ? 14 : Math.max(8, Math.min(32, size + by));

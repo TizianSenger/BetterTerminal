@@ -46,6 +46,22 @@ class OutputLocationsTest {
     }
 
     @Test
+    void neverAsksOtherComputers(@TempDir Path dir) {
+        if (!ShellRegistry.isWindows()) return;
+        assertTrue(dev.gimbal.core.PathUtil.otherComputer(dir.resolve("\\\\boese\\x\\a.js"), dir));
+        assertFalse(dev.gimbal.core.PathUtil.otherComputer(dir.resolve("a.js"), dir));
+        Path share = Path.of("\\\\firma\\projekte\\app");
+        assertFalse(dev.gimbal.core.PathUtil.otherComputer(share.resolve("src\\a.js"), share), "das Projekt liegt selbst dort");
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), () -> OutputLocations.find(List.of("\\\\192.0.2.1\\x\\a.js:5: kaputt"), dir));
+    }
+
+    @Test
+    void hugeLinesDoNotStall() {
+        String line = "(a b".repeat(200_000) + ".js:5";
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), () -> OutputLocations.mention(line));
+    }
+
+    @Test
     void mapsToFilesOfTheProject(@TempDir Path dir) throws Exception {
         Path app = dir.resolve("src/main/java/demo/App.java");
         Path other = dir.resolve("src/main/java/anders/App.java");

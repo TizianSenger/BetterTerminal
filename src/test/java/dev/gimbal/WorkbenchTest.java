@@ -159,6 +159,27 @@ class WorkbenchTest {
         Fx.await("Einstellungen offen", 5, () -> active() instanceof dev.gimbal.settings.SettingsTab);
     }
 
+    @Test
+    void secondCommandWaitsItsTurn() throws Exception {
+        Fx.run(() -> window.openTerminal(null, dir.toRealPath()));
+        Fx.await("Terminal bereit", 60, () -> active() instanceof TerminalTab t && t.isIdle());
+        Fx.run(() -> {
+            TerminalTab t = (TerminalTab) active();
+            assertTrue(t.run(shell -> "echo eins"));
+            assertFalse(t.run(shell -> "echo zwei"), "der erste ist noch unterwegs");
+        });
+        Fx.await("fertig", 30, () -> active() instanceof TerminalTab t && t.isIdle() && t.view().search("eins") > 0);
+        Fx.run(() -> {
+            double size = app.prefs().terminal.fontSize;
+            javafx.scene.Node view = ((TerminalTab) active()).view();
+            view.fireEvent(new javafx.scene.input.ScrollEvent(javafx.scene.input.ScrollEvent.SCROLL, 0, 0, 0, 0, false, true, false, false, false, false,
+                    0, 40, 0, 40, javafx.scene.input.ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                    javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
+            assertEquals(size + 1, app.prefs().terminal.fontSize, "Strg+Mausrad");
+            app.settings.update(s -> s.terminal.fontSize = size);
+        });
+    }
+
     private static java.util.List<String> stripTitles() {
         // aus den Labels, nicht aus gezeichnetem Text: frisch aufgebaute Tabs sind noch nicht gezeichnet
         return window.lookupAll(".tab-strip .tab").stream()
