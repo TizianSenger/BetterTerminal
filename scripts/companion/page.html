@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Gimbal, der IDE-Companion</title>
+<meta name="claude:search" content="Interaktive 3D-Figur: ein kleiner Roboter mit Terminal-Gesicht, der in zwei drehbaren Gimbal-Ringen schwebt. Fünfzehn Zustände wie Bauen, Testen, Commit, Push und Schlafen, dazu Gehäusefarben, Schlafmütze, Kopfhörer und Regler für Fortschritt und CPU-Last. Maskottchen und Desktop-Pet für eine IDE.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#12454c;--deep:#0b3036;--ink:#fff4e4;--soft:#b9d6d3;--hot:#ff6a36}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:500 17px/1.5 'Familjen Grotesk',system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+main{flex:1;width:100%;max-width:1180px;margin:auto;padding:28px 20px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px 44px;align-items:center}
+h1{font-size:clamp(38px,6vw,60px);line-height:1;margin:0 0 10px;font-weight:700}
+p{margin:0;color:var(--soft)}
+#bot{display:block;width:100%;max-width:640px;aspect-ratio:1;margin:auto;touch-action:pan-y;cursor:grab;border-radius:24px}#bot:active{cursor:grabbing}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+#say{min-height:3em;margin-top:12px;color:var(--ink)}
+h2{font-size:17px;margin:18px 0 8px}.b{display:flex;flex-wrap:wrap;gap:8px}.sw [data-c]{width:44px;padding:0;background:var(--c);border-radius:50%}.sw [data-c]:hover{background:var(--c)}.sw [data-c][aria-pressed=true]{background:var(--c);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}.r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 16px;align-items:center;margin-top:16px}input{width:100%;height:36px;accent-color:var(--hot)}
+button{font:inherit;min-height:44px;padding:8px 14px;text-align:left;color:var(--ink);background:var(--deep);border:0;border-radius:12px;cursor:pointer}
+button:hover{background:#0d3a41}button[aria-pressed=true]{background:var(--hot);color:#2a0d02;font-weight:700}
+footer{background:var(--deep);padding:14px 20px}
+footer div{max-width:1140px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end}
+footer p{align-self:center;font-size:15px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding-top:14px}#bot{max-width:420px}}
+</style></head><body>
+<main><canvas id="bot" tabindex="0" role="img" aria-label="Gimbal: oranger Roboter mit Terminal-Gesicht, der in zwei Gimbal-Ringen schwebt. Pfeiltasten drehen ihn."></canvas>
+<section><h1>Gimbal</h1><p>Zieh ihn, um ihn zu drehen. Mit viel Schwung wird ihm schwindelig.</p>
+<p id="say" aria-live="polite"></p><h2>In der IDE</h2><div class="b"><button data-k="build" data-t="Build läuft. Balken und Tempo der Ringe folgen den Reglern unten.">Baut</button><button data-k="test" data-t="Jedes Segment am Reifen ist ein Teil deiner Tests: grün bestanden, rot fehlgeschlagen.">Testet</button><button data-k="search" data-t="Die Suche läuft. Mit Lupe und einem großen Auge.">Sucht</button><button data-k="debug" data-t="Er hat den Käfer schon im Glas.">Debuggt</button><button data-k="ok" data-t="Build grün oder alle Tests bestanden.">Freut sich</button><button data-k="error" data-t="Build kaputt oder Prozess abgestürzt.">Fehler</button></div><h2>Git und Terminal</h2><div class="b"><button data-k="commit" data-t="Stempel drauf, fertig.">Commit</button><button data-k="push" data-t="Und weg ist das Paket.">Push</button><button data-k="conflict" data-t="Merge-Konflikt: Seine Ringe haben sich verhakt.">Konflikt</button><button data-k="wave" data-t="Ein langer Befehl ist fertig. Ein Klick auf ihn bringt dich zum Terminal.">Winkt</button></div><h2>Einfach so</h2><div class="b"><button data-k="idle" data-t="Nichts los. Er schaut deiner Maus hinterher und blinzelt.">Wartet</button><button data-k="roll" data-t="Er rollt über den Desktop. Der Reifen dreht sich, der Kopf bleibt gerade.">Rollt</button><button data-k="dizzy" data-t="Du hast ihn zu fest geworfen.">Schwindelig</button><button data-k="yawn" data-t="Nach 23 Uhr wird er müde.">Gähnt</button><button data-k="sleep" data-t="Lange nichts getippt.">Schläft</button></div><h2>Farbe und Zubehör</h2><div class="b sw"><button data-c="orange" aria-label="Orange" style="--c:#ff5a26"></button><button data-c="graphit" aria-label="Graphit" style="--c:#4b5362"></button><button data-c="mint" aria-label="Mint" style="--c:#25c79b"></button><button data-c="violett" aria-label="Violett" style="--c:#7c4dff"></button><button id="hat" aria-pressed="false">Schlafmütze</button><button id="phones" aria-pressed="false">Kopfhörer</button></div>
+<div class="r"><label for="prog">Fortschritt</label><input id="prog" type="range" min="0" max="100" value="60"><label for="load">CPU-Last</label><input id="load" type="range" min="0" max="100" value="35"><label for="fail">Davon fehlgeschlagen</label><input id="fail" type="range" min="0" max="100" value="10"></div></section></main>
+<footer><div><p>So groß wäre er auf deinem Desktop</p><canvas data-mini="160" style="width:160px;height:160px"></canvas><canvas data-mini="112" style="width:112px;height:112px"></canvas><canvas data-mini="72" style="width:72px;height:72px"></canvas></div></footer>
+<script>/*JS*/</script></body></html>

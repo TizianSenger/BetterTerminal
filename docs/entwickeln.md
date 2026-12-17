@@ -47,7 +47,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`.
 | `lsp` | Sprachserver starten und ansprechen |
 | `editor` | Editor, Farben, Vorschläge, Markdown, Problemliste |
 | `files`, `viewer` | Explorer; Bild, Video, PDF |
-| `companion` | Roboter auf dem Desktop: Fenster in Swing, eigener 3D-Renderer, Musikerkennung |
+| `companion` | Roboter auf dem Desktop: Fenster in Swing, eigener 3D-Renderer, Musikerkennung. Quelltext der Figur: `scripts/companion` |
 | `search` | Suche im ganzen Projekt und ihr Panel |
 | `run` | Projekte erkennen, Aufgaben starten, bauen, testen |
 | `home`, `weather` | Dashboard, Widgets, Wetter |

@@ -227,7 +227,7 @@
               <minimumTokens>45</minimumTokens>
               <printFailingErrors>true</printFailingErrors>
               <excludes>
-                <!-- Folgen Zeile fuer Zeile der Quelle der 3D-Figur (web/src/bot.js); SpotBugs prueft sie trotzdem -->
+                <!-- Folgen Zeile fuer Zeile der Quelle der 3D-Figur (scripts/companion/src/bot.js); SpotBugs prueft sie trotzdem -->
                 <exclude>dev/gimbal/companion/FigureRenderer.java</exclude>
                 <exclude>dev/gimbal/companion/FigurePose.java</exclude>
               </excludes>

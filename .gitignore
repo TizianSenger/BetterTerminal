@@ -9,3 +9,5 @@ dist/
 .cache/
 node_modules/
 build/
+scripts/companion/*.html
+!scripts/companion/page.html

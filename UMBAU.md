@@ -8,7 +8,7 @@ Zuletzt aktualisiert am 17.12.2026
 
 ## 1. Plan und Stand
 
-**Alle Wünsche vom 17.12.2026 sind gebaut.** Offen sind nur noch die Punkte unter „Danach, nicht dringend“ und die Entscheidung zum Ordner `gimbalModel3d`.
+**Alle Wünsche vom 17.12.2026 sind gebaut.** Offen sind nur noch die Punkte unter „Danach, nicht dringend“.
 
 ### Auftrag vom 17.12.2026
 
@@ -29,7 +29,6 @@ Zuletzt aktualisiert am 17.12.2026
 | 9 | **Kacheln aussagekräftiger:** letzter Lauf fehlgeschlagen, Branch | ⏳ offen | klein | war im Konzept vorgesehen, fehlt noch |
 | 11 | **Blöcke in WSL** | ⏳ offen | mittel | dort meldet die Shell noch nichts |
 | 12 | **Tabs in der Windows-Titelleiste** | ⏳ offen | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
-| – | **Ordner `gimbalModel3d`:** alte Version 1 (48 MB) aus GitHub nehmen und `gimbal2` hochladen? | ❓ deine Entscheidung | klein | `gimbal2` liegt nur auf deinem Rechner |
 
 ### Erledigt
 
@@ -154,10 +153,10 @@ Optisch:
 - Startseite, Einstellungen und andere Tabs ohne Ordner gelten in allen Spaces.
 - Der Temp-Ordner gilt nie als Projekt, genau wie der Benutzerordner.
 
-**Noch zu entscheiden: der Ordner mit dem 3D-Modell**
+**Entschieden: der Ordner mit dem 3D-Modell**
 
-- Der Ordner `gimbalModel3d/` (291 Dateien, rund 48 MB) ist versehentlich mit Commit `155cb95` auf GitHub gelandet. Bleibt er dort, oder soll er wieder raus? Bei einem normalen Commit bleibt er in der Git-Historie sichtbar.
-- Die 40 Bilder der Build-Animation fehlen auf GitHub, weil `.gitignore` jeden Ordner namens `build` ausschließt. Lokal sind sie da.
+- `gimbalModel3d/` ist weg. Die App hatte alles Nötige schon übernommen; der Quelltext der Figur liegt jetzt in `scripts/companion`, 3D-Modell und Vorschau lassen sich daraus neu erzeugen.
+- In der Git-Historie bleibt der alte Ordner (rund 48 MB). Ihn auch dort zu entfernen, hieße die Historie umzuschreiben.
 
 ## 7. Protokoll
 
@@ -184,7 +183,7 @@ Optisch:
 - **17.12.2026, 8:** Dateien und Terminals sind nach dem Neustart wieder offen, jeweils in ihrem Space. Shells und Sprachserver starten erst, wenn man den Tab ansieht, damit der Start schnell bleibt. Die Liste wird laufend gespeichert und übersteht auch einen Absturz.
 - **17.12.2026, 13:** Neues Icon: der Kopf des Gimbal-Roboters mit `>_` als Gesicht, flach gezeichnet. Das alte (dünne Ringe auf dunklem Verlauf) war klein nicht lesbar. Verglichen habe ich fünf Entwürfe in allen Größen auf heller und dunkler Taskleiste. Gezeichnet wird es von `scripts/icon/GimbalIcon.java`, jede Größe eigens.
 - **17.12.2026, behoben:** Lag im Benutzer- oder Temp-Ordner eine vergessene `package.json`, hielt der Sprachserver den ganzen Ordner für das Projekt und fragte dafür nach Vertrauen. Solche Ordner gelten jetzt nie als Projekt.
-- **17.12.2026, 14:** Companion eingebaut, auf Basis von `gimbalModel3d/gimbal2`. Er reagiert auf Builds, Tests, Befehle, Commit, Push, Konflikte und Suche, auch wenn man sie selbst ins Terminal tippt. Bei Musik setzt er Kopfhörer auf. Farbe, Verhalten und Größe stehen unter Settings → Companion, die Größe für jeden Monitor einzeln. Ab Werk ist er aus. Einzelheiten in [docs/companion.md](docs/companion.md).
+- **17.12.2026, 14:** Companion eingebaut, Quelltext der Figur in `scripts/companion`. Er reagiert auf Builds, Tests, Befehle, Commit, Push, Konflikte und Suche, auch wenn man sie selbst ins Terminal tippt. Bei Musik setzt er Kopfhörer auf. Farbe, Verhalten und Größe stehen unter Settings → Companion, die Größe für jeden Monitor einzeln. Ab Werk ist er aus. Einzelheiten in [docs/companion.md](docs/companion.md).
 - **17.12.2026, 18:** Markdown-Vorschau fertig. Beim Ansehen gefunden und behoben: Das Feld mit Sprache und Kopierknopf verdeckte lange Codezeilen, es erscheint jetzt erst unter der Maus.
 - **17.12.2026, 19:** Startseite aus frei platzierbaren Widgets.
   - **Ziehen:** Ein Umriss zeigt den Platz. Was im Weg ist, weicht auf dem kürzesten Weg aus, nach oben oder unten; der Rest bleibt stehen. Am Rand scrollt die Seite mit. Die Rechnung steht in `home/Grid`, das Ziehen in `home/Dashboard`.
