@@ -8,7 +8,7 @@ Zuletzt aktualisiert am 17.12.2026
 
 ## 1. Plan und Stand
 
-**Alle Wünsche vom 17.12.2026 sind gebaut.** Offen sind nur noch die Punkte unter „Danach, nicht dringend“.
+**Alle Wünsche vom 17.12.2026 sind gebaut.** Offen sind nur noch die Punkte unter „Danach, nicht dringend“. Ideen für später stehen in [IDEEN.md](IDEEN.md).
 
 ### Auftrag vom 17.12.2026
 
@@ -51,7 +51,7 @@ Zuletzt aktualisiert am 17.12.2026
 | 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | `160538e` |
 | 14 | **Companion:** der Roboter lebt auf dem Desktop und spiegelt die Arbeit | ✅ fertig | `1bb1df7` |
 
-**Prüfstand (17.12.2026, nach Schritt 9):** 219 Tests, kein Fehler. 10 davon wurden übersprungen, weil die Werkzeuge für Go, Rust, C/C++ und C# hier nicht installiert sind (`scripts/sprach-werkzeuge.sh` lädt sie, rund 2 GB). PMD, CPD und SpotBugs melden nichts; zwei gewollte Muster stehen begründet in `scripts/quality/spotbugs-exclude.xml`. Der automatische Rundgang läuft ohne Fehler, `dist\Gimbal` ist neu gebaut und startet. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
+**Prüfstand (17.12.2026, nach den Bug-Runden):** 237 Tests, kein Fehler. 10 davon wurden übersprungen, weil die Werkzeuge für Go, Rust, C/C++ und C# hier nicht installiert sind (`scripts/sprach-werkzeuge.sh` lädt sie, rund 2 GB). PMD, CPD und SpotBugs melden nichts; zwei gewollte Muster stehen begründet in `scripts/quality/spotbugs-exclude.xml`. Der automatische Rundgang läuft ohne Fehler, `dist\Gimbal` ist neu gebaut und startet. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
 
 ### Vorher und nachher
 
@@ -193,3 +193,19 @@ Optisch:
   - Das kleine Wetter oben rechts erscheint nur, wenn das Wetter-Widget fehlt.
 - **17.12.2026, 20:** Untere Leiste ausblendbar: Pfeil ganz rechts, Befehl **View: show or hide bottom bar** (ohne Kürzel, in den Einstellungen belegbar) oder **Settings → Appearance → Bottom bar**. Das Git-Panel hat ein `×`.
 - **17.12.2026, 9:** Unter jeder Projektkachel steht der Branch, auch bei Projekten im Hintergrund (Abfrage alle 20 Sekunden, solange das Fenster vorn ist). Ein roter Punkt heißt: Der letzte Build, Test oder Start schlug fehl. Andere Befehle zählen bewusst nicht, sonst wäre er nach jedem `grep` ohne Treffer rot.
+- **17.12.2026, zehn Bug-Runden:** Jede Runde nahm sich einen Bereich vor: lesen, Fehler beheben, Tests, Commit. Die wichtigsten Funde:
+
+  | Runde | Bereich | Behoben |
+  |---|---|---|
+  | 1 | Fenster, Tabs, Speichern | Schnelles Enter in der Palette führte den falschen Treffer aus; dieselbe Datei öffnete zwei Tabs; kaputte Erweiterungen oder Verlaufsdateien verhinderten den Start |
+  | 2 | Terminal | Zwei schnelle Befehle kamen sich in die Quere; gleich geschlossene Terminals ließen eine Shell zurück; Netzwerkpfade in der Ausgabe lösten Anmeldungen an fremden Rechnern aus |
+  | 3 | Editor, Markdown | Nachladen überschrieb Getipptes; gemischte Zeilenenden änderten beim Speichern die ganze Datei; viele Warnungen bremsten das Tippen |
+  | 4 | Sprachserver | Abgeschaltete und untätige liefen weiter (Java bis 1 GB); Umbenennen während des Tippens zerschoss den Text |
+  | 5 | Git | Automatischer Abruf konnte in fremden Repositorys Programme starten; offene Dateien folgten dem Branch-Wechsel nicht |
+  | 6 | Explorer, Betrachter | Umbenennen ließ offene Tabs am alten Pfad; geschützte PDFs fragten schon beim Start nach dem Passwort |
+  | 7 | Suche, Projekte | Ausdrücke wie `(a+)+$` rechneten ewig weiter; npm-Skripte mit Leerzeichen liefen nicht |
+  | 8 | Startseite, Einstellungen | Wetter veraltete, solange die Seite offen blieb; zuletzt getippte Notizen gingen beim Beenden verloren |
+  | 9 | Companion | Er schraubte nach einem geschlossenen Terminal ewig weiter und blieb auf abgesteckten Monitoren |
+  | 10 | Gepackte App, eigene Korrekturen | Es gab kein Protokoll, jetzt `.gimbal\logs`; vier Fehler in den Korrekturen der Runden 1 bis 9 |
+
+  Nebenbei neu: `Ctrl+Mausrad` zoomt in Terminal und Editor.

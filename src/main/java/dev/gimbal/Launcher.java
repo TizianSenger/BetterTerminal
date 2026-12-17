@@ -19,6 +19,7 @@ public final class Launcher {
     // Als Felder halten, sonst raeumt die GC die Logger samt Einstellung weg.
     private static final Logger QUIET = Logger.getLogger("com.jediterm");
     private static final Logger PDF = Logger.getLogger("org.apache");
+    private static final Logger ROOT = Logger.getLogger("");
     private static final Logger PTY = Logger.getLogger("com.pty4j");
 
     private Launcher() {}
@@ -31,7 +32,7 @@ public final class Launcher {
             FileHandler file = new FileHandler(folder.toString().replace("%", "%%") + "/gimbal-%g.log", 1_000_000, 2, true);
             file.setFormatter(new SimpleFormatter());
             file.setEncoding("UTF-8");
-            Logger.getLogger("").addHandler(file);
+            ROOT.addHandler(file);
         } catch (IOException | RuntimeException e) {
             Logger.getLogger(Launcher.class.getName()).log(Level.WARNING, "Kein Protokoll moeglich", e);
         }

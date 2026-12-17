@@ -32,6 +32,6 @@ Ab wann ein Befehl als lang gilt, steht unter **Settings → Terminal**. Nachts 
 - **Color:** acht Farben, eine eigene, oder **Theme** für die Akzentfarbe deines Themes.
 - **Size:** ein Regler für jeden Monitor. Wechselt er den Monitor, wächst oder schrumpft er mit.
 - **Headphones while music plays:** Gimbal liest dafür nur, wie laut die Lautsprecher gerade sind. Was läuft, erfährt es nicht, und nichts wird aufgezeichnet. Ein kurzer Hinweiston zählt nicht. Auch eine Videokonferenz gilt als Ton.
-- **Hides during full-screen apps:** bei Spielen, Videos und Präsentationen im Vollbild ist er unsichtbar (nur Windows).
+- **Hides during full-screen apps:** bei Spielen, Videos und Präsentationen im Vollbild ist er unsichtbar (nur Windows). Seine Meldungen kommen danach.
 
 Er kostet im Ruhezustand unter 1 % der Rechenleistung, bei Bewegung etwas mehr. Je größer, desto mehr.

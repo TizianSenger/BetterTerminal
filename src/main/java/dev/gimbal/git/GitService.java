@@ -117,7 +117,7 @@ public final class GitService {
     }
 
     /** Eintraege in .git/config, die beim Abrufen ein Programm starten oder das Ziel umbiegen koennen. */
-    private static final Pattern RUNS_PROGRAMS = Pattern.compile("(?i)core\\.(sshcommand|gitproxy|hookspath|askpass)|credential\\..*|"
+    private static final Pattern RUNS_PROGRAMS = Pattern.compile("(?i)core\\.(sshcommand|gitproxy|askpass)|credential\\..*|"
             + "remote\\..*\\.(uploadpack|vcs|proxy)|protocol\\..*|url\\..*|http\\..*|ssh\\..*|include(if)?\\..*|extensions\\.worktreeconfig");
 
     /**

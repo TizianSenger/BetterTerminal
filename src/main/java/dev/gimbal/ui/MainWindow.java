@@ -85,6 +85,8 @@ public final class MainWindow extends StackPane implements Workspace {
     /** So viel Breite soll dem Inhalt neben den Seitenleisten mindestens bleiben. */
     private static final double MIN_CONTENT = 600;
 
+    private static final double WHEEL_STEP = 30;
+
     private enum Left { EXPLORER, SEARCH }
 
     private record FailedRun(String command, TerminalTab terminal) {}
@@ -114,6 +116,8 @@ public final class MainWindow extends StackPane implements Workspace {
     private final PauseTransition saveTabs = new PauseTransition(Duration.seconds(1));
     private boolean rememberTabs;
     private int focused;
+    /** Angesammelter Weg des Mausrads beim Zoomen. */
+    private double wheel;
     private boolean splitOn;
     /** Wo in jeder Haelfte zuletzt der Fokus stand. */
     private final Node[] lastFocus = new Node[2];
@@ -180,6 +184,10 @@ public final class MainWindow extends StackPane implements Workspace {
             panes[i].addEventFilter(ScrollEvent.SCROLL, e -> {
                 if (!e.isControlDown() || e.getDeltaY() == 0 || !(shown[pane] instanceof EditorTab || shown[pane] instanceof TerminalTab)) return;
                 e.consume();
+                // Ein Touchpad schickt viele kleine Schritte, ein Mausrad einen grossen
+                wheel = Math.signum(wheel) == Math.signum(e.getDeltaY()) ? wheel + e.getDeltaY() : e.getDeltaY();
+                if (Math.abs(wheel) < WHEEL_STEP) return;
+                wheel = 0;
                 zoom((int) Math.signum(e.getDeltaY()), shown[pane] instanceof EditorTab);
             });
         }

@@ -39,7 +39,7 @@ Der Prompt zeigt den Stand, als er gezeichnet wurde. `Enter` aktualisiert ihn.
 
 ## Automatischer Abruf
 
-Alle fünf Minuten holt Gimbal mit `git fetch` den Stand vom Server, damit du von neuen Commits erfährst. Deine Dateien ändert das nicht. Abschaltbar unter **Settings → Git**.
+Alle fünf Minuten holt Gimbal mit `git fetch` den Stand vom Server, damit du von neuen Commits erfährst. Deine Dateien ändert das nicht. Ausgelassen werden Repositorys, deren eigene Einstellungen in `.git/config` beim Abrufen Programme starten könnten, etwa `core.sshCommand` oder ein eigener `credential.helper`. Dort holst du den Stand über den Knopf im Git-Panel. Abschaltbar unter **Settings → Git**.
 
 ## Was es nicht gibt
 

@@ -4,7 +4,7 @@
 
 ## Aussehen
 
-Neun Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweitern](erweitern.md). Animationen lassen sich abschalten. **Bottom bar** blendet die Leiste unten aus, siehe [Die Oberfläche](erste-schritte.md#die-oberfläche).
+Zehn Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweitern](erweitern.md). Animationen lassen sich abschalten. **Bottom bar** blendet die Leiste unten aus, siehe [Die Oberfläche](erste-schritte.md#die-oberfläche).
 
 ## Terminal und Editor
 
@@ -42,7 +42,7 @@ Die wichtigsten Voreinstellungen:
 | `Ctrl+Shift+S` | zu Symbol springen |
 | `Ctrl+Shift+H` | Startseite |
 | `F5` | Datei ausführen |
-| `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` | Schriftgröße |
+| `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` | Schriftgröße, auch mit `Ctrl+Mausrad` |
 | `Ctrl+,` | Einstellungen |
 
 Die Kürzel für den [Editor](editor.md), etwa Umbenennen und Formatieren, stehen dort. Was zum Starten und Testen gehört, steht unter [Starten, bauen, testen](ausfuehren.md).
@@ -63,5 +63,6 @@ Alles liegt in `C:\Users\<du>\.gimbal`:
 | `directories.json`, `files.json` | besuchte Ordner und Dateien |
 | `themes`, `languages` | eigene Themes und Sprachen |
 | `lsp` | Arbeitsdaten und Protokolle der Sprachserver |
+| `logs` | Protokoll von Gimbal selbst |
 
 Ordner löschen setzt Gimbal zurück. Ein anderer Ort lässt sich mit der Umgebungsvariable `GIMBAL_HOME` festlegen.

@@ -143,6 +143,7 @@ class AppTest {
             stage.setWidth(1400);
             stage.setHeight(900);
             app.settings.update(s -> {
+                s.appearance.animations = false; // sonst wird gemessen, waehrend der Explorer noch zugleitet
                 s.files.explorerVisible = false;
                 s.home.tiles = new java.util.ArrayList<>(List.of(new Settings.Tile("clock", 2, 2, 0, 0), new Settings.Tile("system", 2, 2, 2, 0)));
             });
@@ -184,6 +185,7 @@ class AppTest {
             stage.setWidth(size[0]);
             stage.setHeight(size[1]);
             app.settings.update(s -> {
+                s.appearance.animations = true;
                 s.files.explorerVisible = true;
                 s.home.tiles = null;
             });

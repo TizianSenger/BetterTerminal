@@ -300,9 +300,17 @@ public final class FileExplorer extends BorderPane {
                 // Nur Gross-/Kleinschreibung zu aendern ist erlaubt, eine andere Datei zu ersetzen nicht.
                 if (Files.exists(target) && !Files.isSameFile(target, p)) throw new FileAlreadyExistsException(name);
                 List<FileTab> open = openTabs(p);
-                if (!closeAll(open)) return;
-                Files.move(p, target);
-                for (FileTab t : open) app.workspace().openFile(t.file().equals(p) ? target : target.resolve(p.relativize(t.file())));
+                boolean moved = false;
+                try {
+                    if (!closeAll(open)) return;
+                    Files.move(p, target);
+                    moved = true;
+                } finally { // auch nach einem Fehler oder Abbruch soll nichts einfach verschwunden sein
+                    for (FileTab t : open) {
+                        if (app.workspace().tabs().contains(t)) continue;
+                        app.workspace().openFile(!moved ? t.file() : t.file().equals(p) ? target : target.resolve(p.relativize(t.file())));
+                    }
+                }
                 refresh();
             } catch (IOException | RuntimeException e) {
                 app.workspace().toast("Renaming failed: " + describe(e), Tone.ERROR);

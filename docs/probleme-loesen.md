@@ -21,5 +21,8 @@ Siehe [Offline und Firmennetz](offline-und-firmennetz.md#eigenes-jdk-und-firmen-
 **Ein Video startet nicht.**
 Gimbal spielt nur MP4 mit H.264.
 
+**Etwas klappt nicht, und es steht nirgends warum.**
+Gimbal schreibt ein Protokoll nach `C:\Users\<du>\.gimbal\logs\gimbal-0.log`. Bei einem Fehler hilft es, das Ende dieser Datei mitzuschicken.
+
 **Gimbal startet mit Standardwerten.**
 `settings.json` war nicht lesbar. Die alte Datei liegt daneben als `settings.json.broken`.

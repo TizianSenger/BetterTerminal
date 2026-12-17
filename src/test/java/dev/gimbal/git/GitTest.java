@@ -76,7 +76,7 @@ class GitTest {
     @Test
     void quietFetchAvoidsRepositoriesThatCouldRunPrograms() throws Exception {
         assertTrue(GitService.harmless(repo), "gewoehnlicher Klon");
-        for (String key : new String[]{"core.sshCommand", "remote.origin.uploadpack", "credential.helper", "core.hooksPath", "include.path"}) {
+        for (String key : new String[]{"core.sshCommand", "remote.origin.uploadpack", "credential.helper", "include.path"}) {
             git(repo, "config", key, "boese");
             assertFalse(GitService.harmless(repo), key);
             git(repo, "config", "--unset", key);
@@ -84,6 +84,10 @@ class GitTest {
         assertTrue(GitService.harmless(repo));
         Files.writeString(Files.createDirectories(repo.resolve(".git/hooks")).resolve("reference-transaction"), "#!/bin/sh\n");
         assertFalse(GitService.harmless(repo), "Hook, der beim Abrufen laeuft");
+        git(repo, "config", "core.hooksPath", ".husky");
+        assertTrue(GitService.harmless(repo), "Husky ist ueblich und stoert nicht");
+        Files.writeString(Files.createDirectories(repo.resolve(".husky")).resolve("reference-transaction"), "#!/bin/sh\n");
+        assertFalse(GitService.harmless(repo), "Hook im umgebogenen Ordner");
     }
 
     @Test
