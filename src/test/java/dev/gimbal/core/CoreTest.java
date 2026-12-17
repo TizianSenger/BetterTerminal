@@ -50,6 +50,22 @@ class CoreTest {
     }
 
     @Test
+    void survivesNullsAndNonsenseInFiles(@TempDir Path dir) throws IOException {
+        Path f = dir.resolve("settings.json");
+        Files.writeString(f, "{\"version\":6,\"window\":{\"width\":0,\"height\":-5},\"keybindings\":{\"a\":null},"
+                + "\"home\":{\"todos\":[null,{\"text\":null},{\"text\":\"ok\"}],\"projectHues\":{\"x\":null},\"tiles\":[null,{\"id\":\"clock\",\"width\":99,\"column\":50}]}}");
+        Settings s = new SettingsStore(f).get();
+        assertEquals(480, s.window.width);
+        assertTrue(s.keybindings.isEmpty() && s.home.projectHues.isEmpty());
+        assertEquals(1, s.home.todos.size());
+        assertEquals(0, s.home.tiles.get(0).column);
+        Json.write(f, s);
+        try (var files = Files.list(dir)) {
+            assertEquals(List.of(f), files.toList(), "keine Reste neben der Datei");
+        }
+    }
+
+    @Test
     void replacesOnlyTheUntouchedHomeLayout() {
         Settings old = new Settings();
         old.version = 4;

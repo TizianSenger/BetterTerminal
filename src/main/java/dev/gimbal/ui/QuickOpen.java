@@ -149,7 +149,7 @@ final class QuickOpen {
             items.add(new PaletteItem("New branch …", "", "fth-plus", "", git::createBranch));
             try {
                 for (String b : GitService.branches(s.root())) {
-                    items.add(new PaletteItem(b, b.equals(s.branch()) ? "aktuell" : "", "fth-git-branch", "",
+                    items.add(new PaletteItem(b, b.equals(s.branch()) ? "current" : "", "fth-git-branch", "",
                             () -> git.switchTo(b)));
                 }
             } catch (IOException e) {

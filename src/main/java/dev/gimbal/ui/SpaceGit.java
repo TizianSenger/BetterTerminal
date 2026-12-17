@@ -78,6 +78,6 @@ final class SpaceGit {
             known.putAll(found);
             if (changed) onChanged.run();
             if (!asked.containsAll(spaces)) load();
-        });
+        }, t -> loading = false);
     }
 }

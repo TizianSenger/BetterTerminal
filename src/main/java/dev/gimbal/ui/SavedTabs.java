@@ -6,7 +6,6 @@ import dev.gimbal.core.Json;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -39,12 +38,9 @@ record SavedTabs(List<Entry> tabs, int active) {
         return NONE;
     }
 
-    /** Erst daneben schreiben: Ein Absturz mittendrin darf die alte Liste nicht zerstoeren. */
     void save(Path file) {
-        Path next = file.resolveSibling(file.getFileName() + ".neu");
         try {
-            Json.MAPPER.writeValue(next.toFile(), this);
-            Files.move(next, file, StandardCopyOption.REPLACE_EXISTING);
+            Json.write(file, this);
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Offene Tabs nicht gemerkt", e);
         }

@@ -19,6 +19,8 @@ import javafx.scene.text.Font;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 
+import java.util.List;
+import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -79,11 +81,17 @@ public class GimbalApp extends Application {
     }
 
     private void loadExtensions() {
-        for (GimbalExtension extension : ServiceLoader.load(GimbalExtension.class)) {
+        List<ServiceLoader.Provider<GimbalExtension>> found = List.of();
+        try {
+            found = ServiceLoader.load(GimbalExtension.class).stream().toList();
+        } catch (ServiceConfigurationError e) {
+            LOG.log(Level.WARNING, "Erweiterungen nicht lesbar", e);
+        }
+        for (ServiceLoader.Provider<GimbalExtension> extension : found) {
             try {
-                extension.register(app);
-            } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "Erweiterung uebersprungen: " + extension.getClass().getName(), e);
+                extension.get().register(app);
+            } catch (RuntimeException | ServiceConfigurationError | LinkageError e) { // etwa fuer eine aeltere Version gebaut
+                LOG.log(Level.WARNING, "Erweiterung uebersprungen: " + extension.type().getName(), e);
             }
         }
     }

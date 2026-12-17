@@ -122,22 +122,17 @@ class AppTest {
         return app.prefs().home.tiles.stream().filter(t -> t.id.equals(id)).findFirst().orElseThrow();
     }
 
-    private static void mouse(Node n, javafx.event.EventType<javafx.scene.input.MouseEvent> type, double sceneX, double sceneY) {
-        n.fireEvent(new javafx.scene.input.MouseEvent(type, sceneX, sceneY, sceneX, sceneY, javafx.scene.input.MouseButton.PRIMARY, 1,
-                false, false, false, false, true, false, false, false, false, true, null));
-    }
-
     /** Drueckt in der Mitte und zieht um so viele Pixel. */
     private static void drag(Node n, double dx, double dy) {
         var b = n.localToScene(n.getBoundsInLocal());
         double x = b.getCenterX();
         double y = b.getCenterY();
-        mouse(n, javafx.scene.input.MouseEvent.MOUSE_PRESSED, x, y);
+        TestApp.mouse(n, javafx.scene.input.MouseEvent.MOUSE_PRESSED, x, y);
         for (int i = 1; i <= 4; i++) {
-            mouse(n, javafx.scene.input.MouseEvent.MOUSE_DRAGGED, x + dx * i / 4, y + dy * i / 4);
+            TestApp.mouse(n, javafx.scene.input.MouseEvent.MOUSE_DRAGGED, x + dx * i / 4, y + dy * i / 4);
             stage.getScene().getRoot().layout();
         }
-        mouse(n, javafx.scene.input.MouseEvent.MOUSE_RELEASED, x + dx, y + dy);
+        TestApp.mouse(n, javafx.scene.input.MouseEvent.MOUSE_RELEASED, x + dx, y + dy);
         stage.getScene().getRoot().layout();
     }
 

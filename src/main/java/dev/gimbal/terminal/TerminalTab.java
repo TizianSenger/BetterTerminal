@@ -236,8 +236,9 @@ public final class TerminalTab extends GimbalTab {
     }
 
     public boolean run(Function<ShellProfile, String> command) {
-        fromEditor = true;
-        return view.session() != null && view.session().runCommand(command.apply(profile));
+        if (view.session() == null || !view.session().runCommand(command.apply(profile))) return false;
+        fromEditor = true; // erst jetzt: Bei belegtem Terminal galt sonst der laufende Befehl als von hier gestartet
+        return true;
     }
 
     public boolean changeDirectory(Path dir) {

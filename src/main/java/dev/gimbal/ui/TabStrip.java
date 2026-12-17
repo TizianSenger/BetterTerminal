@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -90,7 +91,8 @@ final class TabStrip extends HBox {
     }
 
     private void sync() {
-        headers.keySet().removeIf(t -> !tabs.contains(t));
+        // Auch Koepfe aus anderen Spaces behalten: Neue bei jedem Wechsel blieben ueber ihre Beobachter im Speicher
+        headers.keySet().removeIf(t -> !source.contains(t));
         for (GimbalTab t : tabs) headers.computeIfAbsent(t, Header::new);
         row.getChildren().setAll(tabs.stream().map(headers::get).toList());
         nameTabs();
@@ -148,10 +150,10 @@ final class TabStrip extends HBox {
 
     /** Platz verteilen: Wer weniger braucht, bekommt genau das, der Rest teilt sich, was uebrig ist. */
     private void fit() {
-        if (getWidth() <= 0 || headers.isEmpty()) return;
+        if (getWidth() <= 0 || tabs.isEmpty()) return;
         row.applyCss(); // ohne geladene Schrift waeren die Titel zu schmal gemessen
         double available = getWidth() - trailing.prefWidth(-1) - 8;
-        List<Header> open = new ArrayList<>(headers.values());
+        List<Header> open = new ArrayList<>(tabs.stream().map(headers::get).filter(Objects::nonNull).toList());
         double limit = MAX_TAB;
         double rest = available;
         open.sort(java.util.Comparator.comparingDouble(Header::natural));
@@ -198,7 +200,6 @@ final class TabStrip extends HBox {
             setMaxHeight(Double.MAX_VALUE);
 
             title.setText(tab.titleProperty().get());
-            // Schwach, weil Tabs ihre Kopfzeile ueberleben: Beim Wechsel des Space entsteht sie neu
             titleListener = (o, a, b) -> nameTabs();
             tab.titleProperty().addListener(new javafx.beans.value.WeakChangeListener<>(titleListener));
             title.setMinWidth(0);

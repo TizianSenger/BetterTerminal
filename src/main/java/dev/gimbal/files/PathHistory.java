@@ -5,6 +5,7 @@ import dev.gimbal.core.Json;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,10 +37,22 @@ public final class PathHistory {
         this.file = file;
         if (Files.exists(file)) {
             try {
-                visits.putAll(Json.MAPPER.readValue(file.toFile(), new TypeReference<Map<String, Visit>>() {}));
+                Map<String, Visit> saved = Json.MAPPER.readValue(file.toFile(), new TypeReference<Map<String, Visit>>() {});
+                if (saved != null) saved.forEach((path, visit) -> {
+                    if (visit != null && isPath(path)) visits.put(path, visit);
+                });
             } catch (IOException e) {
                 LOG.log(Level.WARNING, "Verlauf nicht lesbar", e);
             }
+        }
+    }
+
+    private static boolean isPath(String s) {
+        try {
+            Path.of(s);
+            return true;
+        } catch (InvalidPathException e) {
+            return false;
         }
     }
 
@@ -65,7 +78,7 @@ public final class PathHistory {
         lock.lock();
         try {
             try {
-                Json.MAPPER.writeValue(file.toFile(), visits);
+                Json.write(file, visits);
             } catch (IOException e) {
                 LOG.log(Level.WARNING, "Verlauf nicht gespeichert", e);
             }

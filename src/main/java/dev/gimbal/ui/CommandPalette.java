@@ -22,6 +22,9 @@ final class CommandPalette extends StackPane {
     private final VBox card = new VBox(input, list);
     private Function<String, List<PaletteItem>> provider = q -> List.of();
     private long query;
+    private boolean searching;
+    /** Enter kam, bevor die Treffer zur letzten Eingabe da waren. */
+    private boolean runFirst;
     private Runnable onClosed = () -> {};
 
     CommandPalette() {
@@ -48,7 +51,10 @@ final class CommandPalette extends StackPane {
                 case UP -> select(i - 1);
                 case PAGE_DOWN -> select(Math.min(i + 8, list.getItems().size() - 1));
                 case PAGE_UP -> select(Math.max(i - 8, 0));
-                case ENTER -> run(list.getSelectionModel().getSelectedItem());
+                case ENTER -> {
+                    if (searching) runFirst = true;
+                    else run(list.getSelectionModel().getSelectedItem());
+                }
                 default -> {
                     return;
                 }
@@ -84,13 +90,21 @@ final class CommandPalette extends StackPane {
 
     private void update() {
         long n = ++query;
+        searching = true;
+        runFirst = false;
         String text = input.getText();
         Function<String, List<PaletteItem>> p = provider;
         Async.run(() -> p.apply(text), items -> {
             if (n != query) return;
+            searching = false;
             list.getItems().setAll(items);
             list.setPrefHeight(Math.max(1, Math.min(9, items.size())) * 44 + 12);
             if (!items.isEmpty()) list.getSelectionModel().select(0);
+            if (runFirst && isVisible()) run(list.getSelectionModel().getSelectedItem());
+        }, t -> {
+            if (n != query) return;
+            searching = false;
+            list.getItems().clear();
         });
     }
 

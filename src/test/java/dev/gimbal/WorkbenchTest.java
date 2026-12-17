@@ -137,6 +137,28 @@ class WorkbenchTest {
                 .anyMatch(n -> "neu".equals(((javafx.scene.control.Label) n).getText())));
     }
 
+    @Test
+    void sameFileInOtherSpellingIsOneTab() throws Exception {
+        Path f = file("klein/Gross.txt", "x");
+        Fx.run(() -> {
+            window.openFile(f);
+            window.openFile(f.resolveSibling("..").resolve("klein").resolve("Gross.txt"));
+            if (java.io.File.separatorChar == '\\') window.openFile(Path.of(f.toString().toUpperCase(java.util.Locale.ROOT)));
+            assertEquals(1, window.tabs().stream().filter(EditorTab.class::isInstance).count());
+        });
+    }
+
+    @Test
+    void fastEnterInThePaletteRunsWhatWasTyped() throws Exception {
+        Fx.run(() -> {
+            app.commands.run("palette.commands");
+            var input = (javafx.scene.control.TextField) window.lookup(".palette").lookup(".text-field");
+            input.setText("Settings");
+            input.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+        });
+        Fx.await("Einstellungen offen", 5, () -> active() instanceof dev.gimbal.settings.SettingsTab);
+    }
+
     private static java.util.List<String> stripTitles() {
         // aus den Labels, nicht aus gezeichnetem Text: frisch aufgebaute Tabs sind noch nicht gezeichnet
         return window.lookupAll(".tab-strip .tab").stream()
@@ -422,6 +444,17 @@ class WorkbenchTest {
         });
         Fx.await("Terminal wieder frei", 30, () -> active() instanceof TerminalTab t && t.isIdle());
         Fx.run(() -> assertEquals(1, window.lookupAll(".space-failed").size(), "die Kachel merkt sich den Fehlschlag"));
+        Fx.run(() -> {
+            // Tabs umsortieren meldet alle als entfernt und neu
+            var tabs = window.lookupAll(".tab").stream().sorted(java.util.Comparator.comparingDouble(n -> n.localToScene(0, 0).getX())).toList();
+            var last = tabs.get(tabs.size() - 1);
+            var first = tabs.get(0).localToScene(tabs.get(0).getBoundsInLocal());
+            var from = last.localToScene(last.getBoundsInLocal());
+            TestApp.mouse(last, javafx.scene.input.MouseEvent.MOUSE_PRESSED, from.getCenterX(), from.getCenterY());
+            TestApp.mouse(last, javafx.scene.input.MouseEvent.MOUSE_DRAGGED, first.getMinX() + 5, first.getCenterY());
+            TestApp.mouse(last, javafx.scene.input.MouseEvent.MOUSE_RELEASED, first.getMinX() + 5, first.getCenterY());
+            assertEquals(1, window.lookupAll(".space-failed").size(), "Umsortieren vergisst den Fehlschlag nicht");
+        });
 
         // Mit geteilter Ansicht laeuft der Build nebenan, der Editor behaelt den Fokus,
         // auch wenn das Terminal dafuer erst eingeblendet wird

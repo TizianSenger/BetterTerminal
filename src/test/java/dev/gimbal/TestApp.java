@@ -94,6 +94,11 @@ final class TestApp {
         return (CodeArea) active().content().lookup(".code-area");
     }
 
+    static void mouse(Node n, javafx.event.EventType<javafx.scene.input.MouseEvent> type, double sceneX, double sceneY) {
+        n.fireEvent(new javafx.scene.input.MouseEvent(type, sceneX, sceneY, sceneX, sceneY, javafx.scene.input.MouseButton.PRIMARY, 1,
+                false, false, false, false, true, false, false, false, false, true, null));
+    }
+
     void press(KeyCode key, boolean ctrl) {
         code().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, ctrl, false, false));
     }

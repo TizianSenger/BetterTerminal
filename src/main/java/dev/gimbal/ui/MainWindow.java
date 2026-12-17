@@ -65,10 +65,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -95,6 +97,8 @@ public final class MainWindow extends StackPane implements Workspace {
     private Path activeSpace = Spaces.HOME;
     private SpaceRail spaceRail;
     private final SpaceGit spaceGit;
+    /** Tabs, deren Zustand die Kacheln schon beobachten. */
+    private final Set<GimbalTab> watched = new HashSet<>();
     /** Projekte, deren letzter Lauf fehlschlug. */
     private final Map<Path, FailedRun> failedRuns = new HashMap<>();
     private final SimpleObjectProperty<GimbalTab> active = new SimpleObjectProperty<>();
@@ -198,11 +202,13 @@ public final class MainWindow extends StackPane implements Workspace {
         active.addListener((o, before, now) -> switchTab(now));
         tabs.addListener((ListChangeListener<GimbalTab>) c -> {
             while (c.next()) {
-                c.getRemoved().forEach(t -> {
+                c.getRemoved().stream().filter(t -> !tabs.contains(t)).forEach(t -> {
+                    watched.remove(t);
                     spaces.forget(t);
                     failedRuns.values().removeIf(run -> run.terminal == t);
                 });
                 for (GimbalTab t : c.getAddedSubList()) {
+                    if (!watched.add(t)) continue; // Umsortieren meldet alle Tabs als entfernt und wieder da
                     spaces.assign(t);
                     t.modifiedProperty().addListener((x, a, b) -> refreshRail());
                     t.busyProperty().addListener((x, a, b) -> refreshRail());
@@ -1132,7 +1138,7 @@ public final class MainWindow extends StackPane implements Workspace {
             openExternally(file);
             return null;
         }
-        GimbalTab tab = tabs.stream().filter(t -> ("file:" + file).equals(t.key())).findFirst().orElse(null);
+        GimbalTab tab = tabs.stream().filter(t -> FileTab.keyOf(file).equals(t.key())).findFirst().orElse(null);
         if (tab == null) {
             tab = createFileTab(file);
         }

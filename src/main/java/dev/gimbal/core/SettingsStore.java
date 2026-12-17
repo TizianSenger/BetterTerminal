@@ -114,9 +114,13 @@ public final class SettingsStore {
         if (s.weather == null) s.weather = d.weather;
         if (s.weather.city == null) s.weather.city = "";
         if (s.window == null) s.window = d.window;
+        s.window.width = clamp(s.window.width, 480, 20_000);
+        s.window.height = clamp(s.window.height, 360, 20_000);
         if (s.home == null) s.home = d.home;
         if (s.home.todos == null) s.home.todos = d.home.todos;
+        s.home.todos.removeIf(t -> t == null || t.text == null);
         if (s.home.projectHues == null) s.home.projectHues = d.home.projectHues;
+        s.home.projectHues.values().removeIf(Objects::isNull);
         if (s.home.tiles != null) {
             s.home.tiles.removeIf(t -> t == null || t.id == null);
             for (Settings.Tile t : s.home.tiles) {
@@ -132,6 +136,7 @@ public final class SettingsStore {
         if (s.companion.sizes == null) s.companion.sizes = d.companion.sizes;
         s.companion.sizes.values().removeIf(Objects::isNull);
         if (s.keybindings == null) s.keybindings = d.keybindings;
+        s.keybindings.values().removeIf(Objects::isNull);
         return s;
     }
 
@@ -178,15 +183,14 @@ public final class SettingsStore {
     }
 
     private static double clamp(double v, double min, double max) {
+        if (Double.isNaN(v)) return min;
         return Math.max(min, Math.min(max, v));
     }
 
     private void save() {
         try {
             PathUtil.createParents(file);
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-            Json.MAPPER.writeValue(tmp.toFile(), settings);
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            Json.write(file, settings);
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Einstellungen konnten nicht gespeichert werden", e);
         }
