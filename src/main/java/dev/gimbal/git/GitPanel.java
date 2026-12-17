@@ -1,6 +1,7 @@
 package dev.gimbal.git;
 
 import dev.gimbal.core.Async;
+import dev.gimbal.core.Texts;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitService.Commit;
@@ -45,6 +46,7 @@ public final class GitPanel extends BorderPane {
     private final VBox lists = new VBox(14);
     private final VBox history = new VBox();
     private final HBox actions;
+    private final VBox commitBox;
     private String historyKey = "";
     private boolean working;
 
@@ -77,7 +79,7 @@ public final class GitPanel extends BorderPane {
         });
         commit = Ui.button("Commit", "fth-check", this::commit, "primary");
         commit.setMaxWidth(Double.MAX_VALUE);
-        VBox commitBox = new VBox(8, message, commit);
+        commitBox = new VBox(8, message, commit);
         commitBox.getStyleClass().add("commit-box");
 
         VBox body = new VBox(14, commitBox, lists, history);
@@ -97,16 +99,20 @@ public final class GitPanel extends BorderPane {
 
     private void show(GitStatus s) {
         boolean repo = s != null;
-        actions.setDisable(!repo);
-        branch.setDisable(!repo);
-        message.setDisable(!repo);
+        // Ohne Repository gibt es nichts zu tun, also auch keine ausgegrauten Felder
+        for (Node n : new Node[]{getTop(), commitBox}) {
+            n.setVisible(repo);
+            n.setManaged(repo);
+        }
         lists.getChildren().clear();
         updateCommitButton();
         if (!repo) {
-            branch.setText("No repository");
             history.getChildren().clear();
             historyKey = "";
-            lists.getChildren().add(Ui.label("This folder is not part of a Git repository.", "muted", "wrap"));
+            Label title = Ui.label("No repository here", "empty-title");
+            Label text = Ui.label("Create one to see changes, commit and compare versions. Your files stay as they are.", "muted", "wrap");
+            lists.getChildren().add(new VBox(10, title, text,
+                    Ui.button("Create repository", "fth-git-branch", this::createRepository, "primary")));
             return;
         }
         branch.setText(s.branch() + (s.detached() ? " (detached)" : ""));
@@ -118,6 +124,18 @@ public final class GitPanel extends BorderPane {
             lists.getChildren().add(Ui.label("All clean, no changes.", "muted", "wrap"));
         }
         loadHistory(s);
+    }
+
+    private void createRepository() {
+        Path dir = app.workspace().directoryProperty().get();
+        if (dir == null || !app.workspace().confirm("Create repository", "Create a Git repository in “" + dir + "”?", "Create")) return;
+        Async.run(() -> {
+            GitService.init(dir);
+            return null;
+        }, x -> {
+            app.git.refresh();
+            app.workspace().toast("Repository created", Tone.SUCCESS);
+        }, t -> app.workspace().toast(Texts.message(t), Tone.ERROR));
     }
 
     private void updateCommitButton() {

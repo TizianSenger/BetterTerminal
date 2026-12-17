@@ -78,7 +78,7 @@ Beide Hälften teilen sich die Tab-Leiste. Der Tab mit dem Fokus ist wie gewohnt
 
 `F5` speichert die Datei und startet sie im Terminal. Das geht für Java, JavaScript, Python, Go, Bash, PowerShell und Batch. Bricht das Programm ab, öffnet sich **Last run** mit den Fehlerstellen.
 
-Ganze Projekte startest, baust und testest du mit den Knöpfen rechts oben, siehe [Starten, bauen, testen](ausfuehren.md).
+Ganze Projekte startest, baust und testest du mit den Knöpfen in der Leiste unten, siehe [Starten, bauen, testen](ausfuehren.md).
 
 ## Was es nicht gibt
 

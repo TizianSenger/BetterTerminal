@@ -2,14 +2,14 @@
 
 ![Build läuft neben dem Editor, der Fehler steht unter Last run](bilder/geteilt.png)
 
-Gimbal erkennt, in welchem Projekt du gerade arbeitest, und bietet dessen Befehle an. Rechts oben neben den Tabs steht dann der Projektname mit vier Knöpfen: **Run**, **Build**, **Test** und **Stop**.
+Gimbal erkennt, in welchem Projekt du gerade arbeitest, und bietet dessen Befehle an. Unten in der Leiste steht dann die Art des Projekts, etwa **Maven**, mit vier Knöpfen: **Run**, **Build**, **Test** und **Stop**.
 
 | Aktion | Kürzel |
 |---|---|
 | Projekt starten | `Shift+F10` |
 | Projekt bauen | `Ctrl+F9` |
 | Tests ausführen | `Ctrl+Shift+F10` |
-| Aufgabe aus der Liste wählen | `Alt+Shift+F10` oder Klick auf den Projektnamen |
+| Aufgabe aus der Liste wählen | `Alt+Shift+F10` oder Klick auf die Projektart |
 | Letzte Aufgabe wiederholen | `Ctrl+F5` |
 | Laufende Aufgabe stoppen | `Ctrl+F2` |
 | Nur die offene Datei starten | `F5` |
@@ -40,7 +40,7 @@ Gimbal sucht vom aktuellen Ordner aus nach oben nach einer Projektdatei. Bei Mav
 | Python | `pyproject.toml`, `requirements.txt`, `manage.py` | `main.py`, `app.py` oder `manage.py runserver` | – | `pytest` oder `unittest` |
 | Make | `Makefile` | Ziel `run` | `make` | Ziel `test` oder `check` |
 
-Weitere Befehle wie `clean`, `package` oder alle npm-Skripte stehen in der Liste hinter dem Projektnamen.
+Weitere Befehle wie `clean`, `package` oder alle npm-Skripte stehen in der Liste hinter der Projektart.
 
 Liegen `mvnw` oder `gradlew` im Projekt, nimmt Gimbal den Wrapper. In PowerShell ruft es `npm.cmd` statt `npm` auf. So läuft es auch dort, wo die Ausführungsrichtlinie Skripte sperrt.
 
@@ -48,6 +48,6 @@ Fehlt dem Projekt eine Aufgabe, zum Beispiel **Run** bei einer Bibliothek, start
 
 ## Einzelne Dateien ohne Projekt
 
-Liegt eine Datei in keinem Projekt, etwa ein kurzes Python-Skript, steht rechts oben ihr Name mit einem Play-Knopf. Er tut dasselbe wie `F5`.
+Liegt eine Datei in keinem Projekt, etwa ein kurzes Python-Skript, steht unten ihr Name mit einem Play-Knopf. Er tut dasselbe wie `F5`.
 
 Bevor etwas startet, prüft Gimbal, ob das Programm installiert ist. Unter Windows gibt es `python.exe` oft nur als Platzhalter, der auf den Microsoft Store verweist. Dann sagt Gimbal, dass Python fehlt, und wie du es installierst: von [python.org](https://www.python.org) oder mit `winget install Python.Python.3.13`.

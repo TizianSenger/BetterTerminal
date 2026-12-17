@@ -85,6 +85,17 @@ public final class PathHistory {
         return sorted(limit, Comparator.comparingLong(v -> v.lastVisit));
     }
 
+    /** Letzter Besuch in diesem Ordner oder darunter, in Millisekunden; 0 = nie. */
+    public long lastVisit(Path dir) {
+        lock.lock();
+        try {
+            return visits.entrySet().stream().filter(e -> Path.of(e.getKey()).startsWith(dir))
+                    .mapToLong(e -> e.getValue().lastVisit).max().orElse(0);
+        } finally {
+            lock.unlock();
+        }
+    }
+
     private List<Path> sorted(int limit, Comparator<Visit> order) {
         Map<String, Visit> copy;
         lock.lock();

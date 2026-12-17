@@ -233,7 +233,6 @@
 
 /* ------------------------------------------------ Startseite */
 
-.home { -fx-padding: 8 16 20 16; }
 .widget { -fx-background-color: -gimbal-surface; -fx-background-radius: 5; -fx-border-color: -gimbal-border; -fx-border-radius: 5; }
 .widget.editing { -fx-border-color: -gimbal-muted; -fx-border-style: segments(4, 4); }
 .widget.dragging { -fx-border-color: -gimbal-accent; -fx-border-style: solid; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 18, 0, 0, 6); }
@@ -467,3 +466,21 @@
 .block-status.running { -fx-text-fill: -gimbal-accent; }
 .block-sticky { -fx-background-color: -gimbal-raised; -fx-border-color: transparent transparent -gimbal-border transparent; -fx-padding: 0 8 0 10; }
 .block-sticky-command { -fx-font-family: "Cascadia Mono", "Consolas", monospace; -fx-font-size: 13px; }
+
+/* ------------------------------------------------ Startseite: Datum, Projekte, letzte Dateien */
+
+.home { -fx-padding: 22 28 28 28; -fx-max-width: 1180; }
+.home-date { -fx-font-size: 24px; -fx-font-family: "Segoe UI Light"; }
+.home-weather { -fx-font-size: 13px; }
+.home-tools { -fx-padding: 8 0 0 0; -fx-min-height: 34; }
+.overview { -fx-padding: 12 0 0 0; }
+.overview-title { -fx-font-family: "Segoe UI Semibold"; -fx-text-fill: -gimbal-muted; -fx-font-size: 12px; }
+.button.project-row { -fx-padding: 8 10 8 10; }
+.project-row:hover { -fx-background-color: -gimbal-surface; }
+.project-name { -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 14px; }
+.project-branch .ikonli-font-icon { -fx-icon-size: 12; }
+.project-when { -fx-min-width: 86; -fx-alignment: center-right; }
+.overview-starters { -fx-padding: 4 0 0 -8; }
+.button.starter { -fx-font-size: 12px; -fx-padding: 4 10 4 8; }
+.starter .ikonli-font-icon { -fx-icon-size: 12; }
+.empty-title { -fx-padding: 10 0 0 0; -fx-font-family: "Segoe UI Semibold"; -fx-font-size: 14px; }

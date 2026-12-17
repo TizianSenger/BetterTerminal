@@ -90,7 +90,7 @@ public final class DocsTour extends Tour {
         write(shop.resolve("index.js"), "console.log('Willkommen im Shop');\n");
         super.start(stage);
 
-        step(4, "startseite", () -> { });
+        step(4, "x-start", () -> { });
         step(1, "x-shop", () -> window.openFile(shop.resolve("index.js")));
         step(5, "x-warten", () -> window.openTerminal(app.shells.resolve("powershell"), repo));
         step(3, "terminal", () -> {
@@ -142,6 +142,26 @@ public final class DocsTour extends Tour {
             app.commands.run("problems.toggle");
             app.commands.run("settings.open");
             ((dev.gimbal.settings.SettingsTab) window.activeTabProperty().get()).select("Shortcuts");
+        });
+        step(4, "startseite", () -> {
+            for (String[] p : new String[][]{{"blog", "package.json", "{}"}, {"wetter-api", "go.mod", "module wetter"}}) {
+                write(repo.resolveSibling(p[0]).resolve(p[1]), p[2]);
+                app.history.visit(repo.resolveSibling(p[0]));
+            }
+            app.commands.run("home.open");
+            app.commands.run("explorer.toggle");
+        });
+        step(2, "x-home-hell", () -> app.settings.update(s -> s.appearance.theme = "daylight"));
+        step(2, "x-home-schmal", () -> stage.setWidth(760));
+        step(2, "x-paper", () -> {
+            stage.setWidth(1180);
+            app.settings.update(s -> s.appearance.theme = "paper");
+            app.commands.run("explorer.toggle");
+            window.openFile(java);
+        });
+        step(5, "x-ohne-git", () -> {
+            window.openTerminal(app.shells.resolve("powershell"), repo.resolveSibling("blog"));
+            app.commands.run("git.panel");
         });
         next();
     }

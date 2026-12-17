@@ -1,5 +1,6 @@
 package dev.gimbal.ui;
 
+import dev.gimbal.core.Texts;
 import javafx.application.Platform;
 import javafx.beans.property.ObjectProperty;
 import javafx.collections.ListChangeListener;
@@ -17,8 +18,10 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,9 +93,42 @@ final class TabStrip extends HBox {
         headers.keySet().removeIf(t -> !tabs.contains(t));
         for (GimbalTab t : tabs) headers.computeIfAbsent(t, Header::new);
         row.getChildren().setAll(tabs.stream().map(headers::get).toList());
+        nameTabs();
         select(active.get());
         fit();
         Platform.runLater(this::fit);
+    }
+
+    private void nameTabs() {
+        List<String> names = distinct(tabs.stream().map(t -> t.titleProperty().get()).toList(),
+                tabs.stream().map(t -> (t instanceof FileTab f ? f.directory() : t.directory().map(Path::getParent))
+                        .map(p -> Texts.name(p).replaceAll("[\\\\/]+$", "")).orElse("")).toList()); // "N:\\" wird "N:"
+        for (int i = 0; i < tabs.size(); i++) {
+            Header h = headers.get(tabs.get(i));
+            if (h != null) h.title.setText(names.get(i));
+        }
+    }
+
+    /**
+     * Macht gleiche Titel unterscheidbar: mit dem Ordner darueber, und wenn auch der gleich ist, mit einer Nummer.
+     *
+     * @param folders Ordner zu jedem Titel, leer = keiner
+     */
+    static List<String> distinct(List<String> titles, List<String> folders) {
+        List<String> result = new ArrayList<>();
+        Map<String, Integer> seen = new HashMap<>();
+        for (int i = 0; i < titles.size(); i++) {
+            String title = titles.get(i);
+            String folder = folders.get(i);
+            boolean helps = false;
+            for (int j = 0; j < titles.size(); j++) {
+                if (j != i && titles.get(j).equals(title) && !folders.get(j).equals(folder)) helps = true;
+            }
+            String name = helps && !folder.isEmpty() ? folder + "/" + title : title;
+            int n = seen.merge(name, 1, Integer::sum);
+            result.add(n == 1 ? name : name + " " + n);
+        }
+        return result;
     }
 
     /** Markiert den Tab, der in der anderen Haelfte der geteilten Ansicht zu sehen ist; null = keiner. */
@@ -148,6 +184,7 @@ final class TabStrip extends HBox {
         private final GimbalTab tab;
         private final Label title = new Label();
         private final Button close;
+        private final javafx.beans.value.ChangeListener<String> titleListener;
         private boolean current;
         private GimbalTab previous;
         private boolean outside;
@@ -160,7 +197,10 @@ final class TabStrip extends HBox {
             setMinWidth(MIN_TAB);
             setMaxHeight(Double.MAX_VALUE);
 
-            title.textProperty().bind(tab.titleProperty());
+            title.setText(tab.titleProperty().get());
+            // Schwach, weil Tabs ihre Kopfzeile ueberleben: Beim Wechsel des Space entsteht sie neu
+            titleListener = (o, a, b) -> nameTabs();
+            tab.titleProperty().addListener(new javafx.beans.value.WeakChangeListener<>(titleListener));
             title.setMinWidth(0);
             title.setMaxWidth(Double.MAX_VALUE);
             setHgrow(title, Priority.ALWAYS);

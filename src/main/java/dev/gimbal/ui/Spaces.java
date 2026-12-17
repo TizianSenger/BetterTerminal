@@ -18,9 +18,9 @@ import java.util.Set;
  * Projektdatei (pom.xml, package.json ...). Was zu keinem Projekt gehoert, liegt im Home-Space. Tabs ohne Ordner wie
  * Startseite und Einstellungen gehoeren ueberall hin.
  */
-final class Spaces {
+public final class Spaces {
     /** Der Space fuer alles ausserhalb von Projekten. */
-    static final Path HOME = Path.of("");
+    public static final Path HOME = Path.of("");
 
     /** Gemerkte Zuordnung: Ordner werden nur beim Oeffnen und nach cd neu geprueft, nicht bei jedem Zeichnen. */
     private final Map<GimbalTab, Path> spaceOf = new HashMap<>();
@@ -62,7 +62,7 @@ final class Spaces {
     }
 
     /** Git-Repository, sonst Projektordner, sonst Home. */
-    static Path rootOf(Path dir) {
+    public static Path rootOf(Path dir) {
         if (dir == null) return HOME;
         for (Path p = dir; p != null; p = p.getParent()) {
             if (Files.exists(p.resolve(".git"))) return p;
@@ -70,14 +70,14 @@ final class Spaces {
         return ProjectDetector.detect(dir).map(ProjectDetector.Project::root).orElse(HOME);
     }
 
-    static String name(Path space) {
+    public static String name(Path space) {
         if (space == null || HOME.equals(space)) return "Home";
         Path n = space.getFileName();
         return n == null ? space.toString() : n.toString();
     }
 
     /** Zwei Buchstaben fuer die Kachel: "demo-app" wird "DA", "gimbal" wird "GI". */
-    static String initials(String name) {
+    public static String initials(String name) {
         String[] parts = name.replaceAll("([a-z])([A-Z])", "$1 $2").split("[^\\p{L}\\p{N}]+");
         StringBuilder s = new StringBuilder();
         for (String p : parts) {
@@ -85,23 +85,5 @@ final class Spaces {
         }
         if (s.length() < 2 && !parts[0].isEmpty()) s = new StringBuilder(parts[0].substring(0, Math.min(2, parts[0].length())));
         return s.toString().toUpperCase(java.util.Locale.ROOT);
-    }
-
-    /** Ruhige Farben fuer dunkle und helle Themes. Kein Rot und kein Gelb, die bedeuten Fehler und Warnung. */
-    private static final String[] ON_DARK = {"#4fd1a5", "#74aef0", "#dba987", "#9fd07f", "#5cc6d6", "#a9b8d4", "#c9c08a", "#8fa8ff"};
-    private static final String[] ON_LIGHT = {"#0f7a5a", "#2463ad", "#98552c", "#447322", "#126f7e", "#4c5d7c", "#6f6420", "#3d54c4"};
-    private final Map<Path, Integer> hues = new HashMap<>();
-
-    /** Farbe des Projekts. Sie haengt am Namen, weicht aber aus, wenn ein anderer Space sie schon hat. */
-    String color(Path space, boolean dark) {
-        int hue = hues.computeIfAbsent(space, p -> {
-            int wish = Math.floorMod(name(p).hashCode(), ON_DARK.length);
-            for (int i = 0; i < ON_DARK.length; i++) {
-                int h = (wish + i) % ON_DARK.length;
-                if (!hues.containsValue(h)) return h;
-            }
-            return wish;
-        });
-        return (dark ? ON_DARK : ON_LIGHT)[hue];
     }
 }

@@ -50,6 +50,22 @@ class CoreTest {
     }
 
     @Test
+    void replacesOnlyTheUntouchedHomeLayout() {
+        Settings old = new Settings();
+        old.version = 4;
+        old.home.tiles = new java.util.ArrayList<>(List.of(new Settings.Tile("weather", 4, 2), new Settings.Tile("clock", 2, 2),
+                new Settings.Tile("week", 4, 2), new Settings.Tile("terminals", 2, 2), new Settings.Tile("repos", 4, 2),
+                new Settings.Tile("folders", 2, 2), new Settings.Tile("todo", 2, 3), new Settings.Tile("notes", 2, 3), new Settings.Tile("system", 2, 2)));
+        SettingsStore.migrate(old);
+        assertNull(old.home.tiles, "nie geaendert: neue Anordnung");
+        Settings own = new Settings();
+        own.version = 4;
+        own.home.tiles = new java.util.ArrayList<>(List.of(new Settings.Tile("clock", 2, 1)));
+        SettingsStore.migrate(own);
+        assertEquals(1, own.home.tiles.size(), "eigene Anordnung bleibt");
+    }
+
+    @Test
     void migratesThemeNamesFromNox() {
         Settings s = new Settings();
         s.version = 1;

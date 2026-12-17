@@ -14,6 +14,7 @@ import dev.gimbal.lsp.LspService;
 import dev.gimbal.terminal.PromptServer;
 import dev.gimbal.terminal.RunResult;
 import dev.gimbal.terminal.ShellRegistry;
+import dev.gimbal.theme.ProjectColors;
 import dev.gimbal.theme.ThemeManager;
 import dev.gimbal.weather.WeatherService;
 
@@ -31,6 +32,7 @@ public final class AppContext {
     public final AppDirs dirs;
     public final SettingsStore settings;
     public final ThemeManager themes;
+    public final ProjectColors projectColors;
     public final CommandRegistry commands;
     public final ShellRegistry shells = new ShellRegistry();
     public final LanguageRegistry languages;
@@ -57,6 +59,7 @@ public final class AppContext {
         this.dirs = dirs;
         settings = new SettingsStore(dirs.settingsFile());
         themes = new ThemeManager(settings, dirs.themes());
+        projectColors = new ProjectColors(settings);
         commands = new CommandRegistry(settings);
         languages = new LanguageRegistry(dirs.languages());
         history = new PathHistory(dirs.historyFile(), Files::isDirectory);

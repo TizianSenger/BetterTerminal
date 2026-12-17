@@ -194,7 +194,16 @@ public final class MainWindow extends StackPane implements Workspace {
             runner.refresh(now);
             horizon.show(active.get(), now);
         });
-        app.git.statusProperty().addListener((o, before, now) -> horizon.show(active.get(), directory.get()));
+        app.git.statusProperty().addListener((o, before, now) -> {
+            horizon.show(active.get(), directory.get());
+            // Ein frisch angelegtes Repository ist ein neuer Space
+            if (now != null && !spaces.all(tabs).contains(now.root())) {
+                tabs.forEach(spaces::assign);
+                Path space = active.get() == null ? null : spaces.of(active.get());
+                if (space != null) activeSpace = space;
+                refreshSpaces();
+            }
+        });
         app.settings.onChange(s -> arrangePanels(true));
         app.themes.currentProperty().addListener((o, before, now) -> refreshRail());
         app.lsp.setEditor(edit -> new WorkspaceEdits(app).apply(edit).ok());
@@ -344,6 +353,17 @@ public final class MainWindow extends StackPane implements Workspace {
         }
     }
 
+    @Override
+    public void openProject(Path root) {
+        if (isProjectOpen(root)) selectSpace(root);
+        else openTerminal(null, root);
+    }
+
+    @Override
+    public boolean isProjectOpen(Path root) {
+        return spaces.all(tabs).contains(root);
+    }
+
     public Path activeSpace() {
         return activeSpace;
     }
@@ -358,7 +378,7 @@ public final class MainWindow extends StackPane implements Workspace {
     private void refreshRail() {
         if (spaceRail == null) return;
         boolean dark = app.themes.current().dark();
-        spaceRail.show(spaces.all(tabs), activeSpace, space -> spaces.color(space, dark), space -> {
+        spaceRail.show(spaces.all(tabs), activeSpace, space -> app.projectColors.of(space, dark), space -> {
             List<GimbalTab> own = tabs.stream().filter(t -> space.equals(spaces.of(t))).toList();
             return new SpaceRail.State(own.size(), own.stream().anyMatch(t -> t.busyProperty().get()),
                     own.stream().anyMatch(t -> t.modifiedProperty().get()));

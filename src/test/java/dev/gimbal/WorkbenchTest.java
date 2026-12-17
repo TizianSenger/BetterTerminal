@@ -306,12 +306,12 @@ class WorkbenchTest {
     @Test
     void runsASingleFileWithoutProject() throws Exception {
         assumeNode();
-        Path f = file("solo/hallo.js", "console.log('hallo')\n");
+        Path f = file("solo/hallo.mjs", "console.log('hallo')\n");
         Fx.run(() -> window.openFile(f));
         Fx.await("Datei statt Projekt", 10, () -> window.runner().fileProperty().get() != null
                 && window.runner().projectProperty().get() == null);
         Fx.run(() -> {
-            assertEquals("hallo.js", window.runner().fileProperty().get().name());
+            assertEquals("hallo.mjs", window.runner().fileProperty().get().name());
             assertTrue(window.lookup(".run-bar").isVisible(), "Play-Knopf auch ohne Projekt");
         });
         RunResult before = app.lastRun.get();

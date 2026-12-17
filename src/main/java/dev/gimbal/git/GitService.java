@@ -82,6 +82,10 @@ public final class GitService {
         return "";
     }
 
+    public static void init(Path dir) throws IOException {
+        run(dir, LOCAL_TIMEOUT, "init");
+    }
+
     public static void stage(Path root, Collection<String> paths) throws IOException {
         runWithPaths(root, List.of("add", "-A"), paths);
     }
@@ -150,7 +154,8 @@ public final class GitService {
                 .map(p -> new Commit(p[0], p[1], ago(Long.parseLong(p[2]), System.currentTimeMillis() / 1000), p[3], !local.contains(p[0]))).toList();
     }
 
-    static String ago(long then, long now) {
+    /** Zeitabstand in Worten; beide Angaben in Sekunden. */
+    public static String ago(long then, long now) {
         long s = Math.max(0, now - then);
         if (s < 60) return "just now";
         if (s < 3600) return s / 60 + " min ago";

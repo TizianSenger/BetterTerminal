@@ -55,14 +55,12 @@ final class Dashboard extends Pane {
 
     private List<Tile> tiles() {
         Settings.Home home = app.prefs().home;
-        if (home.tiles == null) home.tiles = standard();
-        return home.tiles;
+        return home.tiles == null ? standard() : home.tiles;
     }
 
     private List<Tile> standard() {
-        return new ArrayList<>(List.of(new Tile("weather", 4, 2), new Tile("clock", 2, 2), new Tile("week", 4, 2),
-                new Tile("terminals", 2, 2), new Tile("repos", 4, 2), new Tile("folders", 2, 2), new Tile("todo", 2, 3),
-                new Tile("notes", 2, 3), new Tile("system", 2, 2)));
+        return new ArrayList<>(List.of(new Tile("todo", 2, 2), new Tile("notes", 2, 2), new Tile("system", 2, 2),
+                new Tile("hours", 4, 2), new Tile("calendar", 2, 2)));
     }
 
     private java.util.Optional<HomeWidget> find(String id) {

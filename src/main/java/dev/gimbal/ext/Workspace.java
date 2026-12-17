@@ -47,6 +47,16 @@ public interface Workspace {
 
     TerminalTab openTerminal(ShellProfile profile, Path directory);
 
+    /** Wechselt in den Space des Projekts; gibt es ihn noch nicht, oeffnet sich dort ein Terminal. */
+    default void openProject(Path root) {
+        openTerminal(null, root);
+    }
+
+    /** Ob gerade Tabs dieses Projekts offen sind. */
+    default boolean isProjectOpen(Path root) {
+        return false;
+    }
+
     /** Das aktive Terminal, sonst das zuletzt benutzte. */
     Optional<TerminalTab> currentTerminal();
 

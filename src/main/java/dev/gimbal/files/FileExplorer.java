@@ -10,7 +10,9 @@ import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitStatus;
 import dev.gimbal.terminal.ShellRegistry;
 import dev.gimbal.ui.Ui;
+import javafx.application.Platform;
 import javafx.geometry.Pos;
+import javafx.geometry.Side;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -25,6 +27,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.io.IOException;
@@ -55,6 +58,21 @@ public final class FileExplorer extends BorderPane {
     private Path root;
     private String lastOptions = "";
 
+    private void showLastCrumb() {
+        crumbScroll.setHvalue(0); // steht der Wert schon auf 1, verschiebt der ScrollPane nach einer neuen Breite nichts
+        crumbScroll.setHvalue(1);
+    }
+
+    private ContextMenu moreMenu() {
+        boolean hidden = app.prefs().files.showHidden;
+        return new ContextMenu(
+                Ui.menuItem("New folder …", "fth-folder-plus", () -> create(selectedFolder(), true)),
+                Ui.menuItem("Go to home folder", "fth-home", () -> app.workspace().navigateTo(Path.of(System.getProperty("user.home")))),
+                Ui.menuItem(hidden ? "Hide hidden files" : "Show hidden files", hidden ? "fth-eye-off" : "fth-eye",
+                        () -> app.settings.update(s -> s.files.showHidden = !s.files.showHidden)),
+                Ui.menuItem("Refresh", "fth-refresh-cw", this::refresh));
+    }
+
     public FileExplorer(AppContext app) {
         this.app = app;
         getStyleClass().addAll("side-panel", "explorer");
@@ -64,25 +82,29 @@ public final class FileExplorer extends BorderPane {
         crumbScroll.setPannable(true);
         crumbScroll.getStyleClass().add("crumb-scroll");
         crumbs.setAlignment(Pos.CENTER_LEFT);
-        crumbs.widthProperty().addListener((o, a, b) -> crumbScroll.setHvalue(1));
-        crumbScroll.viewportBoundsProperty().addListener((o, a, b) -> crumbScroll.setHvalue(1));
+        crumbScroll.setFitToHeight(true);
+        crumbScroll.setMinWidth(0);
+        // Der aktuelle Ordner steht am Ende; erst nach dem Layout stimmt die Breite
+        crumbs.widthProperty().addListener((o, a, b) -> Platform.runLater(this::showLastCrumb));
+        crumbScroll.viewportBoundsProperty().addListener((o, a, b) -> {
+            if (Double.compare(a.getWidth(), b.getWidth()) != 0) Platform.runLater(this::showLastCrumb);
+        });
 
         filter.setPromptText("Filter …");
         filter.textProperty().addListener((o, a, b) -> refresh());
         filter.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) filter.clear();
         });
+        Button more = Ui.iconButton("fth-more-horizontal", "More", () -> { });
+        more.setOnAction(e -> moreMenu().show(more, Side.BOTTOM, 0, 4));
         HBox tools = new HBox(2,
                 Ui.iconButton("fth-arrow-up", "Parent folder", this::up),
-                Ui.iconButton("fth-home", "Home folder",
-                        () -> app.workspace().navigateTo(Path.of(System.getProperty("user.home")))),
-                Ui.spacer(),
-                Ui.iconButton("fth-file-plus", "New file", () -> create(selectedFolder(), false)),
-                Ui.iconButton("fth-folder-plus", "New folder", () -> create(selectedFolder(), true)),
-                Ui.iconButton("fth-eye", "Show/hide hidden files",
-                        () -> app.settings.update(s -> s.files.showHidden = !s.files.showHidden)),
-                Ui.iconButton("fth-refresh-cw", "Refresh", this::refresh));
-        VBox header = new VBox(6, tools, crumbScroll, filter);
+                crumbScroll,
+                Ui.iconButton("fth-plus", "New file", () -> create(selectedFolder(), false)),
+                more);
+        HBox.setHgrow(crumbScroll, Priority.ALWAYS);
+        tools.setAlignment(Pos.CENTER_LEFT);
+        VBox header = new VBox(6, tools, filter);
         header.getStyleClass().add("panel-header");
         setTop(header);
 

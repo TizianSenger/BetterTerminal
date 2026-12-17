@@ -9,9 +9,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /** Laedt, speichert und verteilt {@link Settings}. Nur vom JavaFX-Thread aus benutzen. */
 public final class SettingsStore {
+    /** Anordnung der Startseite bis Version 4. */
+    private static final String OLD_HOME = "weather42 clock22 week42 terminals22 repos42 folders22 todo23 notes23 system22";
     private static final Logger LOG = Logger.getLogger(SettingsStore.class.getName());
 
     private final Path file;
@@ -104,6 +107,7 @@ public final class SettingsStore {
         if (s.window == null) s.window = d.window;
         if (s.home == null) s.home = d.home;
         if (s.home.todos == null) s.home.todos = d.home.todos;
+        if (s.home.projectHues == null) s.home.projectHues = d.home.projectHues;
         if (s.home.tiles != null) s.home.tiles.removeIf(t -> t == null || t.id == null);
         if (s.keybindings == null) s.keybindings = d.keybindings;
         return s;
@@ -114,6 +118,7 @@ public final class SettingsStore {
      * Einmalige Umstellungen. Version 2: neues Standard-Theme, wer bewusst ein anderes gewaehlt hatte, behaelt es.
      * Version 3: Die App heisst Gimbal statt Nox, die Theme-IDs wandern mit.
      * Version 4: Gimbal Ink loest Gimbal Dark als Standard ab.
+     * Version 5: Die Startseite zeigt Projekte fest oben. Wer die alte Standard-Anordnung nie geaendert hat, bekommt die neue.
      */
     static void migrate(Settings s) {
         if (s.appearance != null && s.appearance.theme != null && s.appearance.theme.startsWith("nox-")) {
@@ -121,6 +126,10 @@ public final class SettingsStore {
         }
         if (s.version < 2 && s.appearance != null && "gimbal-midnight".equals(s.appearance.theme)) s.appearance.theme = "gimbal-dark";
         if (s.version < 4 && s.appearance != null && "gimbal-dark".equals(s.appearance.theme)) s.appearance.theme = "gimbal-ink";
+        if (s.version < 5 && s.home != null && s.home.tiles != null && OLD_HOME.equals(s.home.tiles.stream()
+                .map(t -> t.id + t.width + t.height).collect(Collectors.joining(" ")))) {
+            s.home.tiles = null;
+        }
         s.version = Settings.VERSION;
     }
 

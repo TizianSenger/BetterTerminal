@@ -4,6 +4,15 @@ import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.HomeWidget;
 import dev.gimbal.ui.GimbalTab;
 import dev.gimbal.ui.Ui;
+import dev.gimbal.settings.SettingsTab;
+import dev.gimbal.weather.WeatherData;
+import dev.gimbal.weather.WeatherIcon;
+import dev.gimbal.weather.WeatherKind;
+import dev.gimbal.weather.WeatherService;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
@@ -16,6 +25,11 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /** Startseite: ein {@link Dashboard} mit Bearbeitungsmodus. */
 public final class HomeTab extends GimbalTab {
@@ -36,16 +50,51 @@ public final class HomeTab extends GimbalTab {
         hint.setMinWidth(0);
         edit.setMinWidth(Button.USE_PREF_SIZE);
         widgets.setMinWidth(Button.USE_PREF_SIZE);
-        HBox head = new HBox(6, hint, Ui.spacer(), widgets, edit);
-        head.setAlignment(Pos.CENTER_RIGHT);
-        head.setMinHeight(30);
+        Label date = Ui.label("", "home-date");
+        date.setMinWidth(Label.USE_PREF_SIZE);
+        Button weather = Ui.button("", null, () -> openWeather(), "flat", "home-weather");
+        weather.setMinWidth(0);
+        HBox head = new HBox(6, date, Ui.spacer(), weather);
+        head.setAlignment(Pos.CENTER_LEFT);
         column.getStyleClass().add("home");
-        column.getChildren().add(head);
+        HBox tools = new HBox(6, hint, Ui.spacer(), widgets, edit);
+        tools.setAlignment(Pos.CENTER_RIGHT);
+        tools.getStyleClass().add("home-tools");
+        column.getChildren().addAll(head, new Overview(app), tools);
+        ChangeListener<Object> refresh = (o, a, b) -> showHead(date, weather);
+        Timeline minute = new Timeline(new KeyFrame(Duration.seconds(20), e -> showHead(date, weather)));
+        minute.setCycleCount(Animation.INDEFINITE);
+        head.sceneProperty().addListener((o, a, scene) -> {
+            if (scene == null) {
+                app.weather.dataProperty().removeListener(refresh);
+                minute.stop();
+            } else {
+                app.weather.dataProperty().addListener(refresh);
+                app.weather.refresh(app.prefs().weather);
+                minute.play();
+                showHead(date, weather);
+            }
+        });
         scroll.setContent(column);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         build();
         updateHead();
+    }
+
+    private void showHead(Label date, Button weather) {
+        date.setText(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH).format(LocalDate.now()));
+        WeatherData d = app.weather.dataProperty().get();
+        boolean place = !app.prefs().weather.city.isBlank();
+        weather.setGraphic(place && d != null ? new WeatherIcon(d.current().kind(), d.current().day(), 24, false) : null);
+        weather.setText(!place ? "Set your weather location" : d == null ? "" : WeatherService.format(d.current().temperature(),
+                app.prefs().weather.fahrenheit) + "  " + WeatherKind.describe(d.current().code()) + "  ·  " + d.city());
+    }
+
+    private void openWeather() {
+        SettingsTab tab = new SettingsTab(app);
+        app.workspace().openTab(tab);
+        if (app.workspace().activeTabProperty().get() instanceof SettingsTab open) open.select("Weather");
     }
 
     private void build() {

@@ -40,8 +40,10 @@ public final class ProjectDetector {
     public static Optional<Project> detect(Path start) {
         if (start == null) return Optional.empty();
         Path home = Path.of(System.getProperty("user.home"));
+        Path temp = Path.of(System.getProperty("java.io.tmpdir"));
         for (Path dir = Files.isDirectory(start) ? start : start.getParent(); dir != null; dir = dir.getParent()) {
-            if (dir.equals(home) || dir.getParent() == null) break; // der Benutzerordner und Laufwerke sind keine Projekte
+            // Benutzerordner, Temp-Ordner und Laufwerke sind keine Projekte, egal was dort herumliegt
+            if (dir.equals(home) || dir.equals(temp) || dir.getParent() == null) break;
             Optional<Project> p = at(topmost(dir));
             if (p.isPresent()) return p;
         }

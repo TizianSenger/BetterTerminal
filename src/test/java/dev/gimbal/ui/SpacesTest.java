@@ -29,10 +29,5 @@ class SpacesTest {
         assertEquals("BT", Spaces.initials("BetterTerminal"));
         assertEquals("X", Spaces.initials("x"));
         assertEquals("Home", Spaces.name(Spaces.HOME));
-        Path shop = Path.of("a", "shop");
-        assertEquals(new Spaces().color(shop, true), new Spaces().color(shop, true), "bei jedem Start dieselbe Farbe");
-        Spaces open = new Spaces();
-        assertNotEquals(open.color(shop, true), open.color(Path.of("b", "shop"), true), "offene Spaces unterscheiden sich");
-        assertNotEquals(open.color(shop, true), open.color(shop, false), "helle Themes brauchen dunklere Farben");
     }
 }

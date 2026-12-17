@@ -15,12 +15,24 @@ Für die Git-Funktionen muss [Git](https://git-scm.com) installiert sein. Ohne G
 
 ![Terminal mit Explorer und Git-Panel](bilder/terminal.png)
 
-- **Links außen**: Startseite, Explorer, Projektsuche, Git, Dateisuche, unten Befehle und Einstellungen.
-- **Oben**: Tabs. Terminals, Dateien und Einstellungen liegen nebeneinander. `+` öffnet ein Terminal, der Pfeil daneben eine andere Shell. Ganz rechts stehen Projektname, Starten, Bauen und Testen, sobald Gimbal ein Projekt erkennt.
+- **Links außen**: eine Kachel je Projekt, siehe [Spaces](#spaces). Unten: Seitenleiste ein/aus, Befehle, Einstellungen.
+- **Seitenleiste**: oben zwischen **Files** und **Search** umschalten.
+- **Oben**: Tabs. Terminals, Dateien und Einstellungen liegen nebeneinander. `+` öffnet ein Terminal, der Pfeil daneben eine andere Shell. Heißen zwei gleich, steht der Ordner oder eine Nummer dabei.
 - **Mitte**: der aktive Tab, mit `Alt+Shift+D` auch zwei nebeneinander.
 - **Rechts**: das Git-Panel, wenn es eingeblendet ist.
+- **Unten**: wo du bist, der Branch (ein Klick öffnet das Git-Panel), das Projekt mit Starten, Bauen und Testen, im Editor auch Fehler, Zeile und Sprache.
 
 Wird das Fenster schmal, klappen die Seitenleisten von selbst ein und kommen bei mehr Platz zurück.
+
+## Spaces
+
+Gimbal ordnet Terminals und Dateien von selbst nach Projekt. Jedes Projekt bekommt links eine Kachel mit Kürzel und Farbe, und die Tab-Leiste zeigt nur seine Tabs. So kannst du in mehreren Projekten gleichzeitig arbeiten, ohne dass sich die Tabs mischen.
+
+- Ein Klick auf eine Kachel wechselt das Projekt, ebenso `Ctrl+Bild ab` und `Ctrl+Bild auf`.
+- Das Haus oben sammelt alles, was zu keinem Projekt gehört.
+- Ein farbiger Punkt an der Kachel heißt: dort läuft ein Befehl. Ein heller Punkt: dort gibt es ungespeicherte Dateien.
+- Wechselst du im Terminal mit `cd` in ein anderes Projekt, zieht das Terminal in dessen Space um.
+- Ein Rechtsklick auf die Kachel öffnet dort ein Terminal oder schließt alle Tabs des Projekts.
 
 ## Die ersten fünf Minuten
 

@@ -141,6 +141,7 @@ class ProjectDetectorTest {
         Files.createDirectories(dir.resolve("leer"));
         assertTrue(ProjectDetector.detect(dir.resolve("leer")).isEmpty());
         assertTrue(ProjectDetector.detect(null).isEmpty());
+        assertTrue(ProjectDetector.detect(Path.of(System.getProperty("java.io.tmpdir"))).isEmpty(), "der Temp-Ordner ist nie ein Projekt");
     }
 
     @Test

@@ -94,23 +94,38 @@ public final class Widgets {
         });
     }
 
-    private static Button row(String text, String detail, Runnable action) {
+    static Button row(String text, String detail, Runnable action) {
         Label name = Ui.label(text);
         name.setMinWidth(0);
         Label more = Ui.label(detail, "muted");
         more.setMinWidth(0);
         HBox box = new HBox(8, name, Ui.spacer(), more);
         box.setAlignment(Pos.CENTER_LEFT);
+        return rowButton(box, text, 16, action);
+    }
+
+    /** Knopf ueber die ganze Breite. @param padding Innenabstand links und rechts zusammen */
+    static Button rowButton(HBox box, String accessibleText, double padding, Runnable action) {
         Button b = new Button();
         b.setGraphic(box);
-        b.setAccessibleText(text);
+        b.setAccessibleText(accessibleText);
         b.getStyleClass().add("row-button");
         b.setMaxWidth(Double.MAX_VALUE);
         b.setMinWidth(0);
-        box.prefWidthProperty().bind(b.widthProperty().subtract(16));
+        box.prefWidthProperty().bind(b.widthProperty().subtract(padding));
         b.setPrefWidth(60);
         b.setOnAction(e -> action.run());
         return b;
+    }
+
+    /** Was in einem Repository offen ist: lokale und eingehende Commits, Aenderungen. */
+    static List<Label> openWork(GitStatus s) {
+        List<Label> labels = new ArrayList<>();
+        int changes = s.changes().size();
+        if (s.localCommits() > 0) labels.add(Ui.label("↑" + s.localCommits(), "tone-text-info"));
+        if (s.incomingCommits() > 0) labels.add(Ui.label("↓" + s.incomingCommits(), "tone-text-accent2"));
+        if (changes > 0) labels.add(Ui.label(Texts.count(changes, "change", "changes"), "tone-text-warning"));
+        return labels;
     }
 
     // ---------------------------------------------------------------- Uhr und Kalender
@@ -239,23 +254,12 @@ public final class Widgets {
         Label branch = Ui.label(s.branch(), "muted");
         branch.setMinWidth(0);
         HBox box = new HBox(12, name, branch, Ui.spacer());
-        int open = s.changes().size();
-        if (open > 0) box.getChildren().add(Ui.label(Texts.count(open, "change", "changes"), "tone-text-warning"));
-        if (s.localCommits() > 0) box.getChildren().add(Ui.label("↑" + s.localCommits(), "tone-text-info"));
-        if (s.incomingCommits() > 0) box.getChildren().add(Ui.label("↓" + s.incomingCommits(), "tone-text-accent2"));
-        if (open + s.localCommits() + s.incomingCommits() == 0) box.getChildren().add(Ui.label("clean", "muted"));
+        List<Label> work = openWork(s);
+        box.getChildren().addAll(work);
+        if (work.isEmpty()) box.getChildren().add(Ui.label("clean", "muted"));
         box.getChildren().stream().skip(3).forEach(n -> ((Label) n).setMinWidth(Region.USE_PREF_SIZE));
         box.setAlignment(Pos.CENTER_LEFT);
-        Button b = new Button();
-        b.setGraphic(box);
-        b.getStyleClass().add("row-button");
-        b.setMaxWidth(Double.MAX_VALUE);
-        b.setMinWidth(0);
-        b.setPrefWidth(60);
-        box.prefWidthProperty().bind(b.widthProperty().subtract(16));
-        b.setAccessibleText("Repository " + Texts.name(s.root()));
-        b.setOnAction(e -> app.workspace().openTerminal(null, s.root()));
-        return b;
+        return rowButton(box, "Repository " + Texts.name(s.root()), 16, () -> app.workspace().openProject(s.root()));
     }
 
     // ---------------------------------------------------------------- System
@@ -274,9 +278,9 @@ public final class Widgets {
             if (load >= 0) cpu.set(load, Math.round(load * 100) + " %");
             double total = os.getTotalMemorySize();
             double used = total - os.getFreeMemorySize();
-            memory.set(used / total, String.format("%.1f von %.0f GB", used / (1L << 30), total / (1L << 30)));
+            memory.set(used / total, String.format("%.1f of %.0f GB", used / (1L << 30), total / (1L << 30)));
             double size = root.getTotalSpace();
-            if (size > 0) disk.set(1 - root.getUsableSpace() / size, String.format("%.0f GB frei", root.getUsableSpace() / (double) (1L << 30)));
+            if (size > 0) disk.set(1 - root.getUsableSpace() / size, String.format("%.0f GB free", root.getUsableSpace() / (double) (1L << 30)));
         });
         return v;
     }

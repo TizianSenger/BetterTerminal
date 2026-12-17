@@ -2,10 +2,12 @@
 
 Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in einem Fenster. Läuft ohne Installation, auch offline vom USB-Stick. Java 21 + JavaFX.
 
-![Editor mit Fehlerliste](docs/bilder/editor.png)
+![Befehle als Blöcke im Terminal](docs/bilder/bloecke.png)
 
 ## Was es kann
 
+- **Spaces**: mehrere Projekte in einem Fenster, Tabs ordnen sich von selbst nach Projekt
+- **Command Blocks**: jeder Befehl mit Ergebnis, Dauer und Aktionen, in deiner normalen Shell, ohne Konto und ohne Netz
 - **Terminal** für PowerShell, Git Bash, cmd und WSL, mit Git-Stand direkt im Prompt
 - **Fehler finden**: anklickbare Stellen aus Compiler-Ausgaben und Stacktraces
 - **Editor** mit Fehlererkennung, Vorschlägen, Umbenennen und Korrekturen für Java, Python, TypeScript, JavaScript, CSS und mehr
@@ -13,7 +15,7 @@ Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in e
 - **Eigene Tastenkürzel** für jeden Befehl
 - **Git**: stagen, committen, pushen, Branches, Diffs
 - **Ansehen**: Markdown, PDF, Bilder, Video
-- **Home** mit Widgets, die du selbst anordnest
+- **Startseite** mit deinen Projekten und Widgets, die du selbst anordnest
 
 Alles Weitere steht in der **[Dokumentation](docs/README.md)**: [Erste Schritte](docs/erste-schritte.md) · [Sprachen](docs/sprachen.md) · [Tastenkürzel](docs/einstellungen.md) · [Offline und Firmennetz](docs/offline-und-firmennetz.md)
 

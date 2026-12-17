@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,7 +17,7 @@ public class Settings {
     /** Stand des Formats, fuer einmalige Umstellungen beim Update. */
     public int version = VERSION;
 
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     public Appearance appearance = new Appearance();
     public Terminal terminal = new Terminal();
     public Editor editor = new Editor();
@@ -127,6 +128,8 @@ public class Settings {
         /** Anordnung der Startseite; null = Standard. */
         public List<Tile> tiles;
         public List<Todo> todos = new ArrayList<>();
+        /** Ordner eines Projekts -> Nummer seiner Farbe. */
+        public Map<String, Integer> projectHues = new HashMap<>();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

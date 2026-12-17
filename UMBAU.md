@@ -2,7 +2,7 @@
 
 Arbeitsdokument für den Umbau der Oberfläche. Wird nach jedem Schritt aktualisiert.
 
-**Stand: 6a, 6b und 6c fertig, 6d (Startseite) läuft** · zuletzt aktualisiert am 17.12.2026
+**Stand: alle Schritte 6a bis 6e umgesetzt** · zuletzt aktualisiert am 17.12.2026
 
 ---
 
@@ -34,9 +34,9 @@ Rahmen aus früheren Wünschen, der weiter gilt:
 | 5 | Konzept (Abschnitt 5) | ✅ fertig | – |
 | 6a | Fundament: Theme **Gimbal Ink**, **Horizon-Leiste** unten, Run-Steuerung aus der Tab-Leiste | ✅ fertig | `ca25e44` |
 | 6b | **Spaces:** Tabs automatisch nach Projekt gruppiert, Space-Leiste links statt Icon-Leiste, Explorer/Suche als Umschalter | ✅ fertig | `0df7af4` |
-| 6c | **Command Blocks:** jeder Befehl im Terminal als Block mit Status, Dauer, Aktionen, Springen | ✅ fertig | siehe Protokoll |
-| 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | 🔄 läuft | |
-| 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ⏳ offen | |
+| 6c | **Command Blocks:** jeder Befehl im Terminal als Block mit Status, Dauer, Aktionen, Springen | ✅ fertig | `04a62d4` |
+| 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | ✅ fertig | siehe Protokoll |
+| 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ✅ fertig | siehe Protokoll |
 | 7 | Tests, Doku-Bilder, Paket, Commit und Push je Teilschritt | laufend | |
 
 Zu jedem Teilschritt gibt es Bilder vorher und nachher.
@@ -110,3 +110,18 @@ Optisch:
   - **Aktionen unter der Maus:** Fehlerstellen zeigen, wiederholen, Ausgabe kopieren, Befehl kopieren.
   - **Lange Ausgaben:** Der Befehl bleibt oben stehen; ein Klick springt zu seinem Anfang.
   - **Tasten:** `Ctrl+↑/↓` von Befehl zu Befehl, `Ctrl+Shift+R` wiederholen, `Ctrl+Shift+Y` Ausgabe kopieren. Abschaltbar unter Settings → Terminal.
+- **17.12.2026, 6d:** Neue Startseite. Oben Datum und kompaktes Wetter, darunter die Projekte mit Farbe, Branch, offenen Änderungen und letztem Besuch, daneben die letzten Dateien. Ein Klick wechselt in den Space. Widgets bleiben darunter frei anordenbar. Wer die alte Standard-Anordnung nie geändert hatte, bekommt einmalig die neue; eigene Anordnungen bleiben.
+- **17.12.2026, 6e:** Feinschliff.
+  - Gleichnamige Tabs zeigen ihren Ordner (`java/demo`) oder eine Nummer (`demo 2`).
+  - Ohne Repository zeigt das Git-Panel eine Erklärung und **Create repository** statt ausgegrauter Felder.
+  - Der Explorer hat drei Knöpfe statt sechs; der Rest steht mit Text in einem Menü.
+  - Paper und Daylight: Der Inhalt ist heller als der Rahmen, damit nicht mehr Beige auf Beige liegt.
+
+## 8. Was aus dem Review noch offen ist
+
+| Punkt | Einschätzung |
+|---|---|
+| **Schmales Fenster:** Die Seitenleisten klappen erst spät ein. | klein, lohnt sich als Nächstes |
+| **Tabs in der Windows-Titelleiste** wie bei Windows Terminal: spart eine Zeile und wirkt moderner. | groß, weil JavaFX 21 das nicht von sich aus kann |
+| **Spaces nach dem Neustart wiederherstellen:** offene Tabs je Projekt merken. | mittel, großer Nutzen im Alltag |
+| **Blöcke in WSL:** Dort meldet die Shell noch nichts. | mittel |
