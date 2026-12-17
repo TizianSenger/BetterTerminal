@@ -1,5 +1,6 @@
 package dev.gimbal.lsp;
 
+import dev.gimbal.core.PathUtil;
 import dev.gimbal.core.Texts;
 import java.util.Locale;
 import dev.gimbal.core.Settings;
@@ -90,6 +91,7 @@ public final class LspService {
         Path found = null;
         for (Path p = file.getParent(); p != null; p = p.getParent()) {
             Path dir = p;
+            if (PathUtil.neverAProject(dir)) break;
             if (markers.stream().anyMatch(m -> contains(dir, m))) found = p;
             else if (found != null && stop == null) break;
             if (p.equals(stop)) break;

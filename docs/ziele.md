@@ -6,7 +6,7 @@ Gimbal soll zwei Dinge in einem sein: ein Terminal, das Windows Terminal überfl
 
 | Für das Terminal | Für die IDE |
 |---|---|
-| Tabs nach dem Neustart wiederherstellen | Debugger mit Haltepunkten |
+| Blöcke auch in WSL | Debugger mit Haltepunkten |
 | Eigene Profile mit Startbefehl und Farbe | Ersetzen im ganzen Projekt |
 | Als Standard-Terminal in Windows eintragen | Einzelne Tests aus dem Editor starten |
 | Mehr als zwei Hälften, auch übereinander | |

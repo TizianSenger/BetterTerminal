@@ -32,6 +32,7 @@ Gimbal ordnet Terminals und Dateien von selbst nach Projekt. Jedes Projekt bekom
 - Das Haus oben sammelt alles, was zu keinem Projekt gehört.
 - Ein farbiger Punkt an der Kachel heißt: dort läuft ein Befehl. Ein heller Punkt: dort gibt es ungespeicherte Dateien.
 - Wechselst du im Terminal mit `cd` in ein anderes Projekt, zieht das Terminal in dessen Space um.
+- Beim nächsten Start sind deine Dateien und Terminals wieder da, jeweils in ihrem Projekt. Terminals beginnen neu in ihrem Ordner, ihre alte Ausgabe ist weg. Musik und Videos öffnet Gimbal nicht wieder. Abschalten: **Settings → Appearance → Reopen tabs**.
 - Ein Rechtsklick auf die Kachel öffnet dort ein Terminal oder schließt alle Tabs des Projekts.
 
 ## Die ersten fünf Minuten

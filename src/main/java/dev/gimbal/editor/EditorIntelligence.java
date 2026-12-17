@@ -130,9 +130,11 @@ final class EditorIntelligence {
     // ---------------------------------------------------------------- Verbindung
 
     /** Nach dem Laden der Datei. */
-    void loaded() {
+    /** @param seen false, wenn der Tab noch nie zu sehen war; dann wartet der Sprachserver bis dahin */
+    void loaded(boolean seen) {
         loaded = true;
         dirty = true;
+        if (!seen) return;
         connect();
         flush();
     }

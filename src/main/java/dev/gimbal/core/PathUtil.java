@@ -8,6 +8,15 @@ import java.nio.file.Path;
 public final class PathUtil {
     private PathUtil() {}
 
+    /**
+     * Benutzerordner, Temp-Ordner und Laufwerke sind nie ein Projekt, auch wenn dort eine vergessene package.json
+     * liegt. Sonst wuerde ein Sprachserver alles darunter durchsuchen.
+     */
+    public static boolean neverAProject(Path dir) {
+        return dir.getParent() == null || dir.equals(Path.of(System.getProperty("user.home")))
+                || dir.equals(Path.of(System.getProperty("java.io.tmpdir")));
+    }
+
     /** Legt den Ordner an, in dem die Datei liegen soll. */
     public static void createParents(Path file) throws IOException {
         Path parent = file.toAbsolutePath().getParent();

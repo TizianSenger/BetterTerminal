@@ -49,6 +49,7 @@ Alles liegt in `C:\Users\<du>\.gimbal`:
 |---|---|
 | `settings.json` | Einstellungen, Aufgaben, Anordnung der Startseite |
 | `notes.txt` | Notizen |
+| `tabs.json` | offene Tabs für den nächsten Start |
 | `directories.json`, `files.json` | besuchte Ordner und Dateien |
 | `themes`, `languages` | eigene Themes und Sprachen |
 | `lsp` | Arbeitsdaten und Protokolle der Sprachserver |

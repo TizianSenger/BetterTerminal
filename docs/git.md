@@ -44,3 +44,7 @@ Alle fünf Minuten holt Gimbal mit `git fetch` den Stand vom Server, damit du vo
 ## Was es nicht gibt
 
 Merge-Konflikte löst du im Editor von Hand. Für Rebase, Stash und Ähnliches nimmst du das Terminal.
+
+## Wenn der Pfad zu lang ist
+
+Passt der Prompt nicht in eine Zeile, kürzt Gimbal den Pfad vorn: `PS …\web\src (main)`. Den ganzen Ort zeigt die Leiste unten. In Git Bash gilt stattdessen dein eigenes `PROMPT_DIRTRIM`, falls du es gesetzt hast.

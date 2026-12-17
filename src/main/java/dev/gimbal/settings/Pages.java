@@ -78,7 +78,9 @@ public final class Pages {
         f.section("Motion", f.toggle("Animations", "Transitions, sky and weather icons",
                 s -> s.appearance.animations, (s, v) -> s.appearance.animations = v));
         f.section("Start", f.toggle("Start with the home page", "Otherwise a terminal opens right away",
-                s -> s.window.openHomeOnStart, (s, v) -> s.window.openHomeOnStart = v));
+                s -> s.window.openHomeOnStart, (s, v) -> s.window.openHomeOnStart = v),
+                f.toggle("Reopen tabs", "Files and terminals from last time, each in its project. Terminals start fresh in their folder.",
+                        s -> s.window.restoreTabs, (s, v) -> s.window.restoreTabs = v));
         return f;
     }
 

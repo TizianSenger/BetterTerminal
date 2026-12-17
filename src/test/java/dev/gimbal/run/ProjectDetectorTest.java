@@ -1,5 +1,6 @@
 package dev.gimbal.run;
 
+import dev.gimbal.core.PathUtil;
 import dev.gimbal.run.ProjectDetector.Project;
 import dev.gimbal.run.ProjectTask.Kind;
 import dev.gimbal.terminal.ShellProfile;
@@ -141,7 +142,11 @@ class ProjectDetectorTest {
         Files.createDirectories(dir.resolve("leer"));
         assertTrue(ProjectDetector.detect(dir.resolve("leer")).isEmpty());
         assertTrue(ProjectDetector.detect(null).isEmpty());
-        assertTrue(ProjectDetector.detect(Path.of(System.getProperty("java.io.tmpdir"))).isEmpty(), "der Temp-Ordner ist nie ein Projekt");
+        for (String key : new String[]{"java.io.tmpdir", "user.home"}) {
+            assertTrue(PathUtil.neverAProject(Path.of(System.getProperty(key))), key);
+        }
+        assertTrue(PathUtil.neverAProject(dir.getRoot()));
+        assertFalse(PathUtil.neverAProject(dir));
     }
 
     @Test

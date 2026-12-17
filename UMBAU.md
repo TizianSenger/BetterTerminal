@@ -8,16 +8,14 @@ Zuletzt aktualisiert am 17.12.2026
 
 ## 1. Plan und Stand
 
-**Gerade in Arbeit:** nichts. Der Umbau (Schritte 1 bis 7) ist fertig und gepusht.
-**Ich warte auf:** dein Go für Schritt 8 und die Entscheidung zum Roboter-Ordner (Abschnitt 6).
+**Gerade in Arbeit:** nichts. Der Umbau samt Nacharbeiten (Schritte 1 bis 8, 10 und 13) ist fertig und gepusht.
+**Ich warte auf:** deine nächste Aufgabe und die Entscheidung zum Roboter-Ordner (Abschnitt 6).
 
 ### Als Nächstes
 
 | # | Schritt | Stand | Aufwand | Warum |
 |---|---|---|---|---|
-| 8 | **Spaces nach dem Neustart wiederherstellen:** offene Tabs je Projekt merken | ⏳ offen | mittel | größter Nutzen im Alltag, stärkt das eigenständigste Merkmal |
 | 9 | **Kacheln aussagekräftiger:** letzter Lauf fehlgeschlagen, Branch | ⏳ offen | klein | war im Konzept vorgesehen, fehlt noch |
-| 10 | **Schmales Fenster:** Seitenleisten früher einklappen | ⏳ offen | klein | letzter offener Punkt aus dem Review |
 | 11 | **Blöcke in WSL** | ⏳ offen | mittel | dort meldet die Shell noch nichts |
 | 12 | **Tabs in der Windows-Titelleiste** | ⏳ offen | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
 | ? | **Gimbal-Roboter einbauen** | ❓ deine Entscheidung | mittel | zeigt Builds, Erfolg und Fehler an |
@@ -37,8 +35,11 @@ Zuletzt aktualisiert am 17.12.2026
 | 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | ✅ fertig | `155cb95` |
 | 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ✅ fertig | `155cb95` |
 | 7 | Tests, Doku-Bilder, Paket, Commit und Push | ✅ fertig | `155cb95` |
+| 10 | Reste aus dem Review: kurzer Prompt, beschriftete Run-Knöpfe, Seitenleisten machen früher Platz | ✅ fertig | `b0c1d7a` |
+| 8 | Offene Tabs je Projekt nach dem Neustart wiederherstellen | ✅ fertig | siehe Protokoll |
+| 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | siehe Protokoll |
 
-**Prüfstand:** Die volle Testsuite mit allen Sprachservern lief mit 184 Tests ohne Fehler und ohne übersprungene. Nach den letzten kleinen Korrekturen liefen noch einmal die 151 Tests ohne Sprachserver, ebenfalls fehlerfrei. PMD, CPD und SpotBugs melden nichts. Das Paket `dist\Gimbal` startet. Der komplette Offline-Test vom USB-Stick wurde nach dem Umbau nicht wiederholt.
+**Prüfstand:** Die volle Testsuite mit allen Sprachservern läuft mit 189 Tests ohne Fehler und ohne übersprungene. PMD, CPD und SpotBugs melden nichts. Der komplette Offline-Test vom USB-Stick wurde nach dem Umbau nicht wiederholt.
 
 ### Vorher und nachher
 
@@ -82,14 +83,14 @@ Grundlage: alle Ansichten aus der automatischen UI-Tour (45 Bilder, dunkles und 
 | Problem | Wo | Gewicht | Gelöst |
 |---|---|---|---|
 | **Kein eigenes Gesicht.** Icon-Leiste links, Explorer, Tabs oben, Panel rechts, graue Flächen, blaue Linie: Aufbau und Optik von VS Code. | überall | hoch | ✅ 6a, 6b |
-| **Das Terminal, der Kern, ist das unscheinbarste Element.** Befehle und Ausgaben laufen ineinander, Erfolg oder Fehler sieht man nicht, der lange Prompt bricht um. | Terminal | hoch | ✅ 6c |
+| **Das Terminal, der Kern, ist das unscheinbarste Element.** Befehle und Ausgaben laufen ineinander, Erfolg oder Fehler sieht man nicht, der lange Prompt bricht um. | Terminal | hoch | ✅ 6c, Prompt in 10 |
 | **Run-Leiste sieht aus wie ein weiterer Tab** („Main.java ▷“ direkt neben dem Tab „Main.java“). | Tab-Leiste | hoch | ✅ 6a |
 | **Kontext verstreut:** Statuszeile nur im Editor, Branch im Git-Panel, Projekt oben rechts, Ordner im Explorer. | überall | mittel | ✅ 6a |
 | **Startseite ist ein Wetter-Dashboard.** Große, leere Karten; die Uhr nimmt ein Viertel ein; Projekte stehen ganz unten. Wirkt wie eine Vorlage. | Home | mittel | ✅ 6d |
 | **Gleichnamige Tabs** (zweimal „demo“ oder „src“), im schmalen Fenster „demo-…“. | Tabs | mittel | ✅ 6e |
-| **Symbol-Leisten ohne Text** (6 Mini-Icons im Explorer) und **leere Formulare** (Commit-Knopf ohne Repository). | Panels | mittel | ✅ 6e |
+| **Symbol-Leisten ohne Text** (6 Mini-Icons im Explorer) und **leere Formulare** (Commit-Knopf ohne Repository). | Panels | mittel | ✅ 6e, 10. Die Aktionen an den Blöcken bleiben Symbole mit Text unter der Maus, sonst verdecken sie die Ausgabe. |
 | **Helle Themes:** beige auf beige, zu wenig Tiefe. | Paper, Daylight | niedrig | ✅ 6e |
-| **Schmales Fenster:** die Seitenleisten bleiben, der Inhalt wird winzig. | Layout | niedrig | ⏳ Schritt 10 |
+| **Schmales Fenster:** die Seitenleisten bleiben, der Inhalt wird winzig. | Layout | niedrig | ✅ 10 |
 
 ## 4. Konkurrenzvergleich
 
@@ -165,3 +166,10 @@ Optisch:
   - Der Explorer hat drei Knöpfe statt sechs; der Rest steht mit Text in einem Menü.
   - Paper und Daylight: Der Inhalt ist heller als der Rahmen, damit nicht mehr Beige auf Beige liegt.
 - **17.12.2026, Nachtrag:** Diese Datei überarbeitet. Konkurrenzvergleich nachgeprüft und korrigiert, Vorher/Nachher-Bilder ergänzt, offene Entscheidungen eingetragen.
+- **17.12.2026, 10:** Korrektur: Zwei Punkte aus dem Review hatte ich zu früh abgehakt, sie waren nur teilweise gelöst. Jetzt fertig:
+  - Lange Pfade werden im Prompt vorn gekürzt, damit er mit den Git-Infos in eine Zeile passt (PowerShell und Git Bash).
+  - Run, Build und Test sind beschriftet, solange die Leiste breit genug ist.
+  - Die Seitenleisten weichen, sobald dem Inhalt weniger als 600 statt 420 Pixel bleiben. Dabei behoben: Eine Leiste konnte offen bleiben, wenn das Fenster während ihrer Animation schmal wurde.
+- **17.12.2026, 8:** Dateien und Terminals sind nach dem Neustart wieder offen, jeweils in ihrem Space. Shells und Sprachserver starten erst, wenn man den Tab ansieht, damit der Start schnell bleibt. Die Liste wird laufend gespeichert und übersteht auch einen Absturz.
+- **17.12.2026, 13:** Neues Icon: der Kopf des Gimbal-Roboters mit `>_` als Gesicht, flach gezeichnet. Das alte (dünne Ringe auf dunklem Verlauf) war klein nicht lesbar. Verglichen habe ich fünf Entwürfe in allen Größen auf heller und dunkler Taskleiste. Gezeichnet wird es von `scripts/icon/GimbalIcon.java`, jede Größe eigens.
+- **17.12.2026, behoben:** Lag im Benutzer- oder Temp-Ordner eine vergessene `package.json`, hielt der Sprachserver den ganzen Ordner für das Projekt und fragte dafür nach Vertrauen. Solche Ordner gelten jetzt nie als Projekt.

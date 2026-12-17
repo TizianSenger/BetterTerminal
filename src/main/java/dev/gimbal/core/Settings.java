@@ -165,5 +165,7 @@ public class Settings {
         public double height = 840;
         public boolean maximized = false;
         public boolean openHomeOnStart = true;
+        /** Offene Dateien und Terminals beim naechsten Start wieder oeffnen. */
+        public boolean restoreTabs = true;
     }
 }

@@ -25,6 +25,8 @@ import dev.gimbal.settings.SettingsTab;
 import dev.gimbal.terminal.RunResult;
 import dev.gimbal.terminal.ShellProfile;
 import dev.gimbal.terminal.TerminalTab;
+import dev.gimbal.viewer.MediaTab;
+import javafx.animation.PauseTransition;
 import javafx.application.HostServices;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -52,11 +54,13 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -92,6 +96,9 @@ public final class MainWindow extends StackPane implements Workspace {
     private final SplitPane split = new SplitPane();
     /** Zuletzt benutzte Tabs zuerst; daraus fuellt sich eine Haelfte, die frei wird. */
     private final Deque<GimbalTab> recent = new ArrayDeque<>();
+    /** Merkt sich offene Tabs laufend, damit sie auch einen Absturz ueberstehen. */
+    private final PauseTransition saveTabs = new PauseTransition(Duration.seconds(1));
+    private boolean rememberTabs;
     private int focused;
     private boolean splitOn;
     /** Wo in jeder Haelfte zuletzt der Fokus stand. */
@@ -189,8 +196,14 @@ public final class MainWindow extends StackPane implements Workspace {
                 }
             }
             refreshSpaces();
+            saveTabsSoon();
+        });
+        saveTabs.setOnFinished(e -> {
+            SavedTabs now = openTabs();
+            Async.run(() -> now.save(app.dirs.tabsFile()));
         });
         directory.addListener((o, before, now) -> {
+            saveTabsSoon();
             runner.refresh(now);
             horizon.show(active.get(), now);
         });
@@ -585,8 +598,66 @@ public final class MainWindow extends StackPane implements Workspace {
             toast("The start folder in the settings is invalid.", Tone.WARNING);
         }
         showDirectory(dir);
-        if (app.prefs().window.openHomeOnStart) openTab(new HomeTab(app));
-        else openTerminal(null, dir);
+        GimbalTab last = app.prefs().window.restoreTabs ? restoreTabs() : null;
+        if (app.prefs().window.openHomeOnStart) {
+            GimbalTab home = new HomeTab(app);
+            tabs.add(0, home);
+            active.set(home);
+        } else if (last != null) {
+            active.set(last);
+        } else {
+            openTerminal(null, dir);
+        }
+        rememberTabs = true;
+        saveTabsSoon();
+    }
+
+    /** Oeffnet die Tabs vom letzten Mal, ohne sie zu zeigen. @return der zuletzt aktive, null = keiner */
+    private GimbalTab restoreTabs() {
+        SavedTabs saved = SavedTabs.load(app.dirs.tabsFile());
+        GimbalTab last = null;
+        for (int i = 0; i < saved.tabs().size(); i++) {
+            GimbalTab tab = restore(saved.tabs().get(i));
+            if (tab == null) continue;
+            tabs.add(tab);
+            recent.addLast(tab);
+            if (last == null || i == saved.active()) last = tab;
+        }
+        if (last != null) {
+            recent.remove(last);
+            recent.addFirst(last);
+        }
+        return last;
+    }
+
+    /** Null, wenn es den Ort nicht mehr gibt. */
+    private GimbalTab restore(SavedTabs.Entry e) {
+        try {
+            Path path = Path.of(e.path());
+            if (!e.shell().isEmpty()) return Files.isDirectory(path) ? createTerminal(app.shells.resolve(e.shell()), path) : null;
+            return Files.isRegularFile(path) ? createFileTab(path) : null;
+        } catch (InvalidPathException x) {
+            return null;
+        }
+    }
+
+    private void saveTabsSoon() {
+        if (rememberTabs) saveTabs.playFromStart();
+    }
+
+    private SavedTabs openTabs() {
+        List<SavedTabs.Entry> entries = new ArrayList<>();
+        int current = -1;
+        for (GimbalTab t : tabs) {
+            SavedTabs.Entry entry = null;
+            if (t instanceof TerminalTab x) entry = new SavedTabs.Entry(x.directory().map(Path::toString).orElse(""), x.profile().id());
+            // Musik und Video wuerden beim Start von selbst losspielen
+            else if (t instanceof FileTab f && !(t instanceof MediaTab)) entry = new SavedTabs.Entry(f.file().toString(), "");
+            if (entry == null) continue;
+            if (t == active.get()) current = entries.size();
+            entries.add(entry);
+        }
+        return new SavedTabs(entries, current);
     }
 
     private void switchTab(GimbalTab now) {
@@ -944,6 +1015,9 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     public void shutdown() {
+        saveTabs.stop();
+        if (rememberTabs) openTabs().save(app.dirs.tabsFile());
+        rememberTabs = false;
         List.copyOf(tabs).forEach(GimbalTab::dispose);
     }
 
@@ -1013,15 +1087,18 @@ public final class MainWindow extends StackPane implements Workspace {
         }
         GimbalTab tab = tabs.stream().filter(t -> ("file:" + file).equals(t.key())).findFirst().orElse(null);
         if (tab == null) {
-            // Der zuletzt angemeldete passende Oeffner gewinnt, so koennen Erweiterungen eingebaute ersetzen.
-            FileOpener opener = app.fileOpeners.stream().filter(o -> o.accepts().test(file))
-                    .reduce((a, b) -> b).orElseThrow();
-            tab = opener.open().apply(app, file);
+            tab = createFileTab(file);
         }
         if (tab == null) return null;
         app.recentFiles.visit(file);
         openTab(tab);
         return tab;
+    }
+
+    /** Der zuletzt angemeldete passende Oeffner gewinnt, so koennen Erweiterungen eingebaute ersetzen. */
+    private GimbalTab createFileTab(Path file) {
+        FileOpener opener = app.fileOpeners.stream().filter(o -> o.accepts().test(file)).reduce((a, b) -> b).orElseThrow();
+        return opener.open().apply(app, file);
     }
 
     private void openExternally(Path file) {

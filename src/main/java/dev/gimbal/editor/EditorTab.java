@@ -72,6 +72,7 @@ public final class EditorTab extends FileTab {
     private final Runnable unsubscribe;
 
     private TextFile source;
+    private boolean seen;
     private int pendingLine;
     private int pendingColumn;
     private int pendingLength;
@@ -182,7 +183,7 @@ public final class EditorTab extends FileTab {
             encoding.setText(t.charset().displayName() + " · " + (t.crlf() ? "CRLF" : "LF"));
             updateModified();
             updatePosition();
-            intelligence.loaded();
+            intelligence.loaded(seen);
             if (pendingLine > 0) select(pendingLine, pendingColumn, pendingLength);
             else if (caret == 0) area.showParagraphAtTop(0); // sonst bleibt die Ansicht am Textende stehen
         }, t -> {
@@ -483,6 +484,7 @@ public final class EditorTab extends FileTab {
 
     @Override
     public void onShown() {
+        seen = true;
         reloadIfChanged();
         intelligence.connect(); // vielleicht wurde inzwischen ein Sprachserver installiert
         area.requestFocus();

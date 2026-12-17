@@ -63,6 +63,8 @@ public final class TerminalTab extends GimbalTab {
         this.app = app;
         this.profile = profile;
         this.startDirectory = directory;
+        // Schon vor dem Start der Shell, denn wiederhergestellte Terminals starten sie erst beim Ansehen
+        if (profile.integrated() && directory != null) titleProperty().set(Texts.name(directory));
         view = new TerminalView(app.prefs(), app.themes.current());
         searchBar = buildSearch();
         root = new StackPane(view, searchBar);

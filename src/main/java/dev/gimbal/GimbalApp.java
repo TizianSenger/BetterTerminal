@@ -57,7 +57,7 @@ public class GimbalApp extends Application {
         });
 
         stage.setTitle("Gimbal");
-        for (int size : new int[]{32, 256}) {
+        for (int size : new int[]{16, 24, 32, 48, 64, 256}) {
             stage.getIcons().add(new Image(GimbalApp.class.getResourceAsStream("/dev/gimbal/icon/gimbal-" + size + ".png")));
         }
         stage.setMinWidth(480);
