@@ -8,4 +8,9 @@
   <Match><Class name="dev.gimbal.lsp.Programs"/><Bug pattern="ENV_USE_PROPERTY_INSTEAD_OF_ENV"/></Match>
   <!-- Geschlossene Dateien werden nur geschrieben, das neu gelesene Ergebnis braucht niemand. -->
   <Match><Class name="dev.gimbal.editor.WorkspaceEdits"/><Bug pattern="RV_RETURN_VALUE_IGNORED_INFERRED"/></Match>
+  <!-- Zeichnet immer nur in einem Thread gleichzeitig; die Uebergabe laeuft ueber Executor und Oberflaechen-Thread -->
+  <Match>
+    <Class name="dev.gimbal.companion.FigureRenderer"/>
+    <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE,AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+  </Match>
 </FindBugsFilter>

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.logging.Level;
@@ -109,6 +110,11 @@ public final class SettingsStore {
         if (s.home.todos == null) s.home.todos = d.home.todos;
         if (s.home.projectHues == null) s.home.projectHues = d.home.projectHues;
         if (s.home.tiles != null) s.home.tiles.removeIf(t -> t == null || t.id == null);
+        if (s.companion == null) s.companion = d.companion;
+        if (s.companion.color == null) s.companion.color = d.companion.color;
+        s.companion.size = (int) clamp(s.companion.size, 80, 420);
+        if (s.companion.sizes == null) s.companion.sizes = d.companion.sizes;
+        s.companion.sizes.values().removeIf(Objects::isNull);
         if (s.keybindings == null) s.keybindings = d.keybindings;
         return s;
     }

@@ -27,6 +27,7 @@ public class Settings {
     public Weather weather = new Weather();
     public Window window = new Window();
     public Home home = new Home();
+    public Companion companion = new Companion();
     /** Befehls-ID -> Tastenkombination (JavaFX-Schreibweise). Nur Abweichungen vom Standard. */
     public Map<String, String> keybindings = new LinkedHashMap<>();
 
@@ -157,6 +158,24 @@ public class Settings {
         public Todo(String text) {
             this.text = text;
         }
+    }
+
+    /** Der Roboter auf dem Desktop. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Companion {
+        public boolean enabled = false;
+        /** #rrggbb oder "theme" fuer die Akzentfarbe des Themes. */
+        public String color = "#ff5a26";
+        public int size = 200;
+        /** Monitor -> eigene Groesse; sonst gilt size. */
+        public Map<String, Integer> sizes = new HashMap<>();
+        public boolean strolls = true;
+        public boolean talks = true;
+        public boolean headphones = true;
+        public boolean hideInFullScreen = true;
+        /** Letzter Platz auf dem Desktop; null = noch keiner. */
+        public Integer x;
+        public Integer y;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

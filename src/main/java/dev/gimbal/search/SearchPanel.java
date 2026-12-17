@@ -48,6 +48,7 @@ public final class SearchPanel extends BorderPane {
     private final Label rootLabel = Ui.label("", "muted", "small");
     private final ListView<Object> results = new ListView<>();
     private final PauseTransition delay = new PauseTransition(Duration.millis(250));
+    private final PauseTransition searchOver = new PauseTransition(Duration.seconds(4));
     private final AtomicLong generation = new AtomicLong();
     private final Set<Path> collapsed = new HashSet<>();
     private List<FileHits> found = List.of();
@@ -91,6 +92,7 @@ public final class SearchPanel extends BorderPane {
         setCenter(results);
 
         delay.setOnFinished(e -> searchNow());
+        searchOver.setOnFinished(e -> app.work.tell(l -> l.searching(false)));
         for (TextField f : new TextField[]{query, include, exclude}) {
             f.textProperty().addListener((o, a, b) -> delay.playFromStart());
             f.setOnKeyPressed(e -> {
@@ -143,6 +145,8 @@ public final class SearchPanel extends BorderPane {
             return;
         }
         status.setText("Searching …");
+        app.work.tell(l -> l.searching(true));
+        searchOver.playFromStart();
         Path base = root;
         Async.run(() -> ProjectSearch.run(base, q, () -> generation.get() != run), r -> {
             if (generation.get() != run) return;

@@ -61,6 +61,7 @@ public final class TerminalSession {
     private int inputColumn = -1;
     /** Befehl, den Gimbal selbst abgeschickt hat; leer, wenn getippt wurde. */
     private String submitted = "";
+    private String submitting = "";
     private Consumer<CommandResult> onCommandFinished = r -> {};
     private Runnable onPrompt = () -> {};
     private Runnable onCommandStarted = () -> {};
@@ -189,7 +190,7 @@ public final class TerminalSession {
     private void markCommandStarted() {
         if (!atPrompt) return;
         atPrompt = false;
-        submitted = "";
+        submitted = submitting;
         commandStart = System.nanoTime();
         onCommandStarted.run();
         running.set(true);
@@ -211,8 +212,9 @@ public final class TerminalSession {
         // Kurz warten, sonst liest die Konsole Esc + erstes Zeichen als Alt-Kombination.
         PauseTransition gap = new PauseTransition(javafx.util.Duration.millis(60));
         gap.setOnFinished(e -> {
+            submitting = command.strip();
             send(command + "\r");
-            submitted = command.strip();
+            submitting = "";
         });
         gap.play();
         return true;

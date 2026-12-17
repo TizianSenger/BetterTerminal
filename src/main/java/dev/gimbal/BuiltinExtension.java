@@ -1,5 +1,6 @@
 package dev.gimbal;
 
+import dev.gimbal.companion.CompanionPage;
 import dev.gimbal.core.AppCommand;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.FileOpener;
@@ -34,6 +35,7 @@ public final class BuiltinExtension implements GimbalExtension {
         app.settingsPages.add(new SettingsPage("editor", "Editor", "fth-code", Pages::editor));
         app.settingsPages.add(new SettingsPage("git", "Git", "fth-git-branch", Pages::git));
         app.settingsPages.add(new SettingsPage("weather", "Weather", "fth-sun", Pages::weather));
+        app.settingsPages.add(new SettingsPage("companion", "Companion", "fth-smile", CompanionPage::create));
         app.settingsPages.add(new SettingsPage("keys", "Shortcuts", "fth-command", Pages::keys));
 
         for (ShellProfile p : app.shells.all()) {

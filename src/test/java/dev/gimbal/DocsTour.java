@@ -143,6 +143,7 @@ public final class DocsTour extends Tour {
             app.commands.run("settings.open");
             ((dev.gimbal.settings.SettingsTab) window.activeTabProperty().get()).select("Shortcuts");
         });
+        step(3, "companion", () -> ((dev.gimbal.settings.SettingsTab) window.activeTabProperty().get()).select("Companion"));
         step(4, "startseite", () -> {
             for (String[] p : new String[][]{{"blog", "package.json", "{}"}, {"wetter-api", "go.mod", "module wetter"}}) {
                 write(repo.resolveSibling(p[0]).resolve(p[1]), p[2]);

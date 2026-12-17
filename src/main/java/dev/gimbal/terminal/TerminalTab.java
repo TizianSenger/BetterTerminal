@@ -4,6 +4,7 @@ import dev.gimbal.core.Texts;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Settings;
 import dev.gimbal.ext.AppContext;
+import dev.gimbal.ext.WorkEvents;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.terminal.CommandBlocks.Block;
 import dev.gimbal.ui.GimbalTab;
@@ -132,7 +133,8 @@ public final class TerminalTab extends GimbalTab {
             session.runningProperty().addListener((o, a, r) -> busyProperty().set(r));
             session.setOnCommandStarted(() -> {
                 commandMark = view.mark();
-                view.commandStarted();
+                WorkEvents.Task task = CommandInsight.taskOf(view.commandStarted());
+                app.work.tell(l -> l.started(task));
             });
             session.setOnCommandFinished(this::commandFinished);
             session.setOnPrompt(() -> {
@@ -165,11 +167,28 @@ public final class TerminalTab extends GimbalTab {
         collectErrors(r, command);
         int limit = app.prefs().terminal.notifyAfterSeconds;
         boolean away = !visible || root.getScene() == null || !root.getScene().getWindow().isFocused();
+        tellFinished(r, command, away && limit > 0 && r.duration().toSeconds() >= limit);
         if (limit <= 0 || !away || r.duration().toSeconds() < limit) return;
         String time = r.duration().toMinutes() > 0
                 ? r.duration().toMinutes() + " min " + r.duration().toSecondsPart() + " s" : r.duration().toSeconds() + " s";
         app.workspace().toast(titleProperty().get() + ": command " + (r.exitCode() == 0 ? "finished" : "failed")
                 + " after " + time, r.exitCode() == 0 ? Tone.SUCCESS : Tone.WARNING);
+    }
+
+    private void tellFinished(TerminalSession.CommandResult r, String command, boolean away) {
+        WorkEvents.Task task = CommandInsight.taskOf(command);
+        Optional<CommandInsight.Tests> tests = task == WorkEvents.Task.TEST
+                ? CommandInsight.tests(view.linesSince(commandMark, 20_000)) : Optional.empty();
+        CommandBlocks.State state = CommandBlocks.stateOf(r.exitCode(), profile.kind() != ShellProfile.Kind.CMD);
+        boolean known = state == CommandBlocks.State.OK || state == CommandBlocks.State.FAILED;
+        WorkEvents.Finished done = new WorkEvents.Finished(task, command, state == CommandBlocks.State.OK, known, r.duration().toMillis(),
+                tests.map(CommandInsight.Tests::passed).orElse(-1), tests.map(CommandInsight.Tests::failed).orElse(-1), away,
+                () -> app.workspace().bringToFront(this));
+        app.work.tell(l -> l.finished(done));
+        if (!done.success()) return;
+        String git = CommandInsight.gitAction(command);
+        if ("commit".equals(git)) app.work.tell(WorkEvents.Listener::committed);
+        if ("push".equals(git)) app.work.tell(WorkEvents.Listener::pushed);
     }
 
     /** Fehlerstellen aus der Ausgabe fuer die Liste "Letzter Lauf". cmd kennt keinen Exit-Code, dort zaehlt nur der Fund. */

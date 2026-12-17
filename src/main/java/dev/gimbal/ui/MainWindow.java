@@ -11,6 +11,7 @@ import dev.gimbal.editor.ProblemsPanel;
 import dev.gimbal.editor.WorkspaceEdits;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.FileOpener;
+import dev.gimbal.ext.WorkEvents;
 import dev.gimbal.ext.Workspace;
 import dev.gimbal.files.FileExplorer;
 import dev.gimbal.files.FileTypes;
@@ -54,6 +55,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.nio.file.Files;
@@ -209,6 +211,8 @@ public final class MainWindow extends StackPane implements Workspace {
         });
         app.git.statusProperty().addListener((o, before, now) -> {
             horizon.show(active.get(), directory.get());
+            boolean conflict = now != null && !now.conflicts().isEmpty();
+            if (conflict != (before != null && !before.conflicts().isEmpty())) app.work.tell(l -> l.conflict(conflict));
             // Ein frisch angelegtes Repository ist ein neuer Space
             if (now != null && !spaces.all(tabs).contains(now.root())) {
                 tabs.forEach(spaces::assign);
@@ -465,6 +469,9 @@ public final class MainWindow extends StackPane implements Workspace {
         add("file.run", "Run current file", "fth-play", "F5", () -> editor(EditorTab::run));
         add("home.open", "Home", "fth-home", "Ctrl+Shift+H", () -> openTab(new HomeTab(app)));
         add("settings.open", "Settings", "fth-settings", "Ctrl+Comma", () -> openTab(new SettingsTab(app)));
+        add("companion.toggle", "Companion: show or hide", "fth-smile", "",
+                () -> app.settings.update(s -> s.companion.enabled = !s.companion.enabled));
+        add("companion.settings", "Companion: settings", "fth-sliders", "", () -> openSettings("Companion"));
         add("explorer.toggle", "Toggle explorer", "fth-sidebar", "Ctrl+Shift+E", () -> showLeft(Left.EXPLORER, true));
         add("git.panel", "Toggle Git panel", "fth-git-branch", "Ctrl+Shift+G", this::toggleGit);
         add("git.branch", "Git: switch branch", "fth-git-merge", "Ctrl+Shift+B", () -> {
@@ -545,6 +552,7 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     private void onShortcut(KeyEvent e) {
+        app.work.tell(WorkEvents.Listener::typed);
         if (palette.isVisible()) return;
         Node focus = getScene().getFocusOwner();
         // In den Einstellungen wird gerade ein neues Kuerzel aufgenommen
@@ -569,6 +577,11 @@ public final class MainWindow extends StackPane implements Workspace {
             if (n == parent) return true;
         }
         return false;
+    }
+
+    private void openSettings(String page) {
+        openTab(new SettingsTab(app));
+        if (active.get() instanceof SettingsTab t) t.select(page);
     }
 
     private void openPalette(String placeholder, Function<String, List<PaletteItem>> provider) {
@@ -939,6 +952,16 @@ public final class MainWindow extends StackPane implements Workspace {
         }
         tabs.add(active.get() == null ? tabs.size() : tabs.indexOf(active.get()) + 1, tab);
         active.set(tab);
+    }
+
+    @Override
+    public void bringToFront(GimbalTab tab) {
+        if (getScene().getWindow() instanceof Stage stage) {
+            stage.setIconified(false);
+            stage.toFront();
+            stage.requestFocus();
+        }
+        if (tab != null && tabs.contains(tab)) active.set(tab);
     }
 
     /** Zeigt den Tab, ohne der Arbeit den Fokus zu nehmen: bei geteilter Ansicht in der anderen Haelfte. */

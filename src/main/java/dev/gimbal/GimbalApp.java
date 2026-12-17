@@ -1,5 +1,6 @@
 package dev.gimbal;
 
+import dev.gimbal.companion.Companion;
 import dev.gimbal.core.AppDirs;
 import dev.gimbal.core.Http;
 import dev.gimbal.core.Settings;
@@ -28,6 +29,7 @@ public class GimbalApp extends Application {
 
     protected AppContext app;
     protected MainWindow window;
+    Companion companion;
 
     @Override
     public void start(Stage stage) {
@@ -73,6 +75,7 @@ public class GimbalApp extends Application {
         NativeWindow.applyTheme(stage, app.themes.current());
         app.git.start();
         window.openInitialTabs();
+        companion = new Companion(app);
     }
 
     private void loadExtensions() {
@@ -97,6 +100,7 @@ public class GimbalApp extends Application {
     @Override
     @SuppressWarnings("PMD.DoNotTerminateVM") // bewusst: haengende Hintergrundarbeit darf das Beenden nicht blockieren
     public void stop() {
+        companion.stop();
         app.git.stop();
         app.history.save();
         app.recentFiles.save();

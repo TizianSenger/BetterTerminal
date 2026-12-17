@@ -17,6 +17,7 @@ Die Oberfläche ist englisch. Diese Anleitung nennt Schaltflächen, Menüs und T
 | [Starten, bauen, testen](ausfuehren.md) | Projekte mit einem Klick starten, bauen und testen |
 | [Sprachen](sprachen.md) | Was für welche Programmiersprache geht |
 | [Dateien ansehen](dateien.md) | Explorer, Markdown, PDF, Bilder, Video |
+| [Companion](companion.md) | Der Roboter auf dem Desktop |
 | [Startseite](startseite.md) | Widgets anordnen |
 | [Einstellungen und Tastenkürzel](einstellungen.md) | Aussehen, alle Kürzel, Ablageorte |
 | [Offline und Firmennetz](offline-und-firmennetz.md) | USB-Stick, eigenes JDK, Zertifikate, Proxy |

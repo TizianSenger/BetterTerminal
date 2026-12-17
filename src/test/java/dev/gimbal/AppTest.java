@@ -313,12 +313,20 @@ class AppTest {
             app.settings.update(s -> s.files.explorerVisible = true);
             window.navigateTo(deep);
         });
-        Fx.await("aktueller Ordner in der Pfadleiste sichtbar", 5, () -> {
-            Node bar = window.lookup(".crumb-scroll");
-            return bar != null && bar.lookupAll(".button").stream().anyMatch(n -> "ziel".equals(((javafx.scene.control.Labeled) n).getText())
-                    && n.localToScene(n.getLayoutBounds()).getMaxX() <= bar.localToScene(bar.getLayoutBounds()).getMaxX() + 1
-                    && n.localToScene(n.getLayoutBounds()).getMinX() >= bar.localToScene(bar.getLayoutBounds()).getMinX());
-        });
+        Fx.await("aktueller Ordner in der Pfadleiste sichtbar", 5, AppTest::lastCrumbVisible);
+        Fx.run(() -> app.commands.run("search.project"));
+        Thread.sleep(200);
+        Fx.run(() -> app.commands.run("explorer.toggle"));
+        Fx.await("auch nach der Suche", 5, AppTest::lastCrumbVisible);
+        Thread.sleep(300);
+        Fx.run(() -> assertTrue(lastCrumbVisible(), "und es bleibt so"));
+    }
+
+    private static boolean lastCrumbVisible() {
+        Node bar = window.lookup(".crumb-scroll");
+        return bar != null && bar.lookupAll(".button").stream().anyMatch(n -> "ziel".equals(((javafx.scene.control.Labeled) n).getText())
+                && n.localToScene(n.getLayoutBounds()).getMaxX() <= bar.localToScene(bar.getLayoutBounds()).getMaxX() + 1
+                && n.localToScene(n.getLayoutBounds()).getMinX() >= bar.localToScene(bar.getLayoutBounds()).getMinX());
     }
 
     @Test

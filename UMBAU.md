@@ -8,7 +8,7 @@ Zuletzt aktualisiert am 17.12.2026
 
 ## 1. Plan und Stand
 
-**Gerade in Arbeit:** nichts. Der Umbau samt Nacharbeiten (Schritte 1 bis 8, 10 und 13) ist fertig und gepusht.
+**Gerade in Arbeit:** nichts. Der Umbau samt Nacharbeiten (Schritte 1 bis 8, 10, 13 und 14) ist fertig und gepusht.
 **Ich warte auf:** deine nächste Aufgabe und die Entscheidung zum Roboter-Ordner (Abschnitt 6).
 
 ### Als Nächstes
@@ -18,7 +18,6 @@ Zuletzt aktualisiert am 17.12.2026
 | 9 | **Kacheln aussagekräftiger:** letzter Lauf fehlgeschlagen, Branch | ⏳ offen | klein | war im Konzept vorgesehen, fehlt noch |
 | 11 | **Blöcke in WSL** | ⏳ offen | mittel | dort meldet die Shell noch nichts |
 | 12 | **Tabs in der Windows-Titelleiste** | ⏳ offen | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
-| ? | **Gimbal-Roboter einbauen** | ❓ deine Entscheidung | mittel | zeigt Builds, Erfolg und Fehler an |
 
 ### Erledigt
 
@@ -36,10 +35,11 @@ Zuletzt aktualisiert am 17.12.2026
 | 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ✅ fertig | `155cb95` |
 | 7 | Tests, Doku-Bilder, Paket, Commit und Push | ✅ fertig | `155cb95` |
 | 10 | Reste aus dem Review: kurzer Prompt, beschriftete Run-Knöpfe, Seitenleisten machen früher Platz | ✅ fertig | `b0c1d7a` |
-| 8 | Offene Tabs je Projekt nach dem Neustart wiederherstellen | ✅ fertig | siehe Protokoll |
-| 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | siehe Protokoll |
+| 8 | Offene Tabs je Projekt nach dem Neustart wiederherstellen | ✅ fertig | `160538e` |
+| 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | `160538e` |
+| 14 | **Companion:** der Roboter lebt auf dem Desktop und spiegelt die Arbeit | ✅ fertig | siehe Protokoll |
 
-**Prüfstand:** Die volle Testsuite mit allen Sprachservern läuft mit 189 Tests ohne Fehler und ohne übersprungene. PMD, CPD und SpotBugs melden nichts. Der komplette Offline-Test vom USB-Stick wurde nach dem Umbau nicht wiederholt.
+**Prüfstand:** Die volle Testsuite mit allen Sprachservern läuft mit 200 Tests ohne Fehler und ohne übersprungene. PMD, CPD und SpotBugs melden nichts. Der komplette Offline-Test vom USB-Stick wurde nach dem Umbau nicht wiederholt.
 
 ### Vorher und nachher
 
@@ -142,11 +142,10 @@ Optisch:
 - Startseite, Einstellungen und andere Tabs ohne Ordner gelten in allen Spaces.
 - Der Temp-Ordner gilt nie als Projekt, genau wie der Benutzerordner.
 
-**Noch zu entscheiden: der Gimbal-Roboter**
+**Noch zu entscheiden: der Ordner mit dem 3D-Modell**
 
 - Der Ordner `gimbalModel3d/` (291 Dateien, rund 48 MB) ist versehentlich mit Commit `155cb95` auf GitHub gelandet. Bleibt er dort, oder soll er wieder raus? Bei einem normalen Commit bleibt er in der Git-Historie sichtbar.
 - Die 40 Bilder der Build-Animation fehlen auf GitHub, weil `.gitignore` jeden Ordner namens `build` ausschließt. Lokal sind sie da.
-- Idee: den Roboter in Gimbal einbauen. Er könnte bei Builds mitlaufen und Erfolg oder Fehler anzeigen.
 
 ## 7. Protokoll
 
@@ -173,3 +172,4 @@ Optisch:
 - **17.12.2026, 8:** Dateien und Terminals sind nach dem Neustart wieder offen, jeweils in ihrem Space. Shells und Sprachserver starten erst, wenn man den Tab ansieht, damit der Start schnell bleibt. Die Liste wird laufend gespeichert und übersteht auch einen Absturz.
 - **17.12.2026, 13:** Neues Icon: der Kopf des Gimbal-Roboters mit `>_` als Gesicht, flach gezeichnet. Das alte (dünne Ringe auf dunklem Verlauf) war klein nicht lesbar. Verglichen habe ich fünf Entwürfe in allen Größen auf heller und dunkler Taskleiste. Gezeichnet wird es von `scripts/icon/GimbalIcon.java`, jede Größe eigens.
 - **17.12.2026, behoben:** Lag im Benutzer- oder Temp-Ordner eine vergessene `package.json`, hielt der Sprachserver den ganzen Ordner für das Projekt und fragte dafür nach Vertrauen. Solche Ordner gelten jetzt nie als Projekt.
+- **17.12.2026, 14:** Companion eingebaut, auf Basis von `gimbalModel3d/gimbal2`. Er reagiert auf Builds, Tests, Befehle, Commit, Push, Konflikte und Suche, auch wenn man sie selbst ins Terminal tippt. Bei Musik setzt er Kopfhörer auf. Farbe, Verhalten und Größe stehen unter Settings → Companion, die Größe für jeden Monitor einzeln. Ab Werk ist er aus. Einzelheiten in [docs/companion.md](docs/companion.md).

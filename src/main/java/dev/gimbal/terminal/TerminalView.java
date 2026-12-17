@@ -361,8 +361,8 @@ public final class TerminalView extends Region {
 
     // ---------------------------------------------------------------- Befehle als Bloecke
 
-    /** Unmittelbar bevor die Eingabe abgeschickt wird. */
-    void commandStarted() {
+    /** Unmittelbar bevor die Eingabe abgeschickt wird. @return der Befehl, soweit schon zu lesen */
+    String commandStarted() {
         LogicalLine line = logicalLine(mark());
         long start = session.inputRow();
         boolean known = start >= line.firstRow && session.inputColumn() >= 0;
@@ -373,6 +373,8 @@ public final class TerminalView extends Region {
         layer.blocks().started(session.promptRow(), linesAbove(session.promptRow(), line.firstRow), line.firstRow, typed.stripTrailing());
         layer.started();
         select(null);
+        if (!session.submitted().isEmpty()) return session.submitted();
+        return runningOffset >= 0 && runningOffset <= typed.length() ? typed.substring(runningOffset).strip() : "";
     }
 
     /** Zeilen zwischen Beginn des Prompts und Eingabe, am Rand umgebrochene als eine gezaehlt. */

@@ -85,6 +85,10 @@ public final class FileExplorer extends BorderPane {
         crumbScroll.setFitToHeight(true);
         crumbScroll.setMinWidth(0);
         // Der aktuelle Ordner steht am Ende; erst nach dem Layout stimmt die Breite
+        // auch nach dem Wechsel von der Suche zurueck, dabei faellt der ScrollPane an den Anfang
+        sceneProperty().addListener((o, a, scene) -> {
+            if (scene != null) Platform.runLater(() -> Platform.runLater(this::showLastCrumb));
+        });
         crumbs.widthProperty().addListener((o, a, b) -> Platform.runLater(this::showLastCrumb));
         crumbScroll.viewportBoundsProperty().addListener((o, a, b) -> {
             if (Double.compare(a.getWidth(), b.getWidth()) != 0) Platform.runLater(this::showLastCrumb);

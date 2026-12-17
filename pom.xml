@@ -226,6 +226,11 @@
               <targetJdk>21</targetJdk>
               <minimumTokens>45</minimumTokens>
               <printFailingErrors>true</printFailingErrors>
+              <excludes>
+                <!-- Folgen Zeile fuer Zeile der Quelle der 3D-Figur (web/src/bot.js); SpotBugs prueft sie trotzdem -->
+                <exclude>dev/gimbal/companion/FigureRenderer.java</exclude>
+                <exclude>dev/gimbal/companion/FigurePose.java</exclude>
+              </excludes>
               <rulesets>
                 <ruleset>${project.basedir}/scripts/quality/pmd.xml</ruleset>
               </rulesets>

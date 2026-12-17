@@ -392,6 +392,7 @@ public final class Pages {
             new KeyGroup("Git", id -> id.startsWith("git.")),
             new KeyGroup("Terminal", id -> id.startsWith("terminal.") || id.startsWith("shell.")),
             new KeyGroup("Font size", id -> id.startsWith("font.")),
+            new KeyGroup("Companion", id -> id.startsWith("companion.")),
             new KeyGroup("Extensions", id -> true));
 
     public static Node keys(AppContext app) {

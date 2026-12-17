@@ -45,6 +45,9 @@ public final class AppContext {
     /** Liefert den Shells die Git-Infos fuer ihren Prompt. */
     public final PromptServer prompt = new PromptServer(this::gitPrompt);
 
+    /** Was gerade passiert: getippt, gebaut, getestet ... */
+    public final WorkEvents work = new WorkEvents();
+
     /** Letzter fehlgeschlagener oder aus dem Editor gestarteter Befehl, null am Anfang. */
     public final ObjectProperty<RunResult> lastRun = new SimpleObjectProperty<>();
 

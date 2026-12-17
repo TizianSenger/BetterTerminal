@@ -3,6 +3,7 @@ package dev.gimbal.git;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Texts;
 import dev.gimbal.ext.AppContext;
+import dev.gimbal.ext.WorkEvents;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitService.Commit;
 import dev.gimbal.git.GitStatus.Change;
@@ -250,7 +251,10 @@ public final class GitPanel extends BorderPane {
         if (s == null || text.isEmpty() || s.staged().isEmpty()) return;
         act(() -> {
             GitService.commit(s.root(), text);
-            javafx.application.Platform.runLater(message::clear);
+            javafx.application.Platform.runLater(() -> {
+                message.clear();
+                app.work.tell(WorkEvents.Listener::committed);
+            });
         }, "Commit created");
     }
 
@@ -266,7 +270,10 @@ public final class GitPanel extends BorderPane {
 
     public void push() {
         GitStatus s = app.git.status();
-        if (s != null) act(() -> GitService.push(s.root(), s.hasUpstream()), "Pushed");
+        if (s != null) act(() -> {
+            GitService.push(s.root(), s.hasUpstream());
+            javafx.application.Platform.runLater(() -> app.work.tell(WorkEvents.Listener::pushed));
+        }, "Pushed");
     }
 
     private void showBranches() {

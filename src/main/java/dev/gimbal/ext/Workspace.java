@@ -19,6 +19,11 @@ public interface Workspace {
 
     void closeTab(GimbalTab tab);
 
+    /** Holt das Fenster nach vorn und zeigt den Tab; null = nur das Fenster. */
+    default void bringToFront(GimbalTab tab) {
+        if (tab != null) openTab(tab);
+    }
+
     List<GimbalTab> tabs();
 
     ReadOnlyObjectProperty<GimbalTab> activeTabProperty();
