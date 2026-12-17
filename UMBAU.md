@@ -2,7 +2,7 @@
 
 Arbeitsdokument für den Umbau der Oberfläche. Wird nach jedem Schritt aktualisiert.
 
-**Stand: 6a und 6b fertig, 6c (Command Blocks) läuft** · zuletzt aktualisiert am 17.12.2026
+**Stand: 6a, 6b und 6c fertig, 6d (Startseite) läuft** · zuletzt aktualisiert am 17.12.2026
 
 ---
 
@@ -33,9 +33,9 @@ Rahmen aus früheren Wünschen, der weiter gilt:
 | 4 | UI/UX-Review mit Konkurrenzvergleich (Abschnitt 3 und 4) | ✅ fertig | – |
 | 5 | Konzept (Abschnitt 5) | ✅ fertig | – |
 | 6a | Fundament: Theme **Gimbal Ink**, **Horizon-Leiste** unten, Run-Steuerung aus der Tab-Leiste | ✅ fertig | `ca25e44` |
-| 6b | **Spaces:** Tabs automatisch nach Projekt gruppiert, Space-Leiste links statt Icon-Leiste, Explorer/Suche als Umschalter | ✅ fertig | siehe Protokoll |
-| 6c | **Command Blocks:** jeder Befehl im Terminal als Block mit Status, Dauer, Aktionen, Springen | 🔄 läuft | |
-| 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | ⏳ offen | |
+| 6b | **Spaces:** Tabs automatisch nach Projekt gruppiert, Space-Leiste links statt Icon-Leiste, Explorer/Suche als Umschalter | ✅ fertig | `0df7af4` |
+| 6c | **Command Blocks:** jeder Befehl im Terminal als Block mit Status, Dauer, Aktionen, Springen | ✅ fertig | siehe Protokoll |
+| 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | 🔄 läuft | |
 | 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ⏳ offen | |
 | 7 | Tests, Doku-Bilder, Paket, Commit und Push je Teilschritt | laufend | |
 
@@ -104,3 +104,9 @@ Optisch:
 - **17.12.2026:** Review und Konzept fertig.
 - **17.12.2026, 6a:** Gimbal Ink ist neuer Standard (Gimbal Dark wird einmalig umgestellt, bleibt aber wählbar). Die Horizon-Leiste unten zeigt Ort, Branch, Projekttyp mit Run/Build/Test sowie Fehler, Zeile/Spalte, Kodierung und Sprache des Editors. Die Statuszeile im Editor entfällt; die Run-Steuerung steht nicht mehr in der Tab-Leiste.
 - **17.12.2026, 6b:** Spaces. Links steht eine Kachel je Projekt (Repository oder Ordner mit Projektdatei), der Home-Space sammelt den Rest. Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Ein Punkt an der Kachel heißt: dort läuft ein Befehl; ein zweiter: dort liegt Ungespeichertes. `Ctrl+Bild ab/auf` wechselt den Space. Dateien und Suche teilen sich die linke Leiste über einen Umschalter. Ein Klick auf den Branch unten öffnet das Git-Panel. Projektfarben enthalten bewusst kein Rot oder Gelb, weil das Fehler und Warnung bedeutet.
+- **17.12.2026, 6c:** Command Blocks für PowerShell, Git Bash und cmd.
+  - **Rand:** Mint heißt läuft, gedämpftes Grün heißt erfolgreich, Rot heißt fehlgeschlagen, Grau heißt abgebrochen oder unbekannt (cmd meldet keinen Exit-Code).
+  - **Ergebnis rechts:** Dauer ab einer Sekunde, bei Fehlern immer, z. B. `✗ exit 1 · 61 ms`. Kurze erfolgreiche Befehle bleiben ohne Zahl, damit es ruhig bleibt.
+  - **Aktionen unter der Maus:** Fehlerstellen zeigen, wiederholen, Ausgabe kopieren, Befehl kopieren.
+  - **Lange Ausgaben:** Der Befehl bleibt oben stehen; ein Klick springt zu seinem Anfang.
+  - **Tasten:** `Ctrl+↑/↓` von Befehl zu Befehl, `Ctrl+Shift+R` wiederholen, `Ctrl+Shift+Y` Ausgabe kopieren. Abschaltbar unter Settings → Terminal.

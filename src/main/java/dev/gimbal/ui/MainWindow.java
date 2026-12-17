@@ -310,6 +310,11 @@ public final class MainWindow extends StackPane implements Workspace {
         editor(e -> e.command(command));
     }
 
+    private void terminal(String command) {
+        if (active.get() instanceof TerminalTab t) t.command(command);
+        else toast("Open a terminal first.", Tone.INFO);
+    }
+
     private void editor(Consumer<EditorTab> action) {
         if (active.get() instanceof EditorTab e) action.accept(e);
         else toast("Open a file in the editor first.", Tone.INFO);
@@ -481,6 +486,10 @@ public final class MainWindow extends StackPane implements Workspace {
         add("code.previous", "Code: previous problem", "fth-chevrons-up", "Shift+F8", ed, () -> code("previous"));
         add("code.restart", "Code: restart language servers", "fth-refresh-cw", "", () -> app.lsp.restart());
 
+        add("terminal.previous", "Terminal: previous command", "fth-arrow-up", "Ctrl+Up", Scope.TERMINAL, () -> terminal("previous"));
+        add("terminal.next", "Terminal: next command", "fth-arrow-down", "Ctrl+Down", Scope.TERMINAL, () -> terminal("next"));
+        add("terminal.again", "Terminal: run command again", "fth-rotate-ccw", "Ctrl+Shift+R", Scope.TERMINAL, () -> terminal("again"));
+        add("terminal.copyOutput", "Terminal: copy output of command", "fth-clipboard", "Ctrl+Shift+Y", Scope.TERMINAL, () -> terminal("copyOutput"));
         add("terminal.find", "Terminal: find", "fth-search", "Ctrl+Shift+F", Scope.TERMINAL, () -> {
             if (active.get() instanceof TerminalTab t) t.openSearch();
         });

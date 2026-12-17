@@ -5,6 +5,7 @@ import dev.gimbal.core.Async;
 import dev.gimbal.core.Settings;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
+import dev.gimbal.terminal.CommandBlocks.Block;
 import dev.gimbal.ui.GimbalTab;
 import dev.gimbal.ui.Ui;
 import javafx.application.Platform;
@@ -73,6 +74,7 @@ public final class TerminalTab extends GimbalTab {
 
         view.setOnLink(this::openLink);
         view.setOnMenu(this::showMenu);
+        view.setBlockActions(new BlockActions());
         view.setConfirmPaste(text -> app.workspace().confirm("Paste multiple lines",
                 "The text has multiple lines. Each line may run as a command right away.\n\n" + Texts.shorten(text.strip(), 400),
                 "Paste anyway"));
@@ -126,7 +128,10 @@ public final class TerminalTab extends GimbalTab {
             TerminalSession session = view.open(profile, app.prompt.environment(), dir);
             session.cwdProperty().addListener((o, a, p) -> directoryChanged(p));
             session.runningProperty().addListener((o, a, r) -> busyProperty().set(r));
-            session.setOnCommandStarted(() -> commandMark = view.mark());
+            session.setOnCommandStarted(() -> {
+                commandMark = view.mark();
+                view.commandStarted();
+            });
             session.setOnCommandFinished(this::commandFinished);
             session.setOnPrompt(() -> {
                 runFirstCommand();
@@ -154,7 +159,8 @@ public final class TerminalTab extends GimbalTab {
     }
 
     private void commandFinished(TerminalSession.CommandResult r) {
-        collectErrors(r);
+        String command = view.commandFinished(r, profile.kind() != ShellProfile.Kind.CMD).map(Block::command).orElse("");
+        collectErrors(r, command);
         int limit = app.prefs().terminal.notifyAfterSeconds;
         boolean away = !visible || root.getScene() == null || !root.getScene().getWindow().isFocused();
         if (limit <= 0 || !away || r.duration().toSeconds() < limit) return;
@@ -165,7 +171,7 @@ public final class TerminalTab extends GimbalTab {
     }
 
     /** Fehlerstellen aus der Ausgabe fuer die Liste "Letzter Lauf". cmd kennt keinen Exit-Code, dort zaehlt nur der Fund. */
-    private void collectErrors(TerminalSession.CommandResult r) {
+    private void collectErrors(TerminalSession.CommandResult r, String command) {
         boolean editor = fromEditor;
         fromEditor = false;
         boolean unknown = profile.kind() == ShellProfile.Kind.CMD;
@@ -174,7 +180,6 @@ public final class TerminalTab extends GimbalTab {
         Path dir = view.session().cwdProperty().get();
         Async.run(() -> r.exitCode() == 0 && !unknown ? List.<OutputLocations.Location>of() : OutputLocations.find(output, dir), found -> {
             if (found.isEmpty() && !editor) return;
-            String command = output.isEmpty() ? "" : output.get(0).replaceFirst("^.*?[>$] ", "").strip();
             app.lastRun.set(new RunResult(Texts.shorten(command, 120), r.exitCode(), r.duration(), editor, found));
         });
     }
@@ -263,6 +268,52 @@ public final class TerminalTab extends GimbalTab {
         }
     }
 
+    private final class BlockActions implements BlockLayer.Actions {
+        @Override
+        public void again(Block b) {
+            if (!run(shell -> b.command())) app.workspace().toast("The terminal is busy.", Tone.INFO);
+        }
+
+        @Override
+        public void copyCommand(Block b) {
+            Ui.copy(b.command());
+            app.workspace().toast("Command copied", Tone.SUCCESS);
+        }
+
+        @Override
+        public void copyOutput(Block b) {
+            String text = view.outputOf(b);
+            if (text.isEmpty()) {
+                app.workspace().toast("“" + Texts.shorten(b.command(), 40) + "” printed nothing.", Tone.INFO);
+                return;
+            }
+            Ui.copy(text);
+            app.workspace().toast("Output copied, " + Texts.count((int) text.lines().count(), "line", "lines"), Tone.SUCCESS);
+        }
+
+        @Override
+        public void showErrors(Block b) {
+            List<String> output = view.outputOf(b).lines().toList();
+            Path dir = view.session().cwdProperty().get();
+            Async.run(() -> OutputLocations.find(output, dir), found -> {
+                if (found.isEmpty()) app.workspace().toast("No file locations in this output.", Tone.INFO);
+                else app.lastRun.set(new RunResult(Texts.shorten(b.command(), 120), b.exitCode(), b.duration(), true, found));
+            });
+        }
+    }
+
+    /** Fuer Tastenkuerzel: previous, next, again, copyOutput. */
+    public void command(String name) {
+        BlockActions actions = new BlockActions();
+        switch (name) {
+            case "previous" -> view.stepBlock(-1);
+            case "next" -> view.stepBlock(1);
+            case "again" -> view.currentBlock().ifPresent(actions::again);
+            case "copyOutput" -> view.currentBlock().ifPresent(actions::copyOutput);
+            default -> throw new IllegalArgumentException(name);
+        }
+    }
+
     private void showMenu(MouseEvent e) {
         MenuItem copy = Ui.menuItem("Copy", "fth-copy", view::copySelection);
         copy.setDisable(!view.hasSelection());
@@ -273,6 +324,13 @@ public final class TerminalTab extends GimbalTab {
                 Ui.menuItem("Find …", "fth-search", this::openSearch),
                 Ui.menuItem("New terminal here", "fth-plus",
                         () -> app.workspace().openTerminal(profile, directory().orElse(startDirectory))));
+        view.blockAt(e).filter(b -> !b.running()).ifPresent(b -> {
+            BlockActions actions = new BlockActions();
+            menu.getItems().addAll(2, List.of(
+                    new SeparatorMenuItem(),
+                    Ui.menuItem("Run “" + Texts.shorten(b.command(), 30) + "” again", "fth-rotate-ccw", () -> actions.again(b)),
+                    Ui.menuItem("Copy output of this command", "fth-clipboard", () -> actions.copyOutput(b))));
+        });
         menu.show(view, e.getScreenX(), e.getScreenY());
     }
 

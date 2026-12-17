@@ -33,6 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.LongSupplier;
 
 /**
  * Ein laufender Shell-Prozess samt Emulator. Die Properties aendern sich nur auf dem JavaFX-Thread.
@@ -53,6 +54,13 @@ public final class TerminalSession {
     private final ReadOnlyBooleanWrapper running = new ReadOnlyBooleanWrapper(false);
     private boolean atPrompt;
     private long commandStart;
+    /** Absolute Zeile des Cursors, aus Sicht der Ansicht; erst sie kennt den verworfenen Verlauf. */
+    private LongSupplier cursorRow = () -> -1;
+    private long promptRow = -1;
+    private long inputRow = -1;
+    private int inputColumn = -1;
+    /** Befehl, den Gimbal selbst abgeschickt hat; leer, wenn getippt wurde. */
+    private String submitted = "";
     private Consumer<CommandResult> onCommandFinished = r -> {};
     private Runnable onPrompt = () -> {};
     private Runnable onCommandStarted = () -> {};
@@ -123,7 +131,11 @@ public final class TerminalSession {
         if (args.size() < 3 || !"gimbal-prompt".equals(args.get(0))) return;
         int exit = parseInt(args.get(1));
         String dir = String.join(";", args.subList(2, args.size()));
+        long row = cursorRow.getAsLong(); // sofort lesen: gleich danach schreibt die Shell ihren Prompt
         Platform.runLater(() -> {
+            promptRow = row;
+            inputRow = -1;
+            inputColumn = -1;
             try {
                 Path p = Path.of(dir);
                 if (p.isAbsolute()) cwd.set(p.normalize());
@@ -150,17 +162,34 @@ public final class TerminalSession {
     /** Schickt Eingaben an die Shell. */
     public void send(String text) {
         if (text.isEmpty()) return;
+        noteInputStart();
         if (text.indexOf('\r') >= 0) markCommandStarted();
         starter.sendString(text, false);
     }
 
     public void send(byte[] bytes) {
+        noteInputStart();
         starter.sendBytes(bytes, false);
+    }
+
+    /** Beim ersten Tastendruck steht der Cursor genau hinter dem Prompt, egal wie der aussieht. */
+    private void noteInputStart() {
+        if (!atPrompt || inputColumn >= 0) return;
+        inputRow = cursorRow.getAsLong();
+        inputColumn = terminal.getCursorX() - 1;
+    }
+
+    /** Nach einer neuen Breite stimmen gemerkte Zeilen nicht mehr. @param prompt neue Zeile des Prompts, -1 = unbekannt */
+    void rowsMoved(long prompt) {
+        promptRow = prompt;
+        inputRow = -1;
+        inputColumn = -1;
     }
 
     private void markCommandStarted() {
         if (!atPrompt) return;
         atPrompt = false;
+        submitted = "";
         commandStart = System.nanoTime();
         onCommandStarted.run();
         running.set(true);
@@ -181,7 +210,10 @@ public final class TerminalSession {
         starter.sendString(profile.clearLine(), false);
         // Kurz warten, sonst liest die Konsole Esc + erstes Zeichen als Alt-Kombination.
         PauseTransition gap = new PauseTransition(javafx.util.Duration.millis(60));
-        gap.setOnFinished(e -> send(command + "\r"));
+        gap.setOnFinished(e -> {
+            send(command + "\r");
+            submitted = command.strip();
+        });
         gap.play();
         return true;
     }
@@ -195,6 +227,14 @@ public final class TerminalSession {
         starter.close();
         executors.shutdownWhenAllExecuted();
     }
+
+    void setCursorRow(LongSupplier source) { cursorRow = source; }
+    /** Zeile, in der der letzte Prompt begann; -1 = unbekannt. */
+    long promptRow() { return promptRow; }
+    /** Wo die Eingabe beginnt; -1 = unbekannt. */
+    long inputRow() { return inputRow; }
+    int inputColumn() { return inputColumn; }
+    String submitted() { return submitted; }
 
     public ShellProfile profile() { return profile; }
     public TerminalTextBuffer buffer() { return buffer; }

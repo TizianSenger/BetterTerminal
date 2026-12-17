@@ -42,6 +42,8 @@ public class Settings {
         public double lineHeight = 1.15;
         public CursorStyle cursorStyle = CursorStyle.BAR;
         public boolean cursorBlink = true;
+        /** Befehle als Bloecke mit Rand, Ergebnis und Aktionen zeigen. */
+        public boolean blocks = true;
         public int scrollback = 10_000;
         public boolean copyOnSelect = false;
         public boolean warnOnMultilinePaste = true;

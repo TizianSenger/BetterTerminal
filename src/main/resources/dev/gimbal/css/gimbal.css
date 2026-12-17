@@ -455,3 +455,15 @@
 .left-switch { -fx-background-color: -gimbal-bg; -fx-background-radius: 6; -fx-padding: 2; }
 .left-switch .toggle-button { -fx-pref-width: 90; -fx-font-size: 12px; }
 .left-switch .toggle-button:selected { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
+
+/* ------------------------------------------------ Command Blocks: Aktionen und festgehaltene Befehlszeile */
+
+.block-bar { -fx-background-color: -gimbal-raised; -fx-background-radius: 5; -fx-border-color: -gimbal-border; -fx-border-radius: 5; -fx-padding: 1 2 1 9; }
+.block-bar .icon-button { -fx-padding: 4 6 4 6; }
+.block-bar .ikonli-font-icon { -fx-icon-size: 13; }
+.block-bar .icon-button:hover .ikonli-font-icon { -fx-icon-color: -gimbal-text; }
+.block-status { -fx-text-fill: -gimbal-muted; -fx-padding: 0 6 0 0; }
+.block-status.failed { -fx-text-fill: -gimbal-danger; }
+.block-status.running { -fx-text-fill: -gimbal-accent; }
+.block-sticky { -fx-background-color: -gimbal-raised; -fx-border-color: transparent transparent -gimbal-border transparent; -fx-padding: 0 8 0 10; }
+.block-sticky-command { -fx-font-family: "Cascadia Mono", "Consolas", monospace; -fx-font-size: 13px; }

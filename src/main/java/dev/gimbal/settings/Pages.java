@@ -149,6 +149,8 @@ public final class Pages {
                 f.slider("History", "Lines to scroll back, applies to new tabs", 1000, 100_000, 1000,
                         v -> String.format("%,d", (int) v), s -> s.terminal.scrollback, (s, v) -> s.terminal.scrollback = v.intValue()));
         f.section("Behavior",
+                f.toggle("Command blocks", "Marks every command with its result and duration. Works with PowerShell, Git Bash and cmd.",
+                        s -> s.terminal.blocks, (s, v) -> s.terminal.blocks = v),
                 f.toggle("Copy on select", "", s -> s.terminal.copyOnSelect, (s, v) -> s.terminal.copyOnSelect = v),
                 f.toggle("Ask before pasting multiple lines", "Protects against accidentally run commands",
                         s -> s.terminal.warnOnMultilinePaste, (s, v) -> s.terminal.warnOnMultilinePaste = v),

@@ -98,6 +98,17 @@ public final class DocsTour extends Tour {
             window.currentTerminal().orElseThrow().view().session().send("git log --oneline --color\r");
         });
         step(1, "x-panel-zu", () -> app.commands.run("git.panel"));
+        step(4, "x-langsam", () -> window.currentTerminal().orElseThrow().view().session().runCommand("git status --short; Start-Sleep 2"));
+        step(3, "x-fehler", () -> window.currentTerminal().orElseThrow().view().session().runCommand("git checkout gibt-es-nicht"));
+        step(1, "bloecke", () -> {
+            // Maus ueber den fehlgeschlagenen Befehl, damit seine Aktionen zu sehen sind
+            var view = window.currentTerminal().orElseThrow().view();
+            javafx.event.Event.fireEvent(view, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_MOVED,
+                    view.localToScene(300, 250).getX(), view.localToScene(300, 250).getY(), 0, 0, javafx.scene.input.MouseButton.NONE, 0,
+                    false, false, false, false, false, false, false, false, false, false, null));
+        });
+        step(3, "x-viel", () -> window.currentTerminal().orElseThrow().view().session().runCommand("1..60 | ForEach-Object { 'Zeile ' + $_ }"));
+        step(1, "x-bloecke-oben", () -> { });
         await(120, "x-editor", () -> !app.lsp.diagnostics().getOrDefault(java, List.of()).isEmpty(), () -> window.openFile(java, 11));
         step(1.5, "editor", () -> app.commands.run("problems.toggle"));
         await(60, "x-lauf", () -> app.lastRun.get() != null && !app.lastRun.get().locations().isEmpty(), () -> {

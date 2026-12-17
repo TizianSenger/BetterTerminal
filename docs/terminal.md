@@ -16,6 +16,30 @@ Gimbal findet PowerShell 7, Windows PowerShell, Git Bash, die Eingabeaufforderun
 - Ein Doppelklick auf einen Ordner im Explorer wechselt im Terminal. Läuft dort gerade ein Programm, bleibt es unberührt.
 - `Ctrl+Shift+O` springt zu häufig benutzten Ordnern. Du kannst auch einen Pfad eintippen, Gimbal ergänzt ihn.
 
+## Befehle als Blöcke
+
+![Erfolgreiche und fehlgeschlagene Befehle mit Aktionen](bilder/bloecke.png)
+
+Gimbal fasst jeden Befehl mit seiner Ausgabe zu einem Block zusammen. Es bleibt deine normale PowerShell oder Git Bash.
+
+| Rand | Bedeutung |
+|---|---|
+| Akzentfarbe | läuft gerade, rechts zählt die Zeit |
+| gedämpftes Grün | erfolgreich |
+| Rot | fehlgeschlagen, rechts steht der Exit-Code |
+| Grau | mit `Ctrl+C` abgebrochen, oder Ergebnis unbekannt (cmd meldet keins) |
+
+Fährst du mit der Maus über einen Block, erscheinen rechts seine Aktionen: Fehlerstellen zeigen, noch einmal ausführen, Ausgabe kopieren, Befehl kopieren. Scrollst du durch eine lange Ausgabe, bleibt der Befehl oben stehen. Ein Klick darauf springt an seinen Anfang.
+
+| Aktion | Kürzel |
+|---|---|
+| Zum vorigen / nächsten Befehl | `Ctrl+↑` / `Ctrl+↓` |
+| Auswahl aufheben, zurück zum Prompt | `Esc` |
+| Befehl noch einmal ausführen | `Ctrl+Shift+R` |
+| Ausgabe des Befehls kopieren | `Ctrl+Shift+Y` |
+
+Ohne ausgewählten Block gelten die letzten beiden für den letzten Befehl. In WSL gibt es keine Blöcke. Abschalten kannst du sie unter **Settings → Terminal**.
+
 ## Kopieren, einfügen, suchen
 
 | Aktion | Kürzel |

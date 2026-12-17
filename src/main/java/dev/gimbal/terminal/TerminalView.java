@@ -20,6 +20,7 @@ import com.jediterm.terminal.model.TextBufferChangesListener;
 import com.jediterm.terminal.util.CharUtils;
 import dev.gimbal.core.Settings;
 import dev.gimbal.core.Settings.CursorStyle;
+import dev.gimbal.terminal.CommandBlocks.Block;
 import dev.gimbal.theme.Theme;
 import dev.gimbal.ui.Ui;
 import javafx.animation.Animation;
@@ -54,6 +55,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -117,6 +119,14 @@ public final class TerminalView extends Region {
     private double cursorX;
     private double cursorY;
 
+    private final BlockLayer layer = new BlockLayer(painter, this::requestPaint, this::jumpTo);
+    private final PauseTransition remapDelay = new PauseTransition(Duration.millis(250));
+    /** Zwischen neuer Breite und dem Wiederfinden der Bloecke liegen ihre Zeilen falsch. */
+    private volatile boolean remapping;
+    private volatile int runningOffset = -1;
+    /** Wie viele Zeilen des wartenden Prompts ueber der Eingabe stehen; gilt bei jeder Breite. */
+    private volatile int promptAbove;
+
     private final AtomicBoolean paintQueued = new AtomicBoolean();
     private long lastPaint;
     private final PauseTransition resizeDelay = new PauseTransition(Duration.millis(60));
@@ -138,14 +148,18 @@ public final class TerminalView extends Region {
         scrollBar.getStyleClass().add("terminal-scroll-bar");
         scrollBar.setCursor(Cursor.DEFAULT);
         scrollBar.setVisible(false);
-        getChildren().addAll(canvas, cursorNode, scrollBar);
+        getChildren().addAll(canvas, cursorNode);
+        getChildren().addAll(layer.nodes());
+        getChildren().add(scrollBar);
         setCursor(Cursor.TEXT);
 
         apply(settings, theme);
         resizeDelay.setOnFinished(e -> sendResize());
+        remapDelay.setOnFinished(e -> remapBlocks());
         focusedProperty().addListener((o, a, focused) -> restartBlink());
         sceneProperty().addListener((o, a, scene) -> {
             restartBlink();
+            if (scene == null) layer.stopClock();
             requestPaint();
         });
         scrollBar.valueProperty().addListener((o, a, v) -> {
@@ -157,6 +171,9 @@ public final class TerminalView extends Region {
         addEventHandler(MouseEvent.MOUSE_DRAGGED, this::onMouseDragged);
         addEventHandler(MouseEvent.MOUSE_RELEASED, this::onMouseReleased);
         addEventHandler(MouseEvent.MOUSE_MOVED, this::onMouseMoved);
+        addEventHandler(MouseEvent.MOUSE_EXITED, e -> {
+            if (layer.hover(null)) requestPaint();
+        });
         addEventHandler(ScrollEvent.SCROLL, this::onScroll);
         setOnInputMethodTextChanged(e -> {
             if (session != null && !e.getCommitted().isEmpty()) type(e.getCommitted());
@@ -170,6 +187,7 @@ public final class TerminalView extends Region {
         settings = s;
         theme = t;
         painter.apply(s, t);
+        layer.apply(t);
         cursorNode.setFill(Color.web(t.cursor()));
         restartBlink();
         requestLayout();
@@ -187,7 +205,22 @@ public final class TerminalView extends Region {
             public void linesDiscardedFromHistory(List<TerminalLine> lines) {
                 discarded += lines.size(); // laeuft immer unter der Puffersperre
             }
+
+            @Override
+            public void historyCleared() {
+                Platform.runLater(layer.blocks()::clear);
+            }
+
+            @Override
+            public void widthResized() {
+                remapping = true; // sofort, noch unter der Puffersperre: Das naechste Bild kaeme sonst mit alten Zeilen
+                Platform.runLater(() -> {
+                    session.rowsMoved(-1);
+                    remapDelay.playFromStart();
+                });
+            }
         });
+        session.setCursorRow(this::mark);
         lastBase = base();
         return session;
     }
@@ -252,9 +285,20 @@ public final class TerminalView extends Region {
             followHistory(buffer);
             int visible = Math.min(rows, buffer.getHeight());
             long base = base();
+            if (!remapping && session.isAtPrompt()) promptAbove = linesAbove(session.promptRow(), logicalLine(mark()).firstRow);
+            boolean showBlocks = settings.terminal.blocks && !remapping && !buffer.isUsingAlternateBuffer();
+            BlockLayer.Viewport port = new BlockLayer.Viewport(base - scrollOffset, visible, mark(), canvas.getWidth());
+            if (showBlocks) layer.paintBehind(g, port);
             for (int row = 0; row < visible; row++) {
                 int index = row - scrollOffset;
                 paintLine(g, buffer.getLine(index), row, base + index);
+            }
+            if (showBlocks) {
+                layer.paintFront(g, port, row -> painter.x(lineText(row).stripTrailing().length()));
+                layer.place(port);
+                g.setFontSmoothingType(FontSmoothingType.LCD);
+            } else {
+                layer.hide();
             }
             placeCursor(visible);
             updateScrollBar(buffer);
@@ -313,6 +357,135 @@ public final class TerminalView extends Region {
         int from = absRow == a.row ? a.col : 0;
         int to = absRow == b.row ? b.col : cols;
         g.fillRect(painter.x(from), y, painter.x(to) - painter.x(from), painter.cellHeight());
+    }
+
+    // ---------------------------------------------------------------- Befehle als Bloecke
+
+    /** Unmittelbar bevor die Eingabe abgeschickt wird. */
+    void commandStarted() {
+        LogicalLine line = logicalLine(mark());
+        long start = session.inputRow();
+        boolean known = start >= line.firstRow && session.inputColumn() >= 0;
+        runningOffset = known ? (int) (start - line.firstRow) * line.width + session.inputColumn() : -1;
+        int cursor = (int) (mark() - line.firstRow) * line.width + session.terminal().getCursorX() - 1;
+        // Nur bis zum Cursor: Dahinter kann ein Vorschlag der Shell stehen, der gleich verschwindet
+        String typed = line.text.substring(0, Math.max(0, Math.min(cursor, line.text.length())));
+        layer.blocks().started(session.promptRow(), linesAbove(session.promptRow(), line.firstRow), line.firstRow, typed.stripTrailing());
+        layer.started();
+        select(null);
+    }
+
+    /** Zeilen zwischen Beginn des Prompts und Eingabe, am Rand umgebrochene als eine gezaehlt. */
+    private int linesAbove(long prompt, long input) {
+        if (!CommandBlocks.plausiblePrompt(prompt, input)) return 0;
+        int above = 0;
+        for (long row = prompt; row < input; row++) {
+            if (!wrapsIntoNext(row)) above++;
+        }
+        return above;
+    }
+
+    /** Der naechste Prompt steht da. @param exitKnown false bei Shells, die keinen Exit-Code melden */
+    Optional<Block> commandFinished(TerminalSession.CommandResult r, boolean exitKnown) {
+        Block b = layer.blocks().running().orElse(null);
+        if (b == null) return Optional.empty();
+        long next = session.promptRow() >= 0 ? session.promptRow() : mark();
+        String text = logicalLine(b.input()).text.stripTrailing();
+        String command = runningOffset >= 0 && runningOffset <= text.length() ? text.substring(runningOffset)
+                : text.replaceFirst("^.*?[>$#] ?", "");
+        String submitted = session.submitted();
+        if (!submitted.isEmpty() && !command.strip().equals(submitted)) {
+            // In einem frischen Terminal kann der Befehl schneller sein als der Prompt: Zeile nachtraeglich suchen
+            for (long row = b.first(); row < next; row++) {
+                LogicalLine line = logicalLine(row);
+                if (line.firstRow != row || !line.text.stripTrailing().endsWith(submitted)) continue;
+                text = line.text.stripTrailing();
+                command = submitted;
+                layer.blocks().correctInput(row, linesAbove(b.first(), row));
+                break;
+            }
+        }
+        Optional<Block> done = layer.blocks().finished(next, text, command.strip(), r.exitCode(), exitKnown, r.duration());
+        layer.blocks().verify(base() - session.buffer().getHistoryLinesCount(), row -> logicalLine(row).text.stripTrailing());
+        requestPaint();
+        return done;
+    }
+
+    /** Die neue Breite hat alle Zeilen verschoben; Bloecke anhand ihrer Befehlszeile wiederfinden. */
+    private void remapBlocks() {
+        remapping = false;
+        List<String> lines = new ArrayList<>();
+        List<Long> rowsOf = new ArrayList<>();
+        TerminalTextBuffer buffer = session.buffer();
+        buffer.lock();
+        try {
+            long end = base() + buffer.getHeight();
+            long cursor = logicalLine(mark()).firstRow;
+            int current = 0;
+            for (long row = base() - buffer.getHistoryLinesCount(); row < end; row++) {
+                if (row == cursor) current = lines.size();
+                lines.add(logicalLine(row).text.stripTrailing());
+                rowsOf.add(row);
+                while (wrapsIntoNext(row)) row++;
+            }
+            long prompt = rowsOf.get(Math.max(0, current - promptAbove));
+            layer.blocks().remap(lines, rowsOf, prompt);
+            if (session.isAtPrompt()) session.rowsMoved(prompt);
+        } finally {
+            buffer.unlock();
+        }
+        layer.hover(null);
+        layer.select(null);
+        requestPaint();
+    }
+
+    /** Ausgabe eines Befehls, ohne die Befehlszeile selbst. */
+    String outputOf(Block b) {
+        List<String> all = linesSince(b.input(), Integer.MAX_VALUE, b.running() ? Long.MAX_VALUE : b.last() + 1);
+        return String.join(System.lineSeparator(), all.subList(Math.min(1, all.size()), all.size())).stripTrailing();
+    }
+
+    List<Block> blocks() {
+        return layer.blocks().all();
+    }
+
+    /** Der angewaehlte Befehl, sonst der letzte fertige. */
+    Optional<Block> currentBlock() {
+        if (layer.selected() != null) return Optional.of(layer.selected());
+        return blocks().stream().filter(b -> !b.running()).reduce((a, b) -> b);
+    }
+
+    Optional<Block> blockAt(MouseEvent e) {
+        return session == null ? Optional.empty() : layer.blocks().at(cellAt(e.getX(), e.getY()).row);
+    }
+
+    /** Springt zum vorigen (-1) oder naechsten (+1) Befehl; hinter dem letzten geht es zurueck zum Prompt. */
+    void stepBlock(int by) {
+        if (session == null || !settings.terminal.blocks) return;
+        Optional<Block> target = layer.blocks().step(layer.selected(), by);
+        if (target.isPresent()) {
+            jumpTo(target.get());
+        } else if (by > 0) {
+            select(null);
+            setScrollOffset(0);
+        }
+    }
+
+    private void jumpTo(Block b) {
+        if (b == null) return;
+        select(b);
+        long index = b.first() - base();
+        boolean whole = index + scrollOffset >= 0 && Math.min(b.last(), base() + rows) - base() + scrollOffset < rows;
+        if (!whole) setScrollOffset((int) Math.max(0, 1 - index));
+        requestPaint();
+    }
+
+    private void select(Block b) {
+        if (layer.select(b)) requestPaint();
+    }
+
+    void setBlockActions(BlockLayer.Actions a) {
+        layer.setActions(a);
     }
 
     // ---------------------------------------------------------------- Cursor
@@ -490,6 +663,11 @@ public final class TerminalView extends Region {
     }
 
     private void onMouseMoved(MouseEvent e) {
+        boolean idle = !selecting && !remapping && settings.terminal.blocks;
+        if (layer.hover(idle ? blockAt(e).orElse(null) : null)) {
+            layer.setAgainEnabled(session != null && session.isAtPrompt());
+            requestPaint();
+        }
         setCursor(e.isControlDown() && tokenAt(e.getX(), e.getY()) != null ? Cursor.HAND : Cursor.TEXT);
         if (session != null && reportsMouse(e)) report(Type.MOVED, e);
     }
@@ -607,12 +785,17 @@ public final class TerminalView extends Region {
 
     /** Ausgabe seit einer Marke; am Fensterrand umgebrochene Zeilen kommen als eine. */
     List<String> linesSince(long mark, int limit) {
+        return linesSince(mark, limit, Long.MAX_VALUE);
+    }
+
+    /** @param until erste Zeile, die nicht mehr dazugehoert */
+    private List<String> linesSince(long mark, int limit, long until) {
         TerminalTextBuffer buffer = session.buffer();
         List<String> lines = new ArrayList<>();
         buffer.lock();
         try {
             long row = Math.max(mark, base() - buffer.getHistoryLinesCount());
-            long end = base() + buffer.getHeight();
+            long end = Math.min(until, base() + buffer.getHeight());
             while (row < end && lines.size() < limit) {
                 lines.add(logicalLine(row).text.stripTrailing());
                 while (wrapsIntoNext(row)) row++;
@@ -755,6 +938,13 @@ public final class TerminalView extends Region {
             return;
         }
 
+        if (code == KeyCode.ESCAPE && layer.selected() != null) {
+            select(null);
+            setScrollOffset(0);
+            e.consume();
+            return;
+        }
+
         byte[] bytes = KeyEncoder.encode(code, ctrl, alt, shift);
         if (bytes == null && !altGr && !code.isLetterKey() && !code.isDigitKey() && !code.isModifierKey()) {
             int mods = (shift ? InputEvent.SHIFT_DOWN_MASK : 0)
@@ -785,6 +975,7 @@ public final class TerminalView extends Region {
 
     private void userInput() {
         setScrollOffset(0);
+        select(null);
         if (hasSelection()) clearSelection();
     }
 
