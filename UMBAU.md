@@ -2,28 +2,27 @@
 
 Arbeitsdokument für den Umbau der Oberfläche. Wird nach jedem Schritt aktualisiert.
 
-**Stand: Umbau fertig (6a bis 6e), getestet und gepusht.** Offen sind eine Entscheidung zum Roboter (Abschnitt 6) und die Punkte in Abschnitt 8. · zuletzt aktualisiert am 17.12.2026
+Zuletzt aktualisiert am 17.12.2026
 
 ---
 
-## 1. Auftrag
+## 1. Plan und Stand
 
-Aus deinen Nachrichten vom 16. und 17.12.2026:
+**Gerade in Arbeit:** nichts. Der Umbau (Schritte 1 bis 7) ist fertig und gepusht.
+**Ich warte auf:** dein Go für Schritt 8 und die Entscheidung zum Roboter-Ordner (Abschnitt 6).
 
-- Die Anwendung aus Sicht eines professionellen Human-Interface-Engineers prüfen: was gut ist, was nicht, und was man besser machen sollte.
-- Mit großen Konkurrenzprodukten vergleichen: Wie lösen die das, welche Probleme haben sie?
-- Die gefundenen Punkte angehen, ohne viele Hin-und-her-Runden.
-- Einen grundlegenden Umbau der Oberfläche: „Es muss viel besser und schöner werden.“ Es fehlt der Wow-Faktor.
-- Kein VS-Code-Klon. Gimbal braucht ein echtes Alleinstellungsmerkmal.
-- Transparenz: ein Plan mit Reihenfolge und Stand, und diese Datei.
+### Als Nächstes
 
-Rahmen aus früheren Wünschen, der weiter gilt:
+| # | Schritt | Stand | Aufwand | Warum |
+|---|---|---|---|---|
+| 8 | **Spaces nach dem Neustart wiederherstellen:** offene Tabs je Projekt merken | ⏳ offen | mittel | größter Nutzen im Alltag, stärkt das eigenständigste Merkmal |
+| 9 | **Kacheln aussagekräftiger:** letzter Lauf fehlgeschlagen, Branch | ⏳ offen | klein | war im Konzept vorgesehen, fehlt noch |
+| 10 | **Schmales Fenster:** Seitenleisten früher einklappen | ⏳ offen | klein | letzter offener Punkt aus dem Review |
+| 11 | **Blöcke in WSL** | ⏳ offen | mittel | dort meldet die Shell noch nichts |
+| 12 | **Tabs in der Windows-Titelleiste** | ⏳ offen | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
+| ? | **Gimbal-Roboter einbauen** | ❓ deine Entscheidung | mittel | zeigt Builds, Erfolg und Fehler an |
 
-- ruhige, dichte Optik, nichts „Gevibecodetes“, wenig Lila, sparsam mit Karten und Symbolen
-- läuft offline und im Firmennetz, kein Konto, keine Cloud
-- Oberfläche englisch; Code-Kommentare und diese Doku deutsch
-
-## 2. Plan und Stand
+### Erledigt
 
 | # | Schritt | Stand | Commit |
 |---|---|---|---|
@@ -49,6 +48,23 @@ Rahmen aus früheren Wünschen, der weiter gilt:
 | ![Terminal vorher](docs/bilder/umbau/vorher-terminal.png) | ![Terminal nachher](docs/bilder/bloecke.png) |
 | ![Editor vorher](docs/bilder/umbau/vorher-editor.png) | ![Editor nachher](docs/bilder/editor.png) |
 
+## 2. Auftrag
+
+Aus deinen Nachrichten vom 16. und 17.12.2026:
+
+- Die Anwendung aus Sicht eines professionellen Human-Interface-Engineers prüfen: was gut ist, was nicht, und was man besser machen sollte.
+- Mit großen Konkurrenzprodukten vergleichen: Wie lösen die das, welche Probleme haben sie?
+- Die gefundenen Punkte angehen, ohne viele Hin-und-her-Runden.
+- Einen grundlegenden Umbau der Oberfläche: „Es muss viel besser und schöner werden.“ Es fehlt der Wow-Faktor.
+- Kein VS-Code-Klon. Gimbal braucht ein echtes Alleinstellungsmerkmal.
+- Transparenz: ein Plan mit Reihenfolge und Stand, und diese Datei.
+
+Rahmen aus früheren Wünschen, der weiter gilt:
+
+- ruhige, dichte Optik, nichts „Gevibecodetes“, wenig Lila, sparsam mit Karten und Symbolen
+- läuft offline und im Firmennetz, kein Konto, keine Cloud
+- Oberfläche englisch; Code-Kommentare und diese Doku deutsch
+
 ## 3. Review: Was gut ist, was nicht
 
 Grundlage: alle Ansichten aus der automatischen UI-Tour (45 Bilder, dunkles und helles Theme, schmales Fenster) und dein Screenshot mit asdf.py.
@@ -73,7 +89,7 @@ Grundlage: alle Ansichten aus der automatischen UI-Tour (45 Bilder, dunkles und 
 | **Gleichnamige Tabs** (zweimal „demo“ oder „src“), im schmalen Fenster „demo-…“. | Tabs | mittel | ✅ 6e |
 | **Symbol-Leisten ohne Text** (6 Mini-Icons im Explorer) und **leere Formulare** (Commit-Knopf ohne Repository). | Panels | mittel | ✅ 6e |
 | **Helle Themes:** beige auf beige, zu wenig Tiefe. | Paper, Daylight | niedrig | ✅ 6e |
-| **Schmales Fenster:** die Seitenleisten bleiben, der Inhalt wird winzig. | Layout | niedrig | ⏳ Abschnitt 8 |
+| **Schmales Fenster:** die Seitenleisten bleiben, der Inhalt wird winzig. | Layout | niedrig | ⏳ Schritt 10 |
 
 ## 4. Konkurrenzvergleich
 
@@ -109,7 +125,7 @@ Die erste Fassung hatte ich aus dem Gedächtnis geschrieben. Am 17.12.2026 habe 
 
 Ein Gimbal stabilisiert und hält den Horizont. Daraus folgen drei Merkmale:
 
-1. **Spaces:** Gimbal erkennt Projekte (Git-Repository oder Projektdatei) und ordnet Terminals und Dateien automatisch zu. Links steht eine farbige Kachel pro Projekt, mit Punkten für „Befehl läuft“ und „Ungespeichertes“. Branch und fehlgeschlagene Läufe zeigt die Kachel noch nicht, siehe Abschnitt 8. Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Mehrere Repositories in einem Fenster, ohne Ordnungsarbeit.
+1. **Spaces:** Gimbal erkennt Projekte (Git-Repository oder Projektdatei) und ordnet Terminals und Dateien automatisch zu. Links steht eine farbige Kachel pro Projekt, mit Punkten für „Befehl läuft“ und „Ungespeichertes“. Branch und fehlgeschlagene Läufe zeigt die Kachel noch nicht, siehe Schritt 9. Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Mehrere Repositories in einem Fenster, ohne Ordnungsarbeit.
 2. **Command Blocks:** Jeder Befehl im Terminal bekommt einen farbigen Rand (läuft / ✓ / ✗) und die Dauer. Dazu Aktionen (wiederholen, Ausgabe kopieren, zu den Fehlern) und Springen mit `Ctrl+↑/↓`. Die Shell bleibt die echte PowerShell oder Bash.
 3. **Horizon-Leiste:** unten eine Leiste für das ganze Fenster mit Ort, Branch, Projekt samt Run/Build/Test sowie Zeile und Spalte im Editor. Die Tab-Leiste ist nur noch für Tabs da.
 
@@ -149,15 +165,3 @@ Optisch:
   - Der Explorer hat drei Knöpfe statt sechs; der Rest steht mit Text in einem Menü.
   - Paper und Daylight: Der Inhalt ist heller als der Rahmen, damit nicht mehr Beige auf Beige liegt.
 - **17.12.2026, Nachtrag:** Diese Datei überarbeitet. Konkurrenzvergleich nachgeprüft und korrigiert, Vorher/Nachher-Bilder ergänzt, offene Entscheidungen eingetragen.
-
-## 8. Was noch offen ist
-
-In der Reihenfolge, die ich vorschlage:
-
-| # | Punkt | Aufwand | Warum |
-|---|---|---|---|
-| 1 | **Spaces nach dem Neustart wiederherstellen:** offene Tabs je Projekt merken | mittel | größter Nutzen im Alltag, stärkt das eigenständigste Merkmal |
-| 2 | **Kacheln aussagekräftiger:** letzter Lauf fehlgeschlagen, Branch | klein | war im Konzept vorgesehen, fehlt noch |
-| 3 | **Schmales Fenster:** Seitenleisten früher einklappen | klein | letzter offener Punkt aus dem Review |
-| 4 | **Blöcke in WSL** | mittel | dort meldet die Shell noch nichts |
-| 5 | **Tabs in der Windows-Titelleiste** wie bei Windows Terminal | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
