@@ -2,7 +2,7 @@
 
 Arbeitsdokument für den Umbau der Oberfläche. Wird nach jedem Schritt aktualisiert.
 
-**Stand: alle Schritte 6a bis 6e umgesetzt** · zuletzt aktualisiert am 17.12.2026
+**Stand: Umbau fertig (6a bis 6e), getestet und gepusht.** Offen sind eine Entscheidung zum Roboter (Abschnitt 6) und die Punkte in Abschnitt 8. · zuletzt aktualisiert am 17.12.2026
 
 ---
 
@@ -35,11 +35,19 @@ Rahmen aus früheren Wünschen, der weiter gilt:
 | 6a | Fundament: Theme **Gimbal Ink**, **Horizon-Leiste** unten, Run-Steuerung aus der Tab-Leiste | ✅ fertig | `ca25e44` |
 | 6b | **Spaces:** Tabs automatisch nach Projekt gruppiert, Space-Leiste links statt Icon-Leiste, Explorer/Suche als Umschalter | ✅ fertig | `0df7af4` |
 | 6c | **Command Blocks:** jeder Befehl im Terminal als Block mit Status, Dauer, Aktionen, Springen | ✅ fertig | `04a62d4` |
-| 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | ✅ fertig | siehe Protokoll |
-| 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ✅ fertig | siehe Protokoll |
-| 7 | Tests, Doku-Bilder, Paket, Commit und Push je Teilschritt | laufend | |
+| 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | ✅ fertig | `155cb95` |
+| 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ✅ fertig | `155cb95` |
+| 7 | Tests, Doku-Bilder, Paket, Commit und Push | ✅ fertig | `155cb95` |
 
-Zu jedem Teilschritt gibt es Bilder vorher und nachher.
+**Prüfstand:** Die volle Testsuite mit allen Sprachservern lief mit 184 Tests ohne Fehler und ohne übersprungene. Nach den letzten kleinen Korrekturen liefen noch einmal die 151 Tests ohne Sprachserver, ebenfalls fehlerfrei. PMD, CPD und SpotBugs melden nichts. Das Paket `dist\Gimbal` startet. Der komplette Offline-Test vom USB-Stick wurde nach dem Umbau nicht wiederholt.
+
+### Vorher und nachher
+
+| Vorher | Nachher |
+|---|---|
+| ![Startseite vorher](docs/bilder/umbau/vorher-startseite.png) | ![Startseite nachher](docs/bilder/startseite.png) |
+| ![Terminal vorher](docs/bilder/umbau/vorher-terminal.png) | ![Terminal nachher](docs/bilder/bloecke.png) |
+| ![Editor vorher](docs/bilder/umbau/vorher-editor.png) | ![Editor nachher](docs/bilder/editor.png) |
 
 ## 3. Review: Was gut ist, was nicht
 
@@ -55,49 +63,73 @@ Grundlage: alle Ansichten aus der automatischen UI-Tour (45 Bilder, dunkles und 
 
 ### Nicht gut
 
-| Problem | Wo | Gewicht |
-|---|---|---|
-| **Kein eigenes Gesicht.** Icon-Leiste links, Explorer, Tabs oben, Panel rechts, graue Flächen, blaue Linie: Aufbau und Optik von VS Code. | überall | hoch |
-| **Das Terminal, der Kern, ist das unscheinbarste Element.** Befehle und Ausgaben laufen ineinander, Erfolg oder Fehler sieht man nicht, der lange Prompt bricht um. | Terminal | hoch |
-| **Run-Leiste sieht aus wie ein weiterer Tab** („Main.java ▷“ direkt neben dem Tab „Main.java“). | Tab-Leiste | hoch |
-| **Kontext verstreut:** Statuszeile nur im Editor, Branch im Git-Panel, Projekt oben rechts, Ordner im Explorer. | überall | mittel |
-| **Startseite ist ein Wetter-Dashboard.** Große, leere Karten; die Uhr nimmt ein Viertel ein; Projekte stehen ganz unten. Wirkt wie eine Vorlage. | Home | mittel |
-| **Gleichnamige Tabs** (zweimal „demo“ oder „src“), im schmalen Fenster „demo-…“. | Tabs | mittel |
-| **Symbol-Leisten ohne Text** (6 Mini-Icons im Explorer) und **leere Formulare** (Commit-Knopf ohne Repository). | Panels | mittel |
-| **Helle Themes:** beige auf beige, zu wenig Tiefe. | Paper, Daylight | niedrig |
-| **Schmales Fenster:** die Seitenleisten bleiben, der Inhalt wird winzig. | Layout | niedrig |
+| Problem | Wo | Gewicht | Gelöst |
+|---|---|---|---|
+| **Kein eigenes Gesicht.** Icon-Leiste links, Explorer, Tabs oben, Panel rechts, graue Flächen, blaue Linie: Aufbau und Optik von VS Code. | überall | hoch | ✅ 6a, 6b |
+| **Das Terminal, der Kern, ist das unscheinbarste Element.** Befehle und Ausgaben laufen ineinander, Erfolg oder Fehler sieht man nicht, der lange Prompt bricht um. | Terminal | hoch | ✅ 6c |
+| **Run-Leiste sieht aus wie ein weiterer Tab** („Main.java ▷“ direkt neben dem Tab „Main.java“). | Tab-Leiste | hoch | ✅ 6a |
+| **Kontext verstreut:** Statuszeile nur im Editor, Branch im Git-Panel, Projekt oben rechts, Ordner im Explorer. | überall | mittel | ✅ 6a |
+| **Startseite ist ein Wetter-Dashboard.** Große, leere Karten; die Uhr nimmt ein Viertel ein; Projekte stehen ganz unten. Wirkt wie eine Vorlage. | Home | mittel | ✅ 6d |
+| **Gleichnamige Tabs** (zweimal „demo“ oder „src“), im schmalen Fenster „demo-…“. | Tabs | mittel | ✅ 6e |
+| **Symbol-Leisten ohne Text** (6 Mini-Icons im Explorer) und **leere Formulare** (Commit-Knopf ohne Repository). | Panels | mittel | ✅ 6e |
+| **Helle Themes:** beige auf beige, zu wenig Tiefe. | Paper, Daylight | niedrig | ✅ 6e |
+| **Schmales Fenster:** die Seitenleisten bleiben, der Inhalt wird winzig. | Layout | niedrig | ⏳ Abschnitt 8 |
 
 ## 4. Konkurrenzvergleich
 
+Die erste Fassung hatte ich aus dem Gedächtnis geschrieben. Am 17.12.2026 habe ich die wichtigsten Aussagen nachgeprüft und korrigiert; die Quellen stehen unten. Was dort keine Quelle hat, ist meine Einschätzung.
+
 | Produkt | Was es gut löst | Wo es schwächelt | Was Gimbal daraus macht |
 |---|---|---|---|
-| **Windows Terminal** | schnell, Tabs und Panes, `Alt+Shift+D`, Profile | kein Explorer, kein Editor, kein Git, kennt keine Projekte, viel JSON | Teilen mit denselben Kürzeln; Projekte und Git eingebaut |
-| **Warp** | Befehle als **Blöcke**, moderne Eingabe, Befehlspalette | ersetzt die Shell-Eingabe, will ein Konto, Cloud- und KI-lastig, für Firmennetze schwierig | **Blöcke mit der echten Shell**, offline, ohne Konto |
-| **VS Code** | Erweiterungen, Suche, Statusleiste, Palette | Terminal nur ein Nebenpanel, ein Fenster pro Projekt, überladen, Electron | Terminal im Mittelpunkt, **mehrere Projekte in einem Fenster** |
-| **IntelliJ IDEA** (neue Oberfläche) | Run-Widget, starke Java-Unterstützung | schwer, langsamer Start, ein Projekt pro Fenster | Run/Build/Test für viele Ökosysteme ohne Projekt-Import |
-| **Zed** | sehr schnell, ruhige Typografie, klare Flächen | Windows-Version jung, Terminal Nebensache | ruhige Optik als Vorbild, aber Terminal-first |
-| **Arc** (Browser, als Muster) | **Spaces:** Arbeitsbereiche mit Farbe, vertikale Ordnung | – | Spaces für Projekte, **automatisch** aus Git und Projektdateien |
+| **Windows Terminal** | schnell, Tabs und Panes; kann Befehle markieren und ihre Ausgabe auswählen [1] | Markierungen muss man in Einstellungen und Shell-Profil selbst einrichten [1]; kein Explorer, Editor oder Git | Blöcke ohne Einrichtung; Projekte, Git und Editor eingebaut |
+| **Warp** | Befehle als **Blöcke**, moderne Eingabe; seit Ende 2024 ohne Anmeldung nutzbar [2], Grundfunktionen auch offline [3] | Beim ersten Start ist Internet nötig; Agent, Drive und Teilen brauchen die Cloud [3] | Blöcke in der echten Shell, vom ersten Start an offline |
+| **VS Code** | Erweiterungen, Suche, Statusleiste; das Terminal zeigt Erfolg und Fehler je Befehl und hält den Befehl beim Scrollen oben fest [4] | Das Terminal ist ein Nebenpanel; mehrere Projekte gehen nur über Multi-Root-Workspaces, deren Tabs sich mischen | Terminal im Mittelpunkt, Tabs getrennt nach Projekt |
+| **IntelliJ IDEA** | Run-Widget, starke Java-Unterstützung; mehrere Projekte über Workspaces möglich [5] | Workspaces muss man anlegen [5]; schwer, langsamer Start | Run/Build/Test ohne Import, Spaces entstehen von selbst |
+| **Zed** | schnell, ruhige Typografie; seit Oktober 2025 stabil für Windows [6] | Terminal ist Nebensache | ruhige Optik als Vorbild, aber Terminal zuerst |
+| **Arc** (Browser, als Muster) | Arbeitsbereiche mit eigener Farbe | – | Spaces für Projekte, automatisch zugeordnet |
 
-Fazit: Niemand verbindet ein echtes Terminal mit **projektbewusster** Ordnung. Windows Terminal kennt keine Projekte. VS Code und IntelliJ kennen Projekte, aber nur eins pro Fenster, und das Terminal ist Beiwerk. Warp hat die besten Terminal-Ideen, verlangt dafür aber Konto und Cloud.
+**Was ich korrigiert habe**
+
+- „Warp will ein Konto“ stimmt seit Ende 2024 nicht mehr.
+- „VS Code und IntelliJ können nur ein Projekt pro Fenster“ war falsch.
+- Befehlsmarkierungen im Terminal gibt es auch in VS Code und Windows Terminal. Command Blocks allein sind also **kein** Alleinstellungsmerkmal.
+
+**Fazit:** Neu ist nicht ein einzelnes Merkmal, sondern die Verbindung: ein Terminal als Hauptsache, das Projekte **von selbst** erkennt und trennt, Befehle ohne Einrichtung als Blöcke zeigt und Editor, Git sowie Run/Build/Test gleich mitbringt, komplett offline. Am eigenständigsten sind die automatischen Spaces. Dort lohnt sich der weitere Ausbau am meisten.
+
+**Quellen**
+
+1. [Shell-Integration in Windows Terminal](https://learn.microsoft.com/en-us/windows/terminal/tutorials/shell-integration)
+2. [Warp: Lifting the login requirement](https://warp.dev/blog/lifting-login-requirement)
+3. [Warp offline verwenden](https://docs.warp.dev/support-and-community/troubleshooting-and-support/using-warp-offline/)
+4. [Shell-Integration in VS Code](https://code.visualstudio.com/docs/terminal/shell-integration)
+5. [Workspaces in IntelliJ IDEA](https://www.jetbrains.com/help/idea/workspaces.html)
+6. [Zed für Windows](https://zed.dev/blog/zed-for-windows-is-here)
 
 ## 5. Konzept: „Gimbal hält die Orientierung“
 
 Ein Gimbal stabilisiert und hält den Horizont. Daraus folgen drei Merkmale:
 
-1. **Spaces:** Gimbal erkennt Projekte (Git-Repository oder Projektdatei) und ordnet Terminals und Dateien automatisch zu. Links steht eine farbige Kachel pro Projekt, mit Status (Befehl läuft, letzter Lauf fehlgeschlagen, Branch). Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Mehrere Repositories in einem Fenster, ohne Ordnungsarbeit.
+1. **Spaces:** Gimbal erkennt Projekte (Git-Repository oder Projektdatei) und ordnet Terminals und Dateien automatisch zu. Links steht eine farbige Kachel pro Projekt, mit Punkten für „Befehl läuft“ und „Ungespeichertes“. Branch und fehlgeschlagene Läufe zeigt die Kachel noch nicht, siehe Abschnitt 8. Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Mehrere Repositories in einem Fenster, ohne Ordnungsarbeit.
 2. **Command Blocks:** Jeder Befehl im Terminal bekommt einen farbigen Rand (läuft / ✓ / ✗) und die Dauer. Dazu Aktionen (wiederholen, Ausgabe kopieren, zu den Fehlern) und Springen mit `Ctrl+↑/↓`. Die Shell bleibt die echte PowerShell oder Bash.
 3. **Horizon-Leiste:** unten eine Leiste für das ganze Fenster mit Ort, Branch, Projekt samt Run/Build/Test sowie Zeile und Spalte im Editor. Die Tab-Leiste ist nur noch für Tabs da.
 
 Optisch:
 
 - **Gimbal Ink** als neues Standard-Theme, abgeleitet vom Logo: tiefes Tintenblau, Mint-Grün aus dem `>_`-Prompt als Akzent, Ring-Blau als zweiter Akzent, kein Lila.
-- Die Fenster-Chrome ist **dunkler** als der Inhalt, damit Code und Terminal hervortreten. Bei VS Code ist es umgekehrt.
+- Die Fenster-Chrome ist **dunkler** als der Inhalt, damit Code und Terminal hervortreten.
 
 ## 6. Entscheidungen und offene Fragen
 
 - Bisherige Nutzer von „Gimbal Dark“ werden einmalig auf „Gimbal Ink“ umgestellt. Gimbal Dark bleibt wählbar.
 - Ein Terminal gehört zu dem Projekt, in dem es geöffnet wurde. Wechselt es per `cd` in ein anderes Projekt, zieht es in dessen Space um. Ist es der aktive Tab, wechselt die Ansicht mit, es verschwindet also nie etwas vor deinen Augen.
 - Startseite, Einstellungen und andere Tabs ohne Ordner gelten in allen Spaces.
+- Der Temp-Ordner gilt nie als Projekt, genau wie der Benutzerordner.
+
+**Noch zu entscheiden: der Gimbal-Roboter**
+
+- Der Ordner `gimbalModel3d/` (291 Dateien, rund 48 MB) ist versehentlich mit Commit `155cb95` auf GitHub gelandet. Bleibt er dort, oder soll er wieder raus? Bei einem normalen Commit bleibt er in der Git-Historie sichtbar.
+- Die 40 Bilder der Build-Animation fehlen auf GitHub, weil `.gitignore` jeden Ordner namens `build` ausschließt. Lokal sind sie da.
+- Idee: den Roboter in Gimbal einbauen. Er könnte bei Builds mitlaufen und Erfolg oder Fehler anzeigen.
 
 ## 7. Protokoll
 
@@ -116,12 +148,16 @@ Optisch:
   - Ohne Repository zeigt das Git-Panel eine Erklärung und **Create repository** statt ausgegrauter Felder.
   - Der Explorer hat drei Knöpfe statt sechs; der Rest steht mit Text in einem Menü.
   - Paper und Daylight: Der Inhalt ist heller als der Rahmen, damit nicht mehr Beige auf Beige liegt.
+- **17.12.2026, Nachtrag:** Diese Datei überarbeitet. Konkurrenzvergleich nachgeprüft und korrigiert, Vorher/Nachher-Bilder ergänzt, offene Entscheidungen eingetragen.
 
-## 8. Was aus dem Review noch offen ist
+## 8. Was noch offen ist
 
-| Punkt | Einschätzung |
-|---|---|
-| **Schmales Fenster:** Die Seitenleisten klappen erst spät ein. | klein, lohnt sich als Nächstes |
-| **Tabs in der Windows-Titelleiste** wie bei Windows Terminal: spart eine Zeile und wirkt moderner. | groß, weil JavaFX 21 das nicht von sich aus kann |
-| **Spaces nach dem Neustart wiederherstellen:** offene Tabs je Projekt merken. | mittel, großer Nutzen im Alltag |
-| **Blöcke in WSL:** Dort meldet die Shell noch nichts. | mittel |
+In der Reihenfolge, die ich vorschlage:
+
+| # | Punkt | Aufwand | Warum |
+|---|---|---|---|
+| 1 | **Spaces nach dem Neustart wiederherstellen:** offene Tabs je Projekt merken | mittel | größter Nutzen im Alltag, stärkt das eigenständigste Merkmal |
+| 2 | **Kacheln aussagekräftiger:** letzter Lauf fehlgeschlagen, Branch | klein | war im Konzept vorgesehen, fehlt noch |
+| 3 | **Schmales Fenster:** Seitenleisten früher einklappen | klein | letzter offener Punkt aus dem Review |
+| 4 | **Blöcke in WSL** | mittel | dort meldet die Shell noch nichts |
+| 5 | **Tabs in der Windows-Titelleiste** wie bei Windows Terminal | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
