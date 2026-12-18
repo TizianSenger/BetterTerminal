@@ -16,7 +16,7 @@ Die Oberfläche ist englisch. Diese Anleitung nennt Schaltflächen, Menüs und T
 | [Editor](editor.md) | Schreiben, Fehler finden, umbenennen, im Projekt suchen, nebeneinander arbeiten |
 | [Vim-Modus](vim.md) | Vim-Tasten im Editor, ein- und ausschaltbar |
 | [Starten, bauen, testen](ausfuehren.md) | Projekte mit einem Klick starten, bauen und testen |
-| [Debugger](debugger.md) | Java-Programme anhalten und hineinsehen |
+| [Debugger](debugger.md) | Programme in Java, Python, JavaScript, TypeScript und Go anhalten und hineinsehen |
 | [Sprachen](sprachen.md) | Was für welche Programmiersprache geht |
 | [Dateien ansehen](dateien.md) | Explorer, Markdown, PDF, Bilder, Video |
 | [Companion](companion.md) | Der Roboter auf dem Desktop |

@@ -86,6 +86,9 @@ public interface Workspace {
      * Der Befehl wird erst fuer die konkrete Shell gebaut, damit Pfade richtig maskiert sind. */
     TerminalTab runInTerminal(Path directory, Function<ShellProfile, String> command);
 
+    /** Startet eine Aufgabe wie die Knoepfe oben rechts: mit Meldung am Ende, wiederholbar mit "Run: repeat last task". */
+    void runTask(dev.gimbal.run.ProjectTask task);
+
     void toast(String message, Tone tone);
 
     /** Rueckfrage mit zwei Knoepfen. */

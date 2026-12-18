@@ -121,6 +121,7 @@ public final class GitPanel extends BorderPane {
         app.git.statusProperty().addListener((o, a, b) -> {
             if (!Objects.equals(a, b)) show(b);
         });
+        app.git.untrustedProperty().addListener((o, a, b) -> show(app.git.status()));
         message.textProperty().addListener((o, a, b) -> updateCommitButton());
         show(app.git.status());
     }
@@ -144,6 +145,11 @@ public final class GitPanel extends BorderPane {
             history.getChildren().clear();
             stashes.getChildren().clear();
             historyKey = "";
+            Path untrusted = app.git.untrustedProperty().get();
+            if (untrusted != null) {
+                lists.getChildren().add(trustNotice(untrusted));
+                return;
+            }
             Label title = Ui.label("No repository here", "empty-title");
             Label text = Ui.label("Create one to see changes, commit and compare versions. Your files stay as they are.", "muted", "wrap");
             lists.getChildren().add(new VBox(10, title, text,
@@ -160,6 +166,18 @@ public final class GitPanel extends BorderPane {
         }
         loadStashes(s);
         loadHistory(s);
+    }
+
+    /** Hooks oder Einstellungen des Repositorys koennten Programme starten; ein geklontes hat so etwas nie. */
+    private Node trustNotice(Path root) {
+        Label title = Ui.label("Trust this repository?", "empty-title");
+        Label text = Ui.label("Its own Git settings or hooks can start programs, which happens when a repository comes from an archive "
+                + "instead of being cloned. Gimbal doesn't run Git here until you trust it. Trust it only if you know where it comes from.", "muted", "wrap");
+        Label where = Ui.label(root.toString(), "muted", "small", "wrap");
+        return new VBox(10, title, text, where, Ui.button("Trust repository", "fth-shield", () -> {
+            app.lsp.trust(root);
+            app.git.refresh();
+        }, "primary"));
     }
 
     private void createRepository() {

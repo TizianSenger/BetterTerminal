@@ -42,3 +42,26 @@ Assert-Ok 'npm ci'
 & node scripts\servers\pack.js $bundle\servers
 Assert-Ok 'Sprachserver packen'
 Write-Host "Sprachserver liegen in $bundle"
+
+# Debug-Adapter fuer Python (debugpy) und JavaScript/TypeScript (js-debug); Versionen und Pruefsummen in scripts/servers/debug.json
+$debug = Get-Content -Raw scripts\servers\debug.json | ConvertFrom-Json
+New-Item -ItemType Directory -Force "$bundle\debug" | Out-Null
+foreach ($a in $debug.PSObject.Properties) {
+    $item = $a.Value
+    $archive = ".cache\$($item.file)"
+    if (-not (Test-Path $archive)) {
+        Write-Host "Lade $($a.Name) $($item.version) ..."
+        Invoke-WebRequest -UseBasicParsing $item.url -OutFile "$archive.part"
+        Move-Item "$archive.part" $archive
+    }
+    if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $item.sha256) { throw "Pruefsumme von $archive stimmt nicht. Datei loeschen und erneut bauen." }
+}
+# Das Wheel ist ein Zip; gebraucht wird nur der Ordner debugpy
+$wheel = ".cache\debug-wheel"
+if (Test-Path $wheel) { Remove-Item -Recurse -Force $wheel }
+Expand-Archive -Path ".cache\$($debug.debugpy.file)" -DestinationPath $wheel
+Move-Item "$wheel\debugpy" "$bundle\debug\debugpy"
+Remove-Item -Recurse -Force $wheel
+& "$env:SystemRoot\System32\tar.exe" -xzf ".cache\$($debug.'js-debug'.file)" -C "$bundle\debug"
+Assert-Ok 'js-debug entpacken'
+Write-Host "Debug-Adapter liegen in $bundle\debug"

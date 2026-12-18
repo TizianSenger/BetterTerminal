@@ -211,10 +211,13 @@ public final class Pages {
             servers.add(Form.row(spec.name(), installed ? "" : java ? "Open a Java file and the editor offers to set it up."
                     : "Install with: " + spec.installHint(), Ui.label(installed ? "Installed" : "Not installed", installed ? "row-label" : "muted")));
         }
-        servers.add(Form.row("Trusted projects", app.prefs().lsp.trusted.isEmpty() ? "None yet." : String.join("\n", app.prefs().lsp.trusted),
+        // Gilt auch fuer Git: In Repositorys, deren Einstellungen Programme starten, ruft Gimbal Git erst danach auf
+        servers.add(Form.row("Trusted projects", (app.prefs().lsp.trusted.isEmpty() ? "None yet." : String.join("\n", app.prefs().lsp.trusted))
+                        + "\nApplies to language servers and to Git in repositories whose own settings can start programs.",
                 Ui.button("Reset", null, () -> {
                     app.settings.update(s -> s.lsp.trusted.clear());
                     app.lsp.restart();
+                    app.git.refresh();
                 })));
         f.section("Language servers", servers.toArray(Node[]::new));
         f.section("Syntax colors", Form.row(app.languages.all().size() - 1 + " languages built in",

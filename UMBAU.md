@@ -2,7 +2,7 @@
 
 Arbeitsdokument für den Umbau der Oberfläche. Wird nach jedem Schritt aktualisiert.
 
-Zuletzt aktualisiert am 17.12.2026
+Zuletzt aktualisiert am 18.12.2026
 
 ---
 
@@ -224,3 +224,9 @@ Optisch:
   - **Debugger für Java** (`debug`): Haltepunkte, Schritte, Aufrufe, Variablen, Werte unter der Maus, Halt bei nicht abgefangenen Ausnahmen, Anhängen an laufende Programme. Er nutzt JDI aus dem JDK, braucht also nichts Zusätzliches. Siehe [docs/debugger.md](docs/debugger.md).
   - **Blöcke in WSL** mit Bash, der Explorer folgt dort auch. Geprüft mit demselben Skript in Git Bash, weil WSL auf diesem Rechner erst nach einem Neustart läuft.
   - **Bug-Runde:** Zufällige Tastenfolgen fanden zwei Abstürze im Vim-Kern. Ein gespeicherter Haltepunkt rutschte beim Öffnen der Datei ans Ende. Haltepunkte konnten sich beim Speichern überholen. Die Reiter unten wurden bei wenig Platz unlesbar.
+- **18.12.2026, Debugger für mehr Sprachen, Einzeltests, Git-Vertrauen:**
+  - **Debugger für Python, JavaScript, TypeScript und Go.** Gimbal spricht jetzt das Debug Adapter Protocol (`debug/DapClient`, `DapSession`), Java bleibt bei JDI; beide stecken hinter `debug/Backend`, Leiste, Haltepunkte und Tasten sind dieselben. debugpy und js-debug liegen im Paket (`scripts/servers/debug.json`, geholt von `fetch-bundle.ps1`), Go braucht Delve. Das Programm läuft wie bei Java im Terminal.
+  - **Einzelne Tests:** ▶ neben jedem Test, » neben der Testklasse (`run/TestFinder`). JUnit mit Maven und Gradle, pytest, unittest, Go, Vitest, Jest, node:test. Befehl **Run: test at cursor**.
+  - **Git-Vertrauen:** Starten Einstellungen oder Hooks eines Repositorys Programme, ruft Gimbal dort Git erst nach **Trust repository** auf. Dieselbe Liste wie für die Sprachserver.
+  - **Dabei gefunden:** js-debug meldet sich zweimal als bereit, beim zweiten Setzen gingen die Haltepunkte verloren. Delve hält unter Windows nicht bei einem `panic`, Gimbal setzt deshalb selbst einen Haltepunkt auf `runtime.fatalpanic`. Im Temp-Ordner lag ein PNG namens `package.json`, an dem jedes Node-Programm darunter scheitert; nicht gelöscht, siehe Bericht.
+  - **WSL:** Ubuntu 26.04 ist installiert, die Blöcke ließen sich aber nicht prüfen: Ubuntu will beim ersten Start einen Linux-Benutzer mit Passwort.

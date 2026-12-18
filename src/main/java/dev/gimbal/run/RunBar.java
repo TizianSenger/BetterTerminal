@@ -83,11 +83,11 @@ public final class RunBar extends HBox {
             b.setVisible(p != null);
             b.setManaged(p != null);
         }
-        // Bisher nur fuer Java; andere Sprachen brauchen je ein eigenes Programm dafuer
-        boolean java = p != null && (p.type().startsWith("Maven") || p.type().startsWith("Gradle")) || f != null && f.name().endsWith(".java");
-        debug.setVisible(java);
-        debug.setManaged(java);
-        tip(debug, "Debug Java program", "debug.start");
+        // Java-Projekte als Ganzes, sonst die offene Datei (Python, JavaScript, TypeScript, Go)
+        boolean debuggable = p != null && (p.type().startsWith("Maven") || p.type().startsWith("Gradle")) || f != null && app.debug.handles(f.file());
+        debug.setVisible(debuggable);
+        debug.setManaged(debuggable);
+        tip(debug, f != null && app.debug.handles(f.file()) && !f.name().endsWith(".java") ? "Debug " + f.name() : "Debug program", "debug.start");
         run.setDisable(!projectRun && f == null);
         build.setDisable(p == null || p.first(Kind.BUILD).isEmpty());
         test.setDisable(p == null || p.first(Kind.TEST).isEmpty());

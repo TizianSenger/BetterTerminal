@@ -126,7 +126,7 @@ public final class Breakpoints {
         return copy;
     }
 
-    /** In der Form, die das laufende Programm kennt. Liest die Pakete aus den Dateien. */
+    /** In der Form, die ein Java-Programm kennt. Liest die Pakete aus den Dateien. */
     static List<DebugSession.Lines> forSession(Map<Path, Set<Integer>> snapshot) {
         List<DebugSession.Lines> all = new ArrayList<>();
         snapshot.forEach((file, l) -> {

@@ -2,12 +2,21 @@
 
 ![Angehaltenes Programm mit Aufrufen und Variablen](bilder/debugger.png)
 
-Mit dem Debugger hältst du ein Java-Programm an einer Zeile an und siehst dir an, was in den Variablen steht. Er ist dabei, es muss nichts installiert werden. Andere Sprachen kann er bisher nicht.
+Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, was in den Variablen steht. Das geht mit Java, Python, JavaScript, TypeScript und Go.
+
+| Sprache | Was dafür da sein muss |
+|---|---|
+| Java | nichts, das JDK bringt alles mit |
+| Python | Python selbst; der Debugger (debugpy) liegt bei |
+| JavaScript, TypeScript | nichts; der Debugger (js-debug) und Node liegen bei. TypeScript braucht Node 22.18 oder neuer |
+| Go | Go und Delve. Fehlt Delve, bietet Gimbal an, es zu installieren |
+
+Bei Python, JavaScript, TypeScript und Go startet Gimbal die offene Datei. Bei Java siehe [Was gestartet wird](#was-gestartet-wird).
 
 ## In drei Schritten
 
 1. Klicke links neben eine Zeilennummer oder drücke `F9`. Ein roter Punkt erscheint, das ist ein Haltepunkt.
-2. Drücke `Shift+F9` oder oben rechts auf **Debug**. Das Programm startet in einem Terminal, dort siehst du auch seine Ausgabe.
+2. Drücke `Shift+F9` oder oben rechts auf **Debug**. Das Programm startet in einem Terminal, dort siehst du auch seine Ausgabe und kannst Eingaben machen.
 3. Am Haltepunkt bleibt es stehen. Die Zeile ist hervorgehoben, unten stehen links die Aufrufe und rechts die Variablen.
 
 | Aktion | Kürzel |
@@ -24,19 +33,21 @@ Mit dem Debugger hältst du ein Java-Programm an einer Zeile an und siehst dir a
 
 - Fahre mit der Maus über einen Namen im Code, dann erscheint sein Wert.
 - Listen, Maps und Objekte lassen sich in der Leiste unten aufklappen.
-- Rechts oben in der Leiste gibst du Ausdrücke wie `gast.name`, `zahlen[2]` oder `liste.size()` ein. Rechnen und Aufrufe mit Parametern gehen nicht.
+- Rechts oben in der Leiste gibst du Ausdrücke wie `gast.name`, `zahlen[2]` oder `liste.size()` ein. Bei Java gehen Rechnen und Aufrufe mit Parametern nicht, bei den anderen Sprachen schon, etwa `len(gaeste)` oder `a + 1`. Vorsicht: Was der Ausdruck aufruft, läuft wirklich im Programm.
 - Ein Klick auf einen Aufruf links zeigt dessen Stelle und Variablen.
 
-Bei einer Ausnahme, die niemand abfängt, hält Gimbal an, bevor das Programm endet.
+Bei einer Ausnahme, die niemand abfängt, hält Gimbal an, bevor das Programm endet. Bei Go ist das ein `panic`; den Text dazu kann Delve nicht bei jeder Go-Version lesen, dann steht dort nur „panic“.
 
 ## Was gestartet wird
 
-Hat die offene Datei eine `main`-Methode, startet sie. Sonst das zuletzt gestartete Programm oder das einzige im Projekt; gibt es mehrere, fragt Gimbal.
+**Python, JavaScript, TypeScript, Go:** die offene Datei. Ist gerade keine offen, die zuletzt debuggte. Python nimmt die virtuelle Umgebung des Projekts (`.venv`, `venv` oder `env`), sonst das Python des Rechners. Bei Go startet in einem Modul das ganze Paket des Ordners.
+
+**Java:** Hat die offene Datei eine `main`-Methode, startet sie. Sonst das zuletzt gestartete Programm oder das einzige im Projekt; gibt es mehrere, fragt Gimbal.
 
 - **Einzelne Datei** ohne Projekt: Gimbal übersetzt sie selbst.
 - **Maven und Gradle:** Übersetzen und Klassenpfad übernimmt der Java-Sprachserver. Dafür muss dem Projekt vertraut sein, siehe [Sprachen](sprachen.md).
 
-## An ein laufendes Programm anhängen
+## An ein laufendes Java-Programm anhängen
 
 Für alles, was Gimbal nicht selbst startet, etwa Tests mit Maven oder ein Server:
 
@@ -50,3 +61,5 @@ Für alles, was Gimbal nicht selbst startet, etwa Tests mit Maven oder ein Serve
 - Haltepunkte wandern beim Tippen mit und bleiben nach einem Neustart. **Debug: remove all breakpoints** entfernt alle.
 - Änderst du den Code, während das Programm läuft, gilt das erst nach dem nächsten Start.
 - Steht in den Variablen „compiled without debug information“, wurde die Klasse ohne Variablennamen übersetzt.
+- Bei JavaScript führt „Aus der Methode heraus“ die Zeile des Aufrufs gleich zu Ende, der Pfeil steht dann eine Zeile tiefer. Delve hält bei „In die Methode hinein“ zuerst auf der Zeile mit `func`.
+- Wie die anderen Sprachen angebunden sind: Gimbal spricht das Debug Adapter Protocol, dasselbe wie VS Code. Mit `-Dgimbal.dap.trace=true` steht jede Nachricht im Protokoll.

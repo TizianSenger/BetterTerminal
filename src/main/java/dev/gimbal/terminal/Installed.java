@@ -1,6 +1,11 @@
 package dev.gimbal.terminal;
 
+import dev.gimbal.core.PathUtil;
+
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -30,6 +35,27 @@ public final class Installed {
         if (ShellRegistry.isWindows() && isPython(program) && !answers(program)) return Optional.of(pythonHint());
         FOUND.add(program);
         return Optional.empty();
+    }
+
+    /**
+     * Das Python der virtuellen Umgebung ({@code .venv}, {@code venv}, {@code env}) im Ordner oder darueber, sonst das
+     * des Rechners. Unter Windows ist "python" oft nur der Verweis auf den Store, der Starter "py" aber echt.
+     *
+     * @throws IOException mit einem Hinweis fuer den Nutzer, wenn es keines gibt
+     */
+    public static List<String> python(Path folder) throws IOException {
+        boolean windows = ShellRegistry.isWindows();
+        for (Path p = folder; p != null && !PathUtil.neverAProject(p); p = p.getParent()) {
+            for (String env : new String[]{".venv", "venv", "env"}) {
+                Path exe = p.resolve(env).resolve(windows ? "Scripts/python.exe" : "bin/python");
+                if (Files.isRegularFile(exe)) return List.of(exe.toString());
+            }
+        }
+        String plain = windows ? "python" : "python3";
+        Optional<String> problem = problem(plain);
+        if (problem.isEmpty()) return List.of(plain);
+        if (windows && ShellRegistry.findOnPath("py.exe").isPresent()) return List.of("py", "-3");
+        throw new IOException(problem.get());
     }
 
     /** Erstes Wort der Zeile, ohne PowerShell-Aufrufoperator; leer fuer Eingebautes und lokale Pfade. */

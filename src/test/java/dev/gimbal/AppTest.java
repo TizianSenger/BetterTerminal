@@ -455,6 +455,77 @@ class AppTest {
                 }));
     }
 
+    @Test
+    void debugsAPythonFileInTheEditor() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(dev.gimbal.core.Bundle.resolve("debug", "debugpy").isPresent(), "debugpy fehlt");
+        Path f = file("rechnen.py", """
+                summe = 0
+                for i in range(1, 4):
+                    summe += i
+                print("summe", summe)
+                """);
+        Fx.run(() -> window.openFile(f));
+        Fx.await("geladen", 5, () -> code().getLength() > 0);
+        Fx.run(() -> {
+            assertTrue(window.lookup(".run-bar").lookup(".button") != null);
+            ((EditorTab) active()).goToLine(3);
+            app.commands.run("debug.breakpoint");
+        });
+        Fx.await("roter Punkt", 5, () -> code().lookupAll(".breakpoint.set").size() == 1);
+        Fx.run(() -> app.commands.run("debug.start"));
+        Fx.await("angehalten", 60, () -> app.debug.paused() && active() instanceof EditorTab && app.debug.locationProperty().get() != null);
+        Fx.run(() -> {
+            assertEquals(3, app.debug.locationProperty().get().line());
+            assertTrue(code().getParagraph(2).getParagraphStyle().contains("execution-line"));
+        });
+        Fx.await("Variablen in der Leiste", 10, () -> TestApp.text(window.lookup(".debug-panel")).contains("summe"));
+        assertEquals("summe = 0", app.debug.evaluate("summe").get(10, java.util.concurrent.TimeUnit.SECONDS).orElseThrow());
+        Fx.run(() -> app.commands.run("debug.continue"));
+        Fx.await("naechste Runde", 10, () -> pausedWith("summe = 1"));
+        Fx.run(() -> {
+            app.commands.run("debug.clear");
+            app.commands.run("debug.continue");
+        });
+        Fx.await("zu Ende", 20, () -> !app.debug.active());
+        Fx.await("Ausgabe im Terminal", 10, () -> window.tabs().stream().filter(dev.gimbal.terminal.TerminalTab.class::isInstance)
+                .map(dev.gimbal.terminal.TerminalTab.class::cast).anyMatch(t -> {
+                    t.view().selectAll();
+                    return t.view().selectedText().contains("summe 6");
+                }));
+    }
+
+    @Test
+    void runsASingleTestFromTheEditor() throws Exception {
+        try {
+            dev.gimbal.terminal.Installed.python(dir);
+        } catch (java.io.IOException e) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, "kein Python: " + e.getMessage());
+        }
+        Path f = file("test_rechnen.py", """
+                import unittest
+
+                class RechnerTest(unittest.TestCase):
+                    def test_eins(self):
+                        print("lief " + "eins")
+
+                    def test_zwei(self):
+                        print("lief " + "zwei")
+                """);
+        Fx.run(() -> window.openFile(f));
+        Fx.await("Knoepfe neben den Tests", 10, () -> code().lookupAll(".test-run").stream()
+                .filter(n -> !((javafx.scene.control.Label) n).getText().isEmpty()).count() == 3);
+        Fx.run(() -> {
+            ((EditorTab) active()).goToLine(9);
+            app.commands.run("run.testHere");
+        });
+        Fx.await("nur der eine Test lief", 30, () -> window.tabs().stream().filter(dev.gimbal.terminal.TerminalTab.class::isInstance)
+                .map(dev.gimbal.terminal.TerminalTab.class::cast).filter(t -> t.view().session() != null).anyMatch(t -> {
+                    t.view().selectAll();
+                    String out = t.view().selectedText();
+                    return out.contains("lief zwei") && out.contains("Ran 1 test") && !out.contains("lief eins");
+                }));
+    }
+
     private static boolean pausedWith(String value) {
         try {
             return app.debug.paused() && value.equals(app.debug.evaluate("summe").get(2, java.util.concurrent.TimeUnit.SECONDS).orElse(""));

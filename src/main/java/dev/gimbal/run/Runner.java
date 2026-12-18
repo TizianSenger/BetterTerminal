@@ -50,7 +50,7 @@ public final class Runner {
     public ReadOnlyObjectProperty<Project> projectProperty() { return project.getReadOnlyProperty(); }
 
     /** Die Datei im Editor, die sich auch ohne Projekt starten laesst. */
-    public record FileRun(String name, Runnable action) {}
+    public record FileRun(String name, Path file, Runnable action) {}
 
     /** @param run null, wenn der aktive Tab nichts zu starten hat */
     public void setFile(FileRun run) { file.set(run); }

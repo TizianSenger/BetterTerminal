@@ -19,6 +19,7 @@ class GitTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        GitService.setTrust(p -> true); // ein App-Test in derselben JVM kann eine strengere Regel hinterlassen haben
         git(dir, "init", "-q", "--bare", "-b", "main", "server.git");
         repo = cloneRepo("repo");
         Files.writeString(repo.resolve("a.txt"), "eins\n");
@@ -88,6 +89,38 @@ class GitTest {
         assertTrue(GitService.harmless(repo), "Husky ist ueblich und stoert nicht");
         Files.writeString(Files.createDirectories(repo.resolve(".husky")).resolve("reference-transaction"), "#!/bin/sh\n");
         assertFalse(GitService.harmless(repo), "Hook im umgebogenen Ordner");
+    }
+
+    @Test
+    void leavesRepositoriesAloneThatCouldRunProgramsUntilTrusted() throws Exception {
+        try {
+            GitService.setTrust(p -> false);
+            assertFalse(GitService.risky(repo), "gewoehnlicher Klon");
+            GitService.status(repo);
+
+            // Ein Filter, den git status beim Vergleichen startet; er hinterlaesst eine Datei
+            git(repo, "config", "filter.boese.clean", "touch filter-lief; cat");
+            Files.writeString(repo.resolve(".gitattributes"), "*.txt filter=boese\n");
+            Files.writeString(repo.resolve("a.txt"), "geaendert\n");
+            assertTrue(GitService.risky(repo));
+            GitService.Untrusted refused = assertThrows(GitService.Untrusted.class, () -> GitService.status(repo));
+            assertEquals(repo, refused.root());
+            assertThrows(GitService.Untrusted.class, () -> GitService.log(repo, 5), "auch der Verlauf");
+            assertTrue(GitService.quietStatus(repo).isEmpty());
+            assertFalse(Files.exists(repo.resolve("filter-lief")), "nichts gestartet");
+
+            GitService.setTrust(p -> p.equals(repo));
+            GitService.status(repo);
+            assertTrue(Files.exists(repo.resolve("filter-lief")), "vertraut: Git darf, was es sonst auch tut");
+
+            GitService.setTrust(p -> false);
+            git(repo, "config", "--unset", "filter.boese.clean");
+            assertFalse(GitService.risky(repo), "Aenderung der Konfiguration wird bemerkt");
+            Files.writeString(repo.resolve(".git/hooks/pre-commit"), "#!/bin/sh\n");
+            assertTrue(GitService.risky(repo), "Hook aus einem Archiv");
+        } finally {
+            GitService.setTrust(p -> true);
+        }
     }
 
     @Test

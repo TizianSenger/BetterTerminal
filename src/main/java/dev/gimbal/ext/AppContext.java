@@ -77,6 +77,7 @@ public final class AppContext {
         git = new GitMonitor(settings);
         drafts = new Drafts(dirs.drafts());
         lsp = new LspService(settings, dirs.root().resolve("lsp"));
+        GitService.setTrust(lsp::isTrusted);
         breakpoints = new Breakpoints(dirs.root().resolve("breakpoints.json"));
         debug = new Debugger(this);
     }

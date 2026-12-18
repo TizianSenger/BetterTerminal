@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Laedt die Werkzeuge fuer Go, Rust, C/C++ und C# nach .cache/tools (rund 2 GB), damit deren Tests nicht
+# Laedt die Werkzeuge fuer Go (samt Delve), Rust, C/C++ und C# nach .cache/tools (rund 2 GB), damit deren Tests nicht
 # uebersprungen werden. In Git Bash starten. Am System aendert sich nichts.
 set -eu
 cd "$(dirname "$0")/.."
@@ -14,6 +14,8 @@ if [ ! -x go/bin/go.exe ]; then
   curl -sSfL -o go.zip "https://go.dev/dl/$G" && unzip -qo go.zip && rm go.zip
 fi
 GOPATH="$(w "$T/gopath")" GOCACHE="$(w "$T/gocache")" GOTOOLCHAIN=local ./go/bin/go.exe install golang.org/x/tools/gopls@latest
+# Delve fuer den Debugger
+GOPATH="$(w "$T/gopath")" GOCACHE="$(w "$T/gocache")" GOTOOLCHAIN=local ./go/bin/go.exe install github.com/go-delve/delve/cmd/dlv@latest
 if [ ! -x cargo/bin/rust-analyzer.exe ]; then
   curl -sSfL -o rustup-init.exe https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-gnu/rustup-init.exe
   RUSTUP_HOME="$(w "$T/rustup")" CARGO_HOME="$(w "$T/cargo")" ./rustup-init.exe -y --no-modify-path --profile minimal \

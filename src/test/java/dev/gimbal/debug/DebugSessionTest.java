@@ -1,8 +1,9 @@
 package dev.gimbal.debug;
 
-import com.sun.jdi.request.StepRequest;
+import com.sun.jdi.ObjectReference;
 import dev.gimbal.debug.DebugSession.Lines;
-import dev.gimbal.debug.DebugSession.Stop;
+import dev.gimbal.debug.Backend.Step;
+import dev.gimbal.debug.Backend.Stop;
 import dev.gimbal.debug.Values.Variable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -63,7 +64,7 @@ class DebugSessionTest {
     private DebugSession session;
     private Process process;
 
-    private final DebugSession.Listener listener = new DebugSession.Listener() {
+    private final Backend.Listener listener = new Backend.Listener() {
         @Override public void connected() { events.add("connected"); }
         @Override public void stopped(Stop stop) { events.add(stop); }
         @Override public void resumed() { events.add("resumed"); }
@@ -145,12 +146,12 @@ class DebugSessionTest {
         assertEquals("ROT", value(v, "farbe"));
         assertEquals("5", value(v, "box"));
         assertEquals("null", value(v, "leer"));
-        assertNull(variable(v, "box").object(), "nichts zum Aufklappen");
-        List<Variable> guests = session.children(variable(v, "gaeste").object()).get(10, TimeUnit.SECONDS);
+        assertNull(variable(v, "box").handle(), "nichts zum Aufklappen");
+        List<Variable> guests = session.children((ObjectReference) variable(v, "gaeste").handle()).get(10, TimeUnit.SECONDS);
         assertEquals(List.of("[0]", "[1]"), guests.stream().map(Variable::name).toList());
-        List<Variable> guest = session.children(guests.get(1).object()).get(10, TimeUnit.SECONDS);
+        List<Variable> guest = session.children((ObjectReference) guests.get(1).handle()).get(10, TimeUnit.SECONDS);
         assertEquals("\"Li\\\"nus\"", value(guest, "name"));
-        List<Variable> map = session.children(variable(v, "alter").object()).get(10, TimeUnit.SECONDS);
+        List<Variable> map = session.children((ObjectReference) variable(v, "alter").handle()).get(10, TimeUnit.SECONDS);
         assertEquals("36", value(map, "[\"Ada\"]"));
 
         assertEquals("4", evaluate("zahlen[1]"));
@@ -160,17 +161,17 @@ class DebugSessionTest {
         assertEquals("\"innen\"", evaluate("probe.feld"));
         for (String unknown : new String[]{"gibtsnicht", "zahlen[9]", "leer.x", "1 + 1", "probe.rechne(3)"}) assertEquals("-", evaluate(unknown), unknown);
 
-        session.step(StepRequest.STEP_INTO);
+        session.step(Step.INTO);
         s = stop();
         assertEquals("Probe.rechne", s.frames().get(0).name());
         assertEquals("20", value(session.variables(0).get(10, TimeUnit.SECONDS), "a"));
         assertTrue(value(session.variables(1).get(10, TimeUnit.SECONDS), "farbe").equals("ROT"), "der Aufrufer ist weiter lesbar");
-        session.step(StepRequest.STEP_OVER);
+        session.step(Step.OVER);
         s = stop();
         assertEquals(line("return b + 1"), s.frames().get(0).line());
         assertEquals("40", evaluate("b"));
         assertEquals("\"innen\"", evaluate("this.feld"));
-        session.step(StepRequest.STEP_OUT);
+        session.step(Step.OUT);
         s = stop();
         assertEquals("Probe.main", s.frames().get(0).name());
 

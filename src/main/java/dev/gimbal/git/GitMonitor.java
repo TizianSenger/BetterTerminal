@@ -26,6 +26,7 @@ public final class GitMonitor {
     private final SettingsStore settings;
     private final ReadOnlyObjectWrapper<GitStatus> status = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<Path> directory = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<Path> untrusted = new ReadOnlyObjectWrapper<>();
     private final Map<Path, Long> lastFetch = new HashMap<>();
     private final Timeline timer = new Timeline();
     private boolean loading;
@@ -79,15 +80,18 @@ public final class GitMonitor {
         Async.run(() -> {
             Path root = GitService.findRoot(dir).orElse(null);
             return root == null ? null : GitService.status(root);
-        }, s -> done(dir, s), t -> {
+        }, s -> done(dir, s, null), t -> {
             LOG.log(Level.FINE, "git status fehlgeschlagen", t);
-            done(dir, null);
+            done(dir, null, t instanceof GitService.Untrusted u ? u.root() : null);
         });
     }
 
-    private void done(Path dir, GitStatus s) {
+    private void done(Path dir, GitStatus s, Path notTrusted) {
         loading = false;
-        if (dir.equals(directory.get())) status.set(s);
+        if (dir.equals(directory.get())) {
+            untrusted.set(notTrusted);
+            status.set(s);
+        }
         if (again || !dir.equals(directory.get())) {
             again = false;
             refresh();
@@ -108,6 +112,9 @@ public final class GitMonitor {
     }
 
     public ReadOnlyObjectProperty<GitStatus> statusProperty() { return status.getReadOnlyProperty(); }
+
+    /** Repository, das Gimbal nicht anfasst, bis man ihm vertraut; null = keins. */
+    public ReadOnlyObjectProperty<Path> untrustedProperty() { return untrusted.getReadOnlyProperty(); }
     public GitStatus status() { return status.get(); }
     public Path directory() { return directory.get(); }
 }

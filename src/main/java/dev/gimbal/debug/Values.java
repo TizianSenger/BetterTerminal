@@ -38,8 +38,8 @@ final class Values {
     private static final Pattern EXPRESSION = Pattern.compile("[\\p{L}_$][\\p{L}\\p{N}_$]*(?:\\s*\\.\\s*[\\p{L}_$][\\p{L}\\p{N}_$]*(?:\\(\\))?|\\[\\d{1,9}])*");
     private static final Pattern PART = Pattern.compile("([\\p{L}_$][\\p{L}\\p{N}_$]*)(\\(\\))?|\\[(\\d+)]");
 
-    /** @param object zum Aufklappen; null = einfacher Wert */
-    record Variable(String name, String type, String value, ObjectReference object) {}
+    /** @param handle zum Aufklappen, je nach Verbindung ein ObjectReference oder eine Nummer; null = einfacher Wert */
+    record Variable(String name, String type, String value, Object handle) {}
 
     private Values() {}
 
@@ -60,7 +60,7 @@ final class Values {
 
     private static Variable variable(String name, Value v) {
         boolean opens = v instanceof ObjectReference o && !(v instanceof StringReference) && !BOXES.contains(o.referenceType().name()) && !isEnum(o);
-        return new Variable(name, v == null ? "" : shortName(v.type().name()), show(v), opens ? (ObjectReference) v : null);
+        return new Variable(name, v == null ? "" : shortName(v.type().name()), show(v), opens ? v : null);
     }
 
     static String shortName(String type) {

@@ -113,6 +113,11 @@ public final class LspService {
         }
     }
 
+    /** Hat man diesem Ordner oder einem darueber vertraut? Gilt fuer Sprachserver, Git und den Debugger. */
+    public boolean isTrusted(Path root) {
+        return trusted(root);
+    }
+
     private boolean trusted(Path root) {
         return settings.get().lsp.trusted.stream().anyMatch(t -> {
             try {

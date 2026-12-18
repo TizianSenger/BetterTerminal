@@ -1,0 +1,14 @@
+{
+  "debugpy": {
+    "version": "1.8.22",
+    "file": "debugpy-1.8.22-py2.py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/56/3d/c7dc9f35bc9e22cdb53679f844bee40fd5cff871862f60595869a433400d/debugpy-1.8.22-py2.py3-none-any.whl",
+    "sha256": "A9E9D3550E15CA479C59333E90845029190531F0CACFEDAB3B815A57BD913947"
+  },
+  "js-debug": {
+    "version": "1.151.0",
+    "file": "js-debug-dap-v1.151.0.tar.gz",
+    "url": "https://github.com/microsoft/vscode-js-debug/releases/download/v1.151.0/js-debug-dap-v1.151.0.tar.gz",
+    "sha256": "E106F4B93E28240A6D02587709C9B243B866F0FA4A2DB3FC44D6E7F69BEF27D4"
+  }
+}

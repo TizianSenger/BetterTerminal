@@ -61,7 +61,7 @@
     ]
   },
   {
-    "id": "typescript", "name": "TypeScript", "extensions": ["ts", "tsx", "mts", "cts"], "lineComment": "//",
+    "id": "typescript", "name": "TypeScript", "extensions": ["ts", "tsx", "mts", "cts"], "lineComment": "//", "run": "node {file}",
     "rules": [
       { "style": "comment", "use": "slash-comment" },
       { "style": "string", "use": "template-string" },

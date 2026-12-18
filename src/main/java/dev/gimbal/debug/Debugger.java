@@ -1,11 +1,11 @@
 package dev.gimbal.debug;
 
-import com.sun.jdi.request.StepRequest;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.PathUtil;
 import dev.gimbal.core.Texts;
-import dev.gimbal.debug.DebugSession.Frame;
-import dev.gimbal.debug.DebugSession.Stop;
+import dev.gimbal.debug.Backend.Frame;
+import dev.gimbal.debug.Backend.Step;
+import dev.gimbal.debug.Backend.Stop;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.lsp.LspService;
@@ -21,6 +21,7 @@ import javafx.util.Duration;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,8 +31,9 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Startet Java-Programme unter dem Debugger und haelt fest, wo sie stehen. Nur auf dem JavaFX-Thread benutzen.
- * Das Programm laeuft in einem gewoehnlichen Terminal, Ein- und Ausgabe bleiben also dort.
+ * Startet Programme unter dem Debugger und haelt fest, wo sie stehen. Nur auf dem JavaFX-Thread benutzen.
+ * Das Programm laeuft in einem gewoehnlichen Terminal, Ein- und Ausgabe bleiben also dort. Java spricht ueber JDI,
+ * Python, JavaScript, TypeScript und Go ueber einen Debug-Adapter (siehe {@link DapLaunch}).
  */
 public final class Debugger {
     public enum State { IDLE, STARTING, RUNNING, PAUSED }
@@ -45,7 +47,9 @@ public final class Debugger {
     private final ReadOnlyObjectWrapper<State> state = new ReadOnlyObjectWrapper<>(State.IDLE);
     private final ReadOnlyObjectWrapper<Stop> stop = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<Location> location = new ReadOnlyObjectWrapper<>();
-    private DebugSession session;
+    private Backend session;
+    /** Solange true, wartet der Start einer Sitzung ueber einen Adapter noch auf die Verbindung. */
+    private volatile boolean connecting;
     private int frame;
     private Path root;
     private Path lastFile;
@@ -53,8 +57,15 @@ public final class Debugger {
     private final Map<String, Optional<Path>> files = new HashMap<>();
     private TerminalTab terminal;
     private final ChangeListener<Boolean> terminalListener = (o, a, busy) -> {
-        // Das Programm ist zu Ende, ohne sich je gemeldet zu haben, etwa weil java einen Fehler meldet
-        if (!busy && state.get() == State.STARTING && session != null) session.stop();
+        if (busy) return;
+        if (state.get() == State.STARTING && session == null && connecting) {
+            // Das Programm ist zu Ende, bevor der Adapter sich verbinden konnte, etwa wegen eines Syntaxfehlers
+            connecting = false;
+            failed("The program ended before the debugger could connect. Its output is in the terminal.");
+        } else if (session != null && (state.get() == State.STARTING || session instanceof DapSession)) {
+            // Zu Ende, ohne sich je gemeldet zu haben, etwa weil java einen Fehler meldet; ein Adapter merkt es nicht immer selbst
+            session.stop();
+        }
     };
 
     public Debugger(AppContext app) {
@@ -76,13 +87,31 @@ public final class Debugger {
         return state.get() == State.PAUSED;
     }
 
+    /** Lassen sich in Dateien dieser Sprache (ID aus languages.json) Haltepunkte setzen? */
+    public static boolean supports(String languageId) {
+        return DapLaunch.supports(languageId);
+    }
+
+    /** Laesst sich diese Datei selbst unter dem Debugger starten? */
+    public static boolean canDebug(Path file) {
+        return file != null && DapLaunch.debuggable(file);
+    }
+
+    /** Wie {@link #canDebug}, fuer Pakete, die den Debugger nur ueber den AppContext kennen. */
+    public boolean handles(Path file) {
+        return canDebug(file);
+    }
+
     private void tell(String text, Tone tone) {
         app.workspace().toast(text, tone);
     }
 
     // ---------------------------------------------------------------- Starten
 
-    /** @param open die Java-Datei im Editor, null = keine; ohne main zaehlt das zuletzt gestartete oder einzige Programm */
+    /**
+     * @param open die Datei im Editor, null = keine. Python, JavaScript, TypeScript und Go starten die Datei selbst;
+     *             bei Java zaehlt ohne main das zuletzt gestartete oder einzige Programm
+     */
     public void start(Path open) {
         if (active()) {
             if (paused()) resume();
@@ -90,6 +119,12 @@ public final class Debugger {
             return;
         }
         if (!app.workspace().saveAll()) return;
+        Path script = open != null && canDebug(open) && !isJava(open) ? open
+                : open == null && lastFile != null && !isJava(lastFile) && Files.isRegularFile(lastFile) ? lastFile : null;
+        if (script != null) {
+            launchAdapter(script);
+            return;
+        }
         Path folder = open != null ? PathUtil.folderOf(open) : app.workspace().directoryProperty().get();
         if (folder == null) return;
         Path before = lastFile;
@@ -99,6 +134,10 @@ public final class Debugger {
             else app.workspace().choose("Debug which program?", found.stream().map(f -> new PaletteItem(Texts.name(f),
                         String.valueOf(f.getParent()), "fth-crosshair", "", () -> launch(f))).toList());
         });
+    }
+
+    private static boolean isJava(Path file) {
+        return "java".equals(DapLaunch.extension(file));
     }
 
     private static List<Path> candidates(Path open, Path folder, Path before) throws IOException {
@@ -214,6 +253,52 @@ public final class Debugger {
         }, t -> failed(Texts.message(t)));
     }
 
+    // ---------------------------------------------------------------- Starten ueber einen Debug-Adapter
+
+    private void launchAdapter(Path file) {
+        lastFile = file;
+        files.clear();
+        root = PathUtil.folderOf(file);
+        state.set(State.STARTING);
+        Async.run(() -> DapLaunch.forFile(file), this::beginAdapter, this::missing);
+    }
+
+    private void missing(Throwable t) {
+        state.set(State.IDLE);
+        if (t instanceof DapLaunch.Missing m && !m.install.isEmpty()) {
+            if (app.workspace().confirm("Debug", m.getMessage() + " Install it now? This runs: " + m.install, "Install in terminal")) {
+                Path home = Path.of(System.getProperty("user.home"));
+                app.workspace().runInTerminal(home, shell -> m.install);
+            }
+            return;
+        }
+        tell(Texts.message(t), Tone.WARNING);
+    }
+
+    private void beginAdapter(DapLaunch launch) {
+        if (state.get() != State.STARTING) return;
+        Events events = new Events();
+        var points = app.breakpoints.snapshot();
+        connecting = true;
+        forgetTerminal();
+        terminal = app.workspace().runInTerminal(launch.directory(), launch::command);
+        terminal.busyProperty().addListener(terminalListener);
+        Async.run(() -> DapSession.connect(launch, events, points, () -> connecting), s -> {
+            connecting = false;
+            events.own = s;
+            session = s;
+            if (state.get() != State.STARTING) {
+                s.stop();
+                return;
+            }
+            s.begin();
+        }, t -> {
+            if (!connecting) return; // schon gemeldet oder abgebrochen
+            connecting = false;
+            failed("The " + launch.language() + " debugger could not connect: " + Texts.message(t));
+        });
+    }
+
     private void forgetTerminal() {
         if (terminal != null) terminal.busyProperty().removeListener(terminalListener);
         terminal = null;
@@ -248,20 +333,15 @@ public final class Debugger {
     }
 
     private void sendBreakpoints() {
-        DebugSession s = session;
-        if (s == null) return;
-        var points = app.breakpoints.snapshot();
-        Async.run(() -> Breakpoints.forSession(points), list -> {
-            // Zwei schnelle Klicks: Nur der letzte Stand zaehlt
-            if (points.equals(app.breakpoints.snapshot())) s.setBreakpoints(list);
-        });
+        // Die Sitzung arbeitet Auftraege der Reihe nach ab, bei zwei schnellen Klicks gilt also der letzte
+        if (session != null) session.updateBreakpoints(app.breakpoints.snapshot());
     }
 
     // ---------------------------------------------------------------- Rueckmeldungen
 
     /** Meldungen einer Sitzung; was eine schon beendete noch schickt, zaehlt nicht mehr. */
-    private final class Events implements DebugSession.Listener {
-        private DebugSession own;
+    private final class Events implements Backend.Listener {
+        private Backend own;
 
         private void later(Runnable r) {
             Platform.runLater(() -> {
@@ -283,7 +363,7 @@ public final class Debugger {
                 state.set(State.PAUSED);
                 stop.set(now);
                 // Der erste Aufruf mit eigener Quelle; darueber liegt oft Code aus Bibliotheken
-                choose(now, 0);
+                choose(now, 0, "Breakpoint".equals(now.reason()) || now.step(), projectTop());
                 if (!now.step()) app.workspace().bringToFront(null); // bei Schritten ist man schon da
             });
         }
@@ -300,7 +380,10 @@ public final class Debugger {
         @Override
         public void ended(String reason) {
             later(() -> {
+                boolean adapter = session instanceof DapSession;
                 session = null;
+                // Haengt ein Adapter nur am Programm, laeuft es nach dem Trennen weiter; dann wie mit Strg+C beenden
+                if (adapter && terminal != null && terminal.isRunningCommand()) terminal.view().session().send("\u0003");
                 forgetTerminal();
                 location.set(null);
                 stop.set(null);
@@ -310,17 +393,37 @@ public final class Debugger {
         }
     }
 
-    private void choose(Stop now, int index) {
+    /**
+     * @param anywhere false = nur Dateien im Projekt; bei einer Ausnahme zeigt ein Adapter sonst gern zuerst die
+     *                 Quelle der Laufzeit, etwa runtime/panic.go von Go
+     */
+    private void choose(Stop now, int index, boolean anywhere, Path top) {
         if (index >= now.frames().size()) {
+            if (!anywhere) {
+                choose(now, 0, true, top);
+                return;
+            }
             frame = 0;
             location.set(null);
             return;
         }
         find(now.frames().get(index), file -> {
             if (stop.get() != now) return;
-            if (file.isPresent()) select(now.frames().get(index));
-            else choose(now, index + 1);
+            if (file.isPresent() && (anywhere || file.get().startsWith(top))) select(now.frames().get(index));
+            else choose(now, index + 1, anywhere, top);
         });
+    }
+
+    /** Das Repository um den gestarteten Ordner, sonst der Ordner selbst. */
+    private Path projectTop() {
+        Path base = root;
+        try {
+            base = root.toRealPath();
+        } catch (IOException | RuntimeException e) {
+            // der Ordner ist inzwischen weg; dann eben so
+        }
+        Path start = base;
+        return dev.gimbal.git.GitService.findRoot(start).filter(r -> !PathUtil.neverAProject(r)).orElse(start);
     }
 
     /** Zeigt einen Aufruf aus der Liste: seine Stelle im Editor und seine Variablen. */
@@ -355,7 +458,8 @@ public final class Debugger {
         Path base = root;
         Path started = lastFile;
         Async.run(() -> {
-            if (started != null && Breakpoints.sourceOf(started).equals(f.source())) return Optional.of(started);
+            if (!f.source().endsWith(".java")) return existing(f.source());
+            if (started != null && isJava(started) && Breakpoints.sourceOf(started).equals(f.source())) return Optional.of(started);
             Path wanted = Path.of(f.source());
             // Wie LspService: Bei Maven-Modulen liegt die Quelle oft im Nachbarmodul
             Path top = dev.gimbal.git.GitService.findRoot(base).filter(r -> !PathUtil.neverAProject(r)).orElse(base);
@@ -364,6 +468,16 @@ public final class Debugger {
             files.put(f.source(), found);
             then.accept(found);
         });
+    }
+
+    /** Adapter melden volle Pfade, Java nur den Pfad ab dem Paket. */
+    private static Optional<Path> existing(String source) {
+        try {
+            Path p = Path.of(source);
+            return p.isAbsolute() && Files.isRegularFile(p) ? Optional.of(p.toRealPath()) : Optional.empty();
+        } catch (InvalidPathException | IOException e) {
+            return Optional.empty(); // etwa "node:internal/…"
+        }
     }
 
     // ---------------------------------------------------------------- Steuern
@@ -376,20 +490,21 @@ public final class Debugger {
         if (state.get() == State.RUNNING && session != null) session.pause();
     }
 
-    public void over() { step(StepRequest.STEP_OVER); }
+    public void over() { step(Step.OVER); }
 
-    public void into() { step(StepRequest.STEP_INTO); }
+    public void into() { step(Step.INTO); }
 
-    public void out() { step(StepRequest.STEP_OUT); }
+    public void out() { step(Step.OUT); }
 
-    private void step(int depth) {
-        if (paused() && session != null) session.step(depth);
+    private void step(Step how) {
+        if (paused() && session != null) session.step(how);
         else tell("The program is not paused. Set a breakpoint and start the debugger.", Tone.INFO);
     }
 
     public void stop() {
+        connecting = false;
         if (session != null) session.stop();
-        else if (active()) state.set(State.IDLE); // noch beim Uebersetzen
+        else if (active()) state.set(State.IDLE); // noch beim Uebersetzen oder Verbinden
     }
 
     // ---------------------------------------------------------------- Werte
@@ -399,12 +514,14 @@ public final class Debugger {
     }
 
     CompletableFuture<List<Values.Variable>> children(Values.Variable v) {
-        return session == null || v.object() == null ? CompletableFuture.completedFuture(List.of()) : session.children(v.object());
+        return session == null || v.handle() == null ? CompletableFuture.completedFuture(List.of()) : session.expand(v);
     }
 
     /** "name = wert" fuer die Anzeige unter der Maus; leer, wenn der Ausdruck hier nichts bedeutet. */
     public CompletableFuture<Optional<String>> evaluate(String expression) {
-        if (!paused() || session == null || !Values.isExpression(expression)) return CompletableFuture.completedFuture(Optional.empty());
+        if (!paused() || session == null || expression.isBlank()) return CompletableFuture.completedFuture(Optional.empty());
+        // Java kann nur Namen, Felder und Aufrufe ohne Parameter; ein Adapter rechnet selbst
+        if (session instanceof DebugSession && !Values.isExpression(expression)) return CompletableFuture.completedFuture(Optional.empty());
         return session.evaluate(frame, expression).thenApply(v -> v.map(x -> x.name() + " = " + x.value()));
     }
 }

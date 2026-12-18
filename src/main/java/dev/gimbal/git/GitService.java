@@ -18,7 +18,9 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /**
  * Duenne Schicht ueber dem installierten {@code git}. So gelten automatisch die Konfiguration,
@@ -28,7 +30,25 @@ public final class GitService {
     private static final int LOCAL_TIMEOUT = 30;
     private static final int NETWORK_TIMEOUT = 180;
 
-    public static final class GitException extends IOException {
+    /**
+     * Eintraege in der Konfiguration eines Repositorys, mit denen Git selbst Programme startet: bei status ueber Filter
+     * und fsmonitor, beim Diff ueber externe Programme, beim Commit ueber Hooks, bei Includes unsichtbar ueber andere Dateien.
+     */
+    private static final Pattern STARTS_PROGRAMS = Pattern.compile("(?i)core\\.(fsmonitor|hookspath|sshcommand|gitproxy|askpass|editor|pager|alternaterefscommand)"
+            + "|filter\\..*|diff\\.external|diff\\..*\\.(command|textconv)|merge\\..*\\.driver|gpg\\..*|credential\\..*|include(if)?\\..*"
+            + "|remote\\..*\\.(uploadpack|receivepack|vcs)|sequence\\.editor|uploadpack\\..*|extensions\\.worktreeconfig");
+    /** Wer entscheidet, ob einem Ordner vertraut wird. Ohne Anmeldung (Tests, Werkzeuge) gilt jeder als vertraut. */
+    private static volatile Predicate<Path> trust = p -> true;
+    private static final Map<Path, Risk> RISKS = new ConcurrentHashMap<>();
+
+    /** Gemerkte Pruefung; gilt, solange sich Konfiguration und Hook-Ordner nicht aendern. */
+    private record Risk(Path config, Path hooks, long configTime, long hooksTime, boolean risky) {}
+
+    public static void setTrust(Predicate<Path> rule) {
+        trust = rule;
+    }
+
+    public static class GitException extends IOException {
         private static final long serialVersionUID = 1L;
 
         public GitException(String message) {
@@ -37,6 +57,21 @@ public final class GitService {
 
         public GitException(String message, Throwable cause) {
             super(message, cause);
+        }
+    }
+
+    /** Gimbal ruft Git in diesem Repository erst auf, wenn man ihm vertraut. */
+    public static final class Untrusted extends GitException {
+        private static final long serialVersionUID = 1L;
+        private final transient Path root;
+
+        Untrusted(Path root) {
+            super("This repository's own Git settings can start programs. Gimbal leaves it alone until you trust it.");
+            this.root = root;
+        }
+
+        public Path root() {
+            return root;
         }
     }
 
@@ -354,7 +389,57 @@ public final class GitService {
 
     private record Result(int exit, String out, String err) {}
 
+    /**
+     * Koennte Git in diesem Repository von selbst Programme starten, ueber eigene Einstellungen oder Hooks? Bei einem
+     * geklonten Repository nie: Konfiguration und Hooks kommen beim Klonen nicht mit, wohl aber aus einem Archiv.
+     */
+    public static boolean risky(Path root) throws IOException {
+        Risk known = RISKS.get(root);
+        if (known != null && known.configTime == modified(known.config) && known.hooksTime == modified(known.hooks)) return known.risky;
+        Result paths = execRaw(root, LOCAL_TIMEOUT, Map.of(), List.of("rev-parse", "--git-path", "config", "--git-path", "hooks"), "");
+        if (paths.exit != 0) return false; // kein Repository
+        List<String> lines = paths.out.lines().toList();
+        if (lines.size() < 2) return false;
+        Path config = root.resolve(lines.get(0).strip());
+        Path hooks = root.resolve(lines.get(1).strip());
+        long configTime = modified(config);
+        long hooksTime = modified(hooks);
+        Result names = execRaw(root, LOCAL_TIMEOUT, Map.of(), List.of("config", "--local", "--name-only", "--list"), "");
+        boolean risky = names.out.lines().anyMatch(n -> STARTS_PROGRAMS.matcher(n.strip()).matches()) || hasHooks(hooks);
+        RISKS.put(root, new Risk(config, hooks, configTime, hooksTime, risky));
+        return risky;
+    }
+
+    /** Beispiele, die Git beim Anlegen mitbringt, enden auf ".sample" und laufen nie. */
+    private static boolean hasHooks(Path hooks) {
+        try (var files = Files.list(hooks)) {
+            return files.anyMatch(f -> !f.getFileName().toString().endsWith(".sample") && Files.isRegularFile(f));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static long modified(Path p) {
+        try {
+            return Files.getLastModifiedTime(p).toMillis();
+        } catch (IOException e) {
+            return -1;
+        }
+    }
+
+    /** Wirft {@link Untrusted}, wenn Git hier Programme starten koennte und niemand dem Repository vertraut. */
+    private static void guard(Path dir) throws IOException {
+        Optional<Path> root = findRoot(dir);
+        if (root.isEmpty() || trust.test(root.get()) || trust.test(dir)) return;
+        if (risky(root.get())) throw new Untrusted(root.get());
+    }
+
     private static Result exec(Path root, int timeout, Map<String, String> env, List<String> args, String input) throws IOException {
+        guard(root);
+        return execRaw(root, timeout, env, args, input);
+    }
+
+    private static Result execRaw(Path root, int timeout, Map<String, String> env, List<String> args, String input) throws IOException {
         List<String> command = new ArrayList<>(List.of("git", "-c", "core.quotepath=off"));
         command.addAll(args);
         ProcessBuilder pb = new ProcessBuilder(command).directory(root.toFile());

@@ -1,6 +1,6 @@
 # Ideen: Was Gimbal noch besser machen würde
 
-Stand 17.12.2026. Entstanden beim Durchlesen des Codes in zehn Fehlerrunden. Das hier sind **keine Fehler**, sondern Lücken und Möglichkeiten. Was repariert wurde, steht im Protokoll von [UMBAU.md](UMBAU.md).
+Stand 18.12.2026. Entstanden beim Durchlesen des Codes in zehn Fehlerrunden. Das hier sind **keine Fehler**, sondern Lücken und Möglichkeiten. Was repariert wurde, steht im Protokoll von [UMBAU.md](UMBAU.md).
 
 Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eigenes Vorhaben.
 
@@ -8,14 +8,17 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 
 Aus der ersten Fassung erledigt: Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil. Dazu der Vim-Modus, der Debugger für Java und alle Ideen für Terminal und Editor.
 
+Am 18.12.2026 erledigt: **Projekten vertrauen, auch für Git**, **einzelne Tests aus dem Editor starten** und der **Debugger für Python, JavaScript, TypeScript und Go**.
+
 ## Meine Empfehlungen
 
 In dieser Reihenfolge mache ich weiter:
 
 | # | Idee | Aufwand | Warum zuerst |
 |---|---|---|---|
-| 1 | **Projekten vertrauen**, auch für Git | mittel | Die letzte bekannte Sicherheitslücke, siehe unten |
-| 2 | **Einzelne Tests aus dem Editor starten** | mittel | Heute laufen immer alle. Ein Play-Symbol neben dem Test spart am meisten Zeit im Alltag |
+| 1 | **Blöcke in echtem WSL prüfen** | klein | Ubuntu ist installiert, braucht aber einmal einen Linux-Benutzer (Ubuntu aus dem Startmenü öffnen) |
+| 2 | **Einzelne Tests debuggen** | mittel | Der Knopf neben dem Test startet ihn; unter dem Debugger geht das bisher nur von Hand (Java: anhängen) |
+| 3 | **Debugger für Rust, C, C++ und C#** | mittel | Der DAP-Anschluss steht; es fehlen nur die Adapter (lldb-dap, netcoredbg) und ein Rechner zum Erproben |
 
 ## Terminal
 
@@ -28,7 +31,6 @@ In dieser Reihenfolge mache ich weiter:
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Debugger für Python und JavaScript | groß | Bisher nur Java. Jede Sprache braucht dafür ein eigenes Hilfsprogramm |
 | Haltepunkte mit Bedingung | mittel | Nur anhalten, wenn etwa `i == 100` |
 | Vim: Blockauswahl mit `Ctrl+V` | mittel | Der Editor kann bisher nur einen zusammenhängenden Bereich markieren |
 
@@ -36,7 +38,6 @@ In dieser Reihenfolge mache ich weiter:
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| **Projekten vertrauen**, auch für Git | mittel | Schon `git status` kann in einem bösartigen Repository ein Programm starten. Der Abruf ist seit heute abgesichert, die Statusabfrage nicht. Eine Frage beim ersten Öffnen würde beides lösen |
 | Merge-Konflikte lösen | groß | Gimbal zeigt sie an, auflösen muss man sie von Hand |
 | Hinweis, wenn Git fehlt | klein | Heute sieht ein Rechner ohne Git aus wie ein Ordner ohne Repository |
 

@@ -44,6 +44,14 @@ Der Prompt zeigt den Stand, als er gezeichnet wurde. `Enter` aktualisiert ihn.
 
 Alle fünf Minuten holt Gimbal mit `git fetch` den Stand vom Server, damit du von neuen Commits erfährst. Deine Dateien ändert das nicht. Ausgelassen werden Repositorys, deren eigene Einstellungen in `.git/config` beim Abrufen Programme starten könnten, etwa `core.sshCommand` oder ein eigener `credential.helper`. Dort holst du den Stand über den Knopf im Git-Panel. Abschaltbar unter **Settings → Git**.
 
+## Fremde Repositorys
+
+Git kann in einem Repository selbst Programme starten: über Filter, Hooks, externe Diff-Programme oder `core.fsmonitor`. Bei einem geklonten Repository passiert das nie, denn Einstellungen und Hooks kommen beim Klonen nicht mit. Bei einem Repository aus einem Archiv, etwa einer ZIP-Datei mit `.git`-Ordner, schon.
+
+Stehen solche Einträge in `.git/config` oder liegen Hooks im Repository, ruft Gimbal dort Git nicht von selbst auf. Das Git-Panel zeigt dann **Trust this repository?** mit dem Knopf **Trust repository**. Erst danach erscheinen Status, Verlauf und Branch, auch im Prompt und auf der Startseite. Gewöhnliche Repositorys merken davon nichts.
+
+Die Liste vertrauter Ordner ist dieselbe wie für die Sprachserver. Zurücksetzen lässt sie sich unter **Settings → Editor → Trusted projects**. Was du selbst im Terminal tippst, betrifft das nicht.
+
 ## Was es nicht gibt
 
 Merge-Konflikte löst du im Editor von Hand. Für Rebase und Ähnliches nimmst du das Terminal.

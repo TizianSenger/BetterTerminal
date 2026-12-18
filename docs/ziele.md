@@ -6,11 +6,11 @@ Gimbal soll zwei Dinge in einem sein: ein Terminal, das Windows Terminal überfl
 
 | Für das Terminal | Für die IDE |
 |---|---|
-| Git-Infos im Prompt von WSL | Debugger auch für andere Sprachen als Java |
-| Eigene Profile mit Startbefehl und Farbe | Einzelne Tests aus dem Editor starten |
-| Als Standard-Terminal in Windows eintragen | Merge-Konflikte lösen |
+| Git-Infos im Prompt von WSL | Debugger für Rust, C, C++ und C# |
+| Eigene Profile mit Startbefehl und Farbe | Merge-Konflikte lösen |
+| Als Standard-Terminal in Windows eintragen | |
 | Mehr als zwei Hälften, auch übereinander | |
 
-Seit Dezember 2026 da: Suchen und Ersetzen im ganzen Projekt, geteilte Ansicht, Projekte starten, bauen und testen sowie eigene Kürzel für alle Befehle.
+Seit Dezember 2026 da: Suchen und Ersetzen im ganzen Projekt, geteilte Ansicht, Projekte starten, bauen und testen, eigene Kürzel für alle Befehle, der Debugger für fünf Sprachen und einzelne Tests aus dem Editor.
 
 Das ist eine Ideenliste, kein Zeitplan.

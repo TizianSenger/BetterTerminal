@@ -7,6 +7,7 @@ import dev.gimbal.core.TextChange;
 import dev.gimbal.core.TextFile;
 import dev.gimbal.core.Texts;
 import dev.gimbal.debug.Debugger;
+import dev.gimbal.run.TestFinder;
 import dev.gimbal.editor.Drafts.Draft;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
@@ -105,6 +106,9 @@ public final class EditorTab extends FileTab {
     private int executionLine = -1;
     private final List<Runnable> cleanup = new ArrayList<>();
     private Map<Integer, String> gutterMarks = Map.of();
+    /** Tests in dieser Datei nach Zeile (ab 0), mit Knopf im Rand. */
+    private Map<Integer, TestFinder.TestCase> tests = Map.of();
+    private boolean shownWithoutTests = true;
     // Das eigene Pluszeichen der Bibliothek fuer Eingeklapptes entfaellt, dafuer steht der Pfeil
     private final IntFunction<Node> lineNumbers = LineNumberFactory.get(area, digits -> "%1$" + digits + "s", folded -> false, style -> style);
 
@@ -371,10 +375,15 @@ public final class EditorTab extends FileTab {
         String text = area.getText();
         if (text.length() > HIGHLIGHT_LIMIT || text.isEmpty()) return;
         long run = ++highlightRun;
-        Async.run(() -> highlighter.highlight(text), spans -> {
+        Path file = file();
+        String id = language.id();
+        Async.run(() -> Map.entry(highlighter.highlight(text), TestFinder.find(file, id, text)), done -> {
             // Wurde inzwischen weitergetippt, passt das Ergebnis nicht mehr zum Text.
             if (run != highlightRun || area.getLength() != text.length()) return;
-            area.setStyleSpans(0, intelligence.decorate(spans));
+            area.setStyleSpans(0, intelligence.decorate(done.getKey()));
+            Map<Integer, TestFinder.TestCase> found = new HashMap<>();
+            for (TestFinder.TestCase t : done.getValue()) found.put(t.line(), t);
+            tests = found;
             refreshGutter();
         });
     }
@@ -387,16 +396,53 @@ public final class EditorTab extends FileTab {
         String style = line < area.getParagraphs().size() ? intelligence.gutterStyle(line) : null;
         if (style != null) mark.getStyleClass().add(style);
         HBox box = new HBox(mark, number, foldButton(line));
+        if (!tests.isEmpty()) box.getChildren().add(1, testButton(line));
         if (debuggable()) box.getChildren().add(0, breakpointDot(line));
         // Die Bibliothek verbirgt nur den Text eingeklappter Zeilen, nicht ihre Nummer
         box.setVisible(line >= area.getParagraphs().size() || !area.isFolded(line));
         return box;
     }
 
+    // ---------------------------------------------------------------- Tests
+
+    /** Platz fuer den Knopf in jeder Zeile, damit die Nummern buendig bleiben; sichtbar nur neben einem Test. */
+    private Node testButton(int line) {
+        TestFinder.TestCase test = tests.get(line);
+        Label play = new Label(test == null ? "" : test.group() ? "»" : "▶");
+        play.getStyleClass().add("test-run");
+        if (test == null) return play;
+        play.setTooltip(Ui.tooltip(test.group() ? "Run all tests in " + test.name() : "Run test " + test.name()));
+        play.setOnMousePressed(e -> {
+            e.consume();
+            if (e.getButton() == MouseButton.PRIMARY) runTest(test);
+        });
+        return play;
+    }
+
+    private void runTest(TestFinder.TestCase test) {
+        if (modifiedProperty().get() && !save()) return;
+        Async.run(test.command()::get, task -> app.workspace().runTask(task), t -> app.workspace().toast(Texts.message(t), Tone.WARNING));
+    }
+
+    /** Der Test, in dem der Cursor steht; sonst die Gruppe darueber, etwa die Testklasse. */
+    public void runTestAtCursor() {
+        int caret = area.getCurrentParagraph();
+        TestFinder.TestCase best = null;
+        for (TestFinder.TestCase t : tests.values()) {
+            if (t.line() > caret) continue;
+            if (best == null || !t.group() && (best.group() || t.line() > best.line()) || t.group() && best.group() && t.line() > best.line()) best = t;
+        }
+        if (best == null) {
+            app.workspace().toast(tests.isEmpty() ? "Gimbal found no tests in this file." : "Put the cursor inside a test.", Tone.INFO);
+            return;
+        }
+        runTest(best);
+    }
+
     // ---------------------------------------------------------------- Debugger
 
     private boolean debuggable() {
-        return "java".equals(language.id());
+        return Debugger.supports(language.id());
     }
 
     private Node breakpointDot(int line) {
@@ -414,7 +460,7 @@ public final class EditorTab extends FileTab {
 
     private void toggleBreakpoint(int line) {
         if (debuggable()) app.breakpoints.toggle(file(), line + 1);
-        else app.workspace().toast("Breakpoints work in Java files.", Tone.INFO);
+        else app.workspace().toast("Breakpoints work in Java, Python, JavaScript, TypeScript and Go files.", Tone.INFO);
     }
 
     private void showBreakpoints() {
@@ -509,7 +555,15 @@ public final class EditorTab extends FileTab {
         for (int i = 0; i < area.getParagraphs().size(); i++) {
             String s = intelligence.gutterStyle(i);
             boolean fold = folding.starts(i);
-            if (s != null || fold) now.put(i, s + fold);
+            TestFinder.TestCase test = tests.get(i);
+            if (s != null || fold || test != null) now.put(i, s + fold + (test == null ? "" : test.name()));
+        }
+        // Erster oder letzter Test der Datei: Die Spalte fuer die Knoepfe kommt oder geht, also alle Zeilen neu
+        if (tests.isEmpty() != shownWithoutTests) {
+            shownWithoutTests = tests.isEmpty();
+            gutterMarks = now;
+            renumber();
+            return;
         }
         Set<Integer> changed = new HashSet<>(now.keySet());
         changed.addAll(gutterMarks.keySet());

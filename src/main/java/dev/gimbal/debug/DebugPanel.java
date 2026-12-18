@@ -1,8 +1,8 @@
 package dev.gimbal.debug;
 
 import dev.gimbal.core.Texts;
-import dev.gimbal.debug.DebugSession.Frame;
-import dev.gimbal.debug.DebugSession.Stop;
+import dev.gimbal.debug.Backend.Frame;
+import dev.gimbal.debug.Backend.Stop;
 import dev.gimbal.debug.Debugger.State;
 import dev.gimbal.debug.Values.Variable;
 import dev.gimbal.ext.AppContext;
@@ -136,7 +136,7 @@ public final class DebugPanel extends BorderPane {
 
     private TreeItem<Variable> item(Variable v, String path) {
         TreeItem<Variable> item = new TreeItem<>(v);
-        if (v.object() == null) return item;
+        if (v.handle() == null) return item;
         item.getChildren().add(new TreeItem<>(new Variable("…", "", "", null))); // erst beim Aufklappen geholt
         item.expandedProperty().addListener((o, a, open) -> {
             if (!open) {

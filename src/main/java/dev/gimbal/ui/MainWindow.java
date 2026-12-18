@@ -568,10 +568,14 @@ public final class MainWindow extends StackPane implements Workspace {
         add("run.test", "Run: test project", "fth-check-circle", "Ctrl+Shift+F10", () -> runner.run(Kind.TEST));
         add("run.choose", "Run: choose task …", "fth-list", "Alt+Shift+F10", runner::choose);
         add("run.again", "Run: repeat last task", "fth-rotate-ccw", "Ctrl+F5", runner::again);
+        add("run.testHere", "Run: test at cursor", "fth-check-circle", "", () -> {
+            if (active.get() instanceof EditorTab e) e.runTestAtCursor();
+            else toast("Open a test file first.", Tone.INFO);
+        });
         add("run.stop", "Run: stop", "fth-square", "Ctrl+F2", runner::stop);
 
-        add("debug.start", "Debug: start Java program", "fth-crosshair", "Shift+F9",
-                () -> app.debug.start(active.get() instanceof EditorTab e && Texts.name(e.file()).endsWith(".java") ? e.file() : null));
+        add("debug.start", "Debug: start program", "fth-crosshair", "Shift+F9",
+                () -> app.debug.start(active.get() instanceof EditorTab e && Debugger.canDebug(e.file()) ? e.file() : null));
         add("debug.breakpoint", "Debug: toggle breakpoint", "fth-circle", "F9", Scope.EDITOR, () -> code("breakpoint"));
         add("debug.clear", "Debug: remove all breakpoints", "fth-x-circle", "", app.breakpoints::clear);
         add("debug.continue", "Debug: continue", "fth-play", "Ctrl+F8", app.debug::resume);
@@ -836,7 +840,7 @@ public final class MainWindow extends StackPane implements Workspace {
     private void activated(GimbalTab now, boolean fresh) {
         recent.remove(now);
         recent.addFirst(now);
-        runner.setFile(now instanceof EditorTab e && e.canRun() ? new Runner.FileRun(Texts.name(e.file()), e::run) : null);
+        runner.setFile(now instanceof EditorTab e && e.canRun() ? new Runner.FileRun(Texts.name(e.file()), e.file(), e::run) : null);
         Path space = spaces.of(now);
         if (space != null && !space.equals(activeSpace)) {
             activeSpace = space;
@@ -1355,6 +1359,11 @@ public final class MainWindow extends StackPane implements Workspace {
         tab.runWhenReady(command);
         reveal(tab);
         return tab;
+    }
+
+    @Override
+    public void runTask(dev.gimbal.run.ProjectTask task) {
+        runner.start(task);
     }
 
     // ---------------------------------------------------------------- Sonstiges

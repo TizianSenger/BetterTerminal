@@ -12,7 +12,8 @@ Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in e
 - **Fehler finden**: anklickbare Stellen aus Compiler-Ausgaben und Stacktraces
 - **Editor** mit Fehlererkennung, Vorschlägen, Umbenennen und Korrekturen für Java, Python, TypeScript, JavaScript, CSS und mehr
 - **Suchen und Ersetzen im ganzen Projekt**, **geteilte Ansicht** und **Starten, Bauen, Testen** für Maven, Gradle, npm, Cargo, Go, .NET, Python und Make
-- **Debugger** für Java: Haltepunkte, Schritte, Variablen
+- **Debugger** für Java, Python, JavaScript, TypeScript und Go: Haltepunkte, Schritte, Variablen
+- **Einzelne Tests** per Klick neben dem Test starten (JUnit, pytest, unittest, Go, Vitest, Jest, node:test)
 - **Companion**: ein Roboter auf dem Desktop, der bei Builds schraubt, bei Fehlern erschrickt und bei Musik Kopfhörer aufsetzt
 - **Eigene Tastenkürzel** für jeden Befehl
 - **Git**: stagen, committen, verwerfen, Stash, pushen, Branches, Diffs

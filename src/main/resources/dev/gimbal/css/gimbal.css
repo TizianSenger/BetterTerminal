@@ -539,6 +539,9 @@
 .fold-arrow { -fx-text-fill: -gimbal-muted; -fx-font-size: 11px; -fx-min-width: 18; -fx-pref-width: 18; -fx-padding: 0 4 0 0; -fx-alignment: center; -fx-cursor: hand; -fx-opacity: 0; }
 .code-area:hover .fold-arrow { -fx-opacity: 0.7; }
 .code-area .fold-arrow.closed { -fx-opacity: 1; -fx-text-fill: -gimbal-accent; }
+/* Knopf neben einem Test; leise, bis man darauf zeigt */
+.test-run { -fx-text-fill: -gimbal-success; -fx-font-size: 9px; -fx-min-width: 14; -fx-pref-width: 14; -fx-alignment: center; -fx-cursor: hand; -fx-opacity: 0.75; }
+.test-run:hover { -fx-opacity: 1; -fx-scale-x: 1.25; -fx-scale-y: 1.25; }
 .code-area .fold-arrow:hover { -fx-text-fill: -gimbal-text; -fx-opacity: 1; }
 .diff-number { -fx-font-family: "Cascadia Mono"; -fx-font-size: 1em; -fx-text-fill: -gimbal-muted; -fx-min-width: 48; -fx-alignment: center-right; -fx-padding: 0 12 0 0; }
 

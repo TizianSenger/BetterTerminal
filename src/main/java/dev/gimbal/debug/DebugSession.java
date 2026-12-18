@@ -28,11 +28,13 @@ import com.sun.jdi.request.EventRequest;
 import com.sun.jdi.request.EventRequestManager;
 import com.sun.jdi.request.ExceptionRequest;
 import com.sun.jdi.request.StepRequest;
+import dev.gimbal.debug.Values.Variable;
 
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -51,40 +53,18 @@ import java.util.logging.Logger;
  * Eine Verbindung zu einem laufenden Java-Programm, ueber die Debug-Schnittstelle des JDK (JDI). Alles, was mit dem
  * Programm spricht, laeuft nacheinander auf einem eigenen Thread; die Meldungen an den {@link Listener} kommen von dort.
  */
-final class DebugSession {
+final class DebugSession implements Backend {
     private static final Logger LOG = Logger.getLogger(DebugSession.class.getName());
     private static final int MAX_FRAMES = 200;
     private static final int START_MILLIS = 60_000;
-    private static final String STEP = "Step";
     static final String LOCAL = InetAddress.getLoopbackAddress().getHostAddress();
     /** Exit-Code wie bei Strg+C: abgebrochen, nicht fehlgeschlagen. */
     private static final int STOPPED = 130;
     /** In Bibliotheken hineinzugehen, hilft fast nie. */
     private static final String[] NOT_INTO = {"java.*", "javax.*", "jdk.*", "sun.*", "com.sun.*", "org.junit.*"};
 
-    /** @param source Pfad der Quelldatei ab dem Paket, z. B. "demo/App.java"; leer = unbekannt @param line ab 1 */
-    record Frame(int index, String name, String source, int line) {}
-
-    /** @param reason Ueberschrift, z. B. "Breakpoint" oder die Ausnahme */
-    record Stop(String thread, String reason, List<Frame> frames) {
-        boolean step() {
-            return STEP.equals(reason);
-        }
-    }
-
     /** Haltepunkte einer Datei. @param source wie bei {@link Frame} @param lines ab 1 */
     record Lines(String source, Set<Integer> lines) {}
-
-    interface Listener {
-        void connected();
-
-        void stopped(Stop stop);
-
-        void resumed();
-
-        /** @param reason leer = normal beendet */
-        void ended(String reason);
-    }
 
     private final Listener listener;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("debugger").factory());
@@ -219,7 +199,7 @@ final class DebugSession {
                 reason = "Breakpoint";
             } else if (e instanceof StepEvent && stop == null) {
                 stop = e;
-                reason = STEP;
+                reason = Stop.STEP;
             }
         }
         if (stop == null) {
@@ -269,6 +249,14 @@ final class DebugSession {
     }
 
     // ---------------------------------------------------------------- Haltepunkte
+
+    @Override
+    public void updateBreakpoints(Map<Path, Set<Integer>> points) {
+        run(() -> {
+            breakpoints = Breakpoints.forSession(points);
+            if (vm != null) install();
+        });
+    }
 
     void setBreakpoints(List<Lines> now) {
         run(() -> {
@@ -326,7 +314,8 @@ final class DebugSession {
 
     // ---------------------------------------------------------------- Steuern
 
-    void resume() {
+    @Override
+    public void resume() {
         run(() -> {
             if (!paused) return;
             go();
@@ -340,8 +329,13 @@ final class DebugSession {
         vm.resume();
     }
 
-    /** @param depth {@link StepRequest#STEP_OVER}, {@code STEP_INTO} oder {@code STEP_OUT} */
-    void step(int depth) {
+    @Override
+    public void step(Step step) {
+        int depth = switch (step) {
+            case OVER -> StepRequest.STEP_OVER;
+            case INTO -> StepRequest.STEP_INTO;
+            case OUT -> StepRequest.STEP_OUT;
+        };
         run(() -> {
             if (!paused || current == null) return;
             clearSteps();
@@ -355,7 +349,8 @@ final class DebugSession {
     }
 
     /** Haelt das laufende Programm an, am liebsten dort, wo eigener Code steht. */
-    void pause() {
+    @Override
+    public void pause() {
         run(() -> {
             if (paused || vm == null) return;
             vm.suspend();
@@ -378,8 +373,8 @@ final class DebugSession {
         }
     }
 
-    /** Beendet ein selbst gestartetes Programm; ein fremdes laeuft ohne Debugger weiter. */
-    void stop() {
+    @Override
+    public void stop() {
         over = true;
         stopListening();
         run(this::finish);
@@ -405,16 +400,23 @@ final class DebugSession {
     // ---------------------------------------------------------------- Werte
 
     /** Was in diesem Aufruf sichtbar ist: {@code this}, Parameter und lokale Variablen. */
-    CompletableFuture<List<Values.Variable>> variables(int frame) {
+    @Override
+    public CompletableFuture<List<Variable>> variables(int frame) {
         return ask(thread -> Values.of(thread, frame), List.of());
     }
 
-    CompletableFuture<List<Values.Variable>> children(ObjectReference object) {
+    @Override
+    public CompletableFuture<List<Variable>> expand(Variable v) {
+        return v.handle() instanceof ObjectReference o ? children(o) : CompletableFuture.completedFuture(List.of());
+    }
+
+    CompletableFuture<List<Variable>> children(ObjectReference object) {
         return ask(thread -> Values.children(thread, object), List.of());
     }
 
     /** Wert eines einfachen Ausdrucks wie {@code gast.name} oder {@code liste.size()}; leer, wenn er hier nichts bedeutet. */
-    CompletableFuture<Optional<Values.Variable>> evaluate(int frame, String expression) {
+    @Override
+    public CompletableFuture<Optional<Variable>> evaluate(int frame, String expression) {
         return ask(thread -> Values.evaluate(thread, frame, expression), Optional.empty());
     }
 

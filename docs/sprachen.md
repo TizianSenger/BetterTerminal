@@ -7,19 +7,19 @@ Gimbal unterscheidet zwei Dinge:
 
 ## Übersicht
 
-| Sprache | Farben | Fehler | Vorschläge | Sprachserver |
-|---|---|---|---|---|
-| Java | ja | ja | ja | liegt bei |
-| Python | ja | ja | ja | liegt bei |
-| TypeScript | ja | ja | ja | liegt bei |
-| JavaScript | ja | Syntaxfehler | ja | liegt bei |
-| HTML | ja | nein | ja | liegt bei |
-| CSS, SCSS, Less | ja | ja | ja | liegt bei |
-| JSON | ja | ja | nein | liegt bei |
-| YAML | ja | ja | nein | liegt bei |
-| Bash | ja | mit installiertem `shellcheck` | ja | liegt bei |
-| Go, Rust, C, C++, C# | ja | ja* | ja* | selbst installieren |
-| Kotlin, Groovy, SQL, PowerShell, Batch, XML, Markdown, INI/TOML, Dockerfile | ja | nein | nur Wörter aus der Datei | – |
+| Sprache | Farben | Fehler | Vorschläge | Sprachserver | Debuggen |
+|---|---|---|---|---|---|
+| Java | ja | ja | ja | liegt bei | ja |
+| Python | ja | ja | ja | liegt bei | ja |
+| TypeScript | ja | ja | ja | liegt bei | ja |
+| JavaScript | ja | Syntaxfehler | ja | liegt bei | ja |
+| HTML | ja | nein | ja | liegt bei | – |
+| CSS, SCSS, Less | ja | ja | ja | liegt bei | – |
+| JSON | ja | ja | nein | liegt bei | – |
+| YAML | ja | ja | nein | liegt bei | – |
+| Bash | ja | mit installiertem `shellcheck` | ja | liegt bei | – |
+| Go, Rust, C, C++, C# | ja | ja* | ja* | selbst installieren | nur Go, mit Delve |
+| Kotlin, Groovy, SQL, PowerShell, Batch, XML, Markdown, INI/TOML, Dockerfile | ja | nein | nur Wörter aus der Datei | – | – |
 
 \* Angebunden, aber noch nicht mit diesen Servern erprobt.
 
@@ -55,3 +55,5 @@ Eine virtuelle Umgebung namens `.venv`, `venv` oder `env` im Projektordner benut
 ## Vertrauen
 
 Beim Analysieren von Java, Python, TypeScript, Go, Rust, C und C# kann Code aus dem Projekt laufen, etwa Build-Skripte. Deshalb fragt Gimbal beim ersten Mal. Vertraue nur Projekten, deren Herkunft du kennst. Die Liste lässt sich in den Einstellungen zurücksetzen.
+
+Dieselbe Liste gilt für Git, siehe [Git: Fremde Repositorys](git.md#fremde-repositorys).

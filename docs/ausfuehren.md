@@ -46,6 +46,22 @@ Liegen `mvnw` oder `gradlew` im Projekt, nimmt Gimbal den Wrapper. In PowerShell
 
 Fehlt dem Projekt eine Aufgabe, zum Beispiel **Run** bei einer Bibliothek, startet der Play-Knopf die offene Datei. Gibt es auch das nicht, ist er ausgegraut.
 
+## Einzelne Tests
+
+Neben jedem Test steht links im Editor ein kleines **▶**, neben einer Testklasse ein **»** für alle ihre Tests. Ein Klick startet genau diesen Test, mit Meldung am Ende wie bei **Test**. `Ctrl+F5` wiederholt ihn.
+
+Mit dem Befehl **Run: test at cursor** startet der Test, in dem der Cursor steht. Ab Werk hat er kein Kürzel, unter **Settings → Shortcuts** kannst du eines vergeben.
+
+| Sprache | Erkannt an | Befehl, z. B. |
+|---|---|---|
+| Java mit Maven | `@Test`, `@ParameterizedTest` und ähnliche | `mvn test -Dtest=demo.RechnerTest#addiert` |
+| Java mit Gradle | ebenso | `gradle :app:test --tests demo.RechnerTest.addiert` |
+| Python | `def test_…` in Dateien `test_*.py` oder mit `unittest` | `python -m pytest tests/test_x.py::test_a` oder `python -m unittest` |
+| Go | `func TestX(t *testing.T)` in `_test.go` | `go test -run ^TestX$ .` |
+| JavaScript, TypeScript | `test(…)`, `it(…)`, `describe(…)` mit Vitest, Jest oder `node:test` | `npx vitest run x.test.ts -t "name"` |
+
+Bei Maven-Modulen läuft der Befehl im obersten Projekt und baut die nötigen Module mit (`-pl modul -am`). Python nimmt wie beim Debuggen die virtuelle Umgebung des Projekts.
+
 ## Einzelne Dateien ohne Projekt
 
 Liegt eine Datei in keinem Projekt, etwa ein kurzes Python-Skript, steht oben rechts ihr Name mit einem Play-Knopf. Er tut dasselbe wie `F5`.
