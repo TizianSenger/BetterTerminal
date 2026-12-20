@@ -13,6 +13,7 @@ import dev.gimbal.viewer.ImageTab;
 import dev.gimbal.viewer.MediaTab;
 import dev.gimbal.viewer.PdfTab;
 import javafx.event.Event;
+import javafx.geometry.Bounds;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.Node;
@@ -309,7 +310,8 @@ class AppTest {
             app.commands.run("view.vim");
             assertEquals("VIM · NORMAL", badge.getText());
         });
-        Fx.await("Fokus", 5, () -> code().isFocused());
+        // Fokus in der Szene genuegt; den Windows-Fokus bekommt das Testfenster nicht, solange jemand anderes arbeitet
+        Fx.await("Fokus", 5, () -> code().getScene().getFocusOwner() == code());
         Fx.run(() -> {
             keys("dw");
             assertEquals("zwei\ndrei\nvier\n", code().getText());
@@ -856,6 +858,50 @@ class AppTest {
         Node n = window.lookup(selector);
         while (n != null && !"SlidePanel".equals(n.getClass().getSimpleName())) n = n.getParent();
         return n != null && n.isVisible() && n.getLayoutBounds().getWidth() > 100;
+    }
+
+    @Test
+    void tabsSitInTheTitleBar() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(dev.gimbal.terminal.ShellRegistry.isWindows());
+        Fx.run(() -> stage.setMaximized(false));
+        Fx.await("eigene Titelleiste", 5, () -> window.frame().isPresent() && stage.getScene().getY() < 2);
+        Node strip = Fx.get(() -> window.lookup(".tab-strip"));
+        Node tab = Fx.get(() -> window.lookup(".tab"));
+        List<Node> buttons = Fx.get(() -> List.copyOf(window.lookupAll(".window-button")));
+        assertEquals(3, buttons.size(), "minimieren, maximieren, schliessen");
+        Fx.run(() -> {
+            assertTrue(buttons.get(0).getParent().isVisible());
+            dev.gimbal.theme.NativeFrame frame = window.frame().orElseThrow();
+            Bounds free = strip.localToScene(strip.getLayoutBounds());
+            assertEquals(dev.gimbal.theme.NativeFrame.HTCAPTION, frame.hitTest(free.getMaxX() - 6, free.getCenterY()), "freie Flaeche zieht das Fenster");
+            Bounds t = tab.localToScene(tab.getLayoutBounds());
+            assertEquals(dev.gimbal.theme.NativeFrame.HTCLIENT, frame.hitTest(t.getCenterX(), t.getCenterY()), "Tab bleibt klickbar");
+            Bounds m = buttons.get(1).localToScene(buttons.get(1).getLayoutBounds());
+            assertEquals(dev.gimbal.theme.NativeFrame.HTMAXBUTTON, frame.hitTest(m.getCenterX(), m.getCenterY()), "Snap-Layouts");
+            Bounds x = buttons.get(2).localToScene(buttons.get(2).getLayoutBounds());
+            assertEquals(dev.gimbal.theme.NativeFrame.HTCLIENT, frame.hitTest(x.getCenterX(), x.getCenterY()), "Schliessen ist ein JavaFX-Knopf");
+            assertEquals(dev.gimbal.theme.NativeFrame.HTTOP, frame.hitTest(t.getCenterX(), 0), "oben in der Hoehe ziehen");
+            Bounds c = window.lookup(".content-pane").localToScene(window.lookup(".content-pane").getLayoutBounds());
+            assertEquals(dev.gimbal.theme.NativeFrame.HTCLIENT, frame.hitTest(c.getCenterX(), c.getCenterY()), "Inhalt");
+        });
+
+        Fx.run(() -> ((javafx.scene.control.Button) buttons.get(1)).fire());
+        Fx.await("maximiert", 5, stage::isMaximized);
+        Thread.sleep(300);
+        Fx.run(() -> {
+            Bounds t = tab.localToScreen(tab.getLayoutBounds());
+            javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getScreensForRectangle(t.getMinX(), t.getMinY(), 1, 1).get(0).getVisualBounds();
+            Bounds s = strip.localToScreen(strip.getLayoutBounds());
+            assertTrue(s.getMinY() >= screen.getMinY() - 0.5, "maximiert ragt nichts ueber den Bildschirm: " + s + " tab " + tab.localToScene(tab.getLayoutBounds()) + " " + screen);
+            assertEquals(dev.gimbal.theme.NativeFrame.HTCLIENT, window.frame().orElseThrow().hitTest(t.getCenterX(), t.getCenterY()), "maximiert kein Rand");
+        });
+        Fx.run(() -> ((javafx.scene.control.Button) buttons.get(1)).fire());
+        Fx.await("wieder normal", 5, () -> !stage.isMaximized());
+
+        Fx.run(() -> app.settings.update(s -> s.window.tabsInTitleBar = false));
+        Fx.await("Titelleiste von Windows", 5, () -> window.frame().isEmpty() && stage.getScene().getY() > 20 && !buttons.get(0).getParent().isVisible());
+        Fx.run(() -> app.settings.update(s -> s.window.tabsInTitleBar = true));
+        Fx.await("wieder eigene", 5, () -> window.frame().isPresent() && stage.getScene().getY() < 2);
     }
 
     @Test

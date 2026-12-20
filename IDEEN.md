@@ -79,6 +79,5 @@ In dieser Reihenfolge mache ich weiter:
 
 ## Was ich lassen würde
 
-- **Tabs in der Windows-Titelleiste:** spart eine Zeile, ist aber ein großer Eingriff, und JavaFX 21 unterstützt es nicht.
 - **Konto, Cloud oder Synchronisierung:** widerspricht dem, was Gimbal ausmacht.
 - **Ein eigener Erweiterungs-Marktplatz:** Die Erweiterungs-Schnittstelle reicht vorerst.

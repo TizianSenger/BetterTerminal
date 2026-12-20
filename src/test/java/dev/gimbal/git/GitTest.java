@@ -101,7 +101,9 @@ class GitTest {
             // Ein Filter, den git status beim Vergleichen startet; er hinterlaesst eine Datei
             git(repo, "config", "filter.boese.clean", "touch filter-lief; cat");
             Files.writeString(repo.resolve(".gitattributes"), "*.txt filter=boese\n");
-            Files.writeString(repo.resolve("a.txt"), "geaendert\n");
+            // Gleich gross, aber neuer: Git muss den Inhalt vergleichen und startet dafuer den Filter, nicht nur zufaellig
+            Files.writeString(repo.resolve("a.txt"), "drei\n");
+            Files.setLastModifiedTime(repo.resolve("a.txt"), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 60_000));
             assertTrue(GitService.risky(repo));
             GitService.Untrusted refused = assertThrows(GitService.Untrusted.class, () -> GitService.status(repo));
             assertEquals(repo, refused.root());

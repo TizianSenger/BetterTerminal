@@ -78,7 +78,9 @@ public final class Pages {
                             render[0].run();
                         }))));
         f.section("Window", f.toggle("Bottom bar", "Folder, branch, Run, Build and Test. Hidden, a thin strip stays to bring it back.",
-                s -> s.window.bottomBar, (s, v) -> s.window.bottomBar = v));
+                s -> s.window.bottomBar, (s, v) -> s.window.bottomBar = v),
+                f.toggle("Tabs in the title bar", "Saves a row. Off, Windows draws its usual title bar.",
+                        s -> s.window.tabsInTitleBar, (s, v) -> s.window.tabsInTitleBar = v));
         f.section("Motion", f.toggle("Animations", "Transitions, sky and weather icons",
                 s -> s.appearance.animations, (s, v) -> s.appearance.animations = v));
         f.section("Start", f.toggle("Start with the home page", "Otherwise a terminal opens right away",

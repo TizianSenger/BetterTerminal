@@ -50,12 +50,7 @@ public final class NativeWindow {
     public static void applyTheme(Stage stage, Theme theme) {
         if (!System.getProperty("os.name").startsWith("Windows")) return;
         try {
-            // JavaFX gibt das Handle nicht heraus, also das Fenster ueber einen kurz eindeutigen Titel finden.
-            String title = stage.getTitle();
-            String marker = "gimbal-" + System.nanoTime();
-            stage.setTitle(marker);
-            HWND hwnd = User32.INSTANCE.FindWindow(null, marker);
-            stage.setTitle(title);
+            HWND hwnd = handle(stage);
             if (hwnd == null) return;
             Dwm dwm = Native.load("dwmapi", Dwm.class);
             set(dwm, hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, theme.dark() ? 1 : 0);
@@ -63,6 +58,19 @@ public final class NativeWindow {
             set(dwm, hwnd, DWMWA_TEXT_COLOR, colorRef(Color.web(theme.text())));
         } catch (Throwable t) {
             LOG.log(Level.FINE, "Titelleiste konnte nicht eingefaerbt werden", t);
+        }
+    }
+
+    /** Das Windows-Fenster einer sichtbaren Stage; null, wenn es keines gibt. Nur unter Windows aufrufen. */
+    static HWND handle(Stage stage) {
+        // JavaFX gibt das Handle nicht heraus, also das Fenster ueber einen kurz eindeutigen Titel finden.
+        String title = stage.getTitle();
+        String marker = "gimbal-" + System.nanoTime();
+        stage.setTitle(marker);
+        try {
+            return User32.INSTANCE.FindWindow(null, marker);
+        } finally {
+            stage.setTitle(title);
         }
     }
 

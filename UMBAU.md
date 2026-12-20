@@ -29,7 +29,7 @@ Zuletzt aktualisiert am 18.12.2026
 | # | Schritt | Stand | Aufwand | Warum |
 |---|---|---|---|---|
 | 11 | **Blöcke in WSL** | ✅ am 20.12.2026 in echtem Ubuntu 26.04 geprüft: Blöcke, Exit-Codes, neue Breite, `clear`, mehrzeilige Befehle | mittel | – |
-| 12 | **Tabs in der Windows-Titelleiste** | ⏳ offen | groß | spart eine Zeile; JavaFX 21 kann das nicht von sich aus |
+| 12 | **Tabs in der Windows-Titelleiste** | ✅ am 20.12.2026: Gimbal hängt sich in die Fensterprozedur (wie Windows Terminal), Rand, Schatten, Aero Snap und Snap-Layouts bleiben; abschaltbar unter Appearance → Window | groß | – |
 
 ### Erledigt
 

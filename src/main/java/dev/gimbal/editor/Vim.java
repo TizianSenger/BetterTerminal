@@ -703,10 +703,9 @@ final class Vim {
         if (copied && register == 0) registers.put('0', r);
         registers.put('"', r);
         // Kopiertes soll auch in anderen Programmen ankommen, Geloeschtes die Zwischenablage nicht verdraengen
-        if (copied && register == 0 || register == '+' || register == '*') {
-            host.clipboard(r.text);
-            seenClipboard = host.clipboard();
-        }
+        if (copied && register == 0 || register == '+' || register == '*') host.clipboard(r.text);
+        // Auch nach dem Loeschen: Was jetzt in der Zwischenablage liegt, ist alt; nur spaeter Kopiertes zaehlt mehr als das Register
+        seenClipboard = host.clipboard();
     }
 
     private Register register(char name) {

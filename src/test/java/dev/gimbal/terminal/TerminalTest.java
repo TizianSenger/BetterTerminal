@@ -122,7 +122,8 @@ class TerminalTest {
         await(s::isAtPrompt, "erster Prompt");
         assertEquals(start, s.cwdProperty().get());
 
-        if (p.kind() != Kind.CMD) {
+        // WSL fragt Gimbal nicht nach Git-Infos (siehe ShellScripts.WSL), cmd kann es nicht
+        if (p.kind() != Kind.CMD && p.kind() != Kind.WSL) {
             await(() -> screen(s).contains("(GIMBALGIT)"), "Git-Infos im Prompt:\n" + screen(s));
             assertEquals(start + "|" + (p.kind() == Kind.BASH), Path.of(asked.split("\\|")[0]) + "|" + asked.split("\\|")[1]);
         }
@@ -134,7 +135,12 @@ class TerminalTest {
         if (p.kind() != Kind.CMD) { // cmd kennt im Prompt keinen Exit-Code
             CompletableFuture<TerminalSession.CommandResult> failed = new CompletableFuture<>();
             s.setOnCommandFinished(failed::complete);
-            onFx(() -> s.runCommand("cmd.exe //c exit 7".replace("//", p.kind() == Kind.BASH ? "//" : "/")));
+            String fail = switch (p.kind()) {
+                case WSL -> "sh -c 'exit 7'";
+                case BASH -> "cmd.exe //c exit 7";
+                default -> "cmd.exe /c exit 7";
+            };
+            onFx(() -> s.runCommand(fail));
             assertEquals(7, failed.get(15, TimeUnit.SECONDS).exitCode());
         }
         onFx(() -> {

@@ -79,6 +79,7 @@ public class GimbalApp extends Application {
         });
         stage.show();
         NativeWindow.applyTheme(stage, app.themes.current());
+        window.titleBar(stage);
         app.git.start();
         window.openInitialTabs();
         companion = new Companion(app);

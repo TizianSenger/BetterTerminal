@@ -212,6 +212,21 @@ class VimTest {
         assertTrue(host.text.startsWith("aus dem Browsereins"), host.text);
     }
 
+    @Test
+    void deletedLineBeatsOldClipboard() {
+        // In der Zwischenablage liegt schon etwas von vorher; ddp tauscht trotzdem die Zeilen
+        FakeHost host = new FakeHost("|eins\nzwei\n");
+        host.clipboard = "https://example.invalid";
+        Vim vim = new Vim(host);
+        press(vim, host, "ddp");
+        assertEquals("zwei\n|eins\n", host.marked());
+        assertEquals("https://example.invalid", host.clipboard, "Geloeschtes verdraengt die Zwischenablage nicht");
+        // Wird danach woanders kopiert, gilt das neue
+        host.clipboard = "neu\n";
+        press(vim, host, "p");
+        assertEquals("zwei\neins\n|neu\n", host.marked());
+    }
+
     /** Zufaellige Tasten: Nichts darf abstuerzen, der Cursor bleibt im Text, und Esc fuehrt immer zurueck. */
     @Test
     void survivesRandomKeys() {

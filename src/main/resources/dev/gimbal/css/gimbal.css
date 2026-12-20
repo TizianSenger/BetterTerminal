@@ -561,3 +561,13 @@
 .debug-string { -fx-text-fill: -gimbal-success; -fx-font-family: "Cascadia Mono"; -fx-font-size: 12px; }
 .debug-panel .tree-cell, .debug-panel .list-cell { -fx-padding: 2 10 2 6; }
 .debug-panel .tree-cell:selected, .debug-panel .list-cell:selected { -fx-background-color: -gimbal-raised; }
+
+/* Fensterknoepfe, wenn die Tabs in der Titelleiste stehen */
+.window-buttons { -fx-alignment: top-right; }
+.window-buttons .window-button { -fx-pref-width: 46; -fx-min-width: 46; -fx-pref-height: 34; -fx-min-height: 34; -fx-padding: 0; -fx-background-radius: 0; }
+.window-buttons .window-button .ikonli-font-icon { -fx-icon-size: 13; -fx-icon-color: -gimbal-text; }
+.window-buttons .window-button:native-hover { -fx-background-color: -gimbal-raised; }
+.window-buttons .window-button:pressed, .window-buttons .window-button:native-pressed { -fx-background-color: -gimbal-border; }
+.window-buttons .window-close:hover { -fx-background-color: #c42b1c; }
+.window-buttons .window-close:pressed { -fx-background-color: #a3261a; }
+.window-buttons .window-close:hover .ikonli-font-icon { -fx-icon-color: white; }

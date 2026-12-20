@@ -147,6 +147,10 @@ public final class MainWindow extends StackPane implements Workspace {
     private final ProblemsPanel problems;
     private final SlidePanel problemsHolder;
     private final HBox middle;
+    /** Tab-Leiste und Run; steht mit den Fensterknoepfen in der Titelleiste, wenn {@link #titleBar} es geschafft hat. */
+    private final HBox top;
+    private WindowButtons windowButtons;
+    private dev.gimbal.theme.NativeFrame frame;
     private final Button sidebarButton;
     private final Button gitButton;
     /** Gerade von Hand geoeffnet: bleibt auch dann offen, wenn es eng ist, bis sich die Fensterbreite aendert. */
@@ -220,7 +224,7 @@ public final class MainWindow extends StackPane implements Workspace {
         });
         center.heightProperty().addListener((o, a, b) -> problemsHolder.setLimit(Math.max(90, b.doubleValue() * 0.6)));
         BorderPane root = new BorderPane(middle);
-        HBox top = new HBox(strip, runBar);
+        top = new HBox(strip, runBar);
         top.getStyleClass().add("top-bar");
         HBox.setHgrow(strip, Priority.ALWAYS);
         top.widthProperty().addListener((o, a, b) -> runBar.showLabels(b.doubleValue() >= RUN_LABELS));
@@ -1180,7 +1184,63 @@ public final class MainWindow extends StackPane implements Workspace {
         return true;
     }
 
+    // ---------------------------------------------------------------- Titelleiste
+
+    /** Stellt die Tabs in die Titelleiste, wenn eingestellt und moeglich. Erst aufrufen, wenn das Fenster zu sehen ist. */
+    public void titleBar(Stage stage) {
+        if (windowButtons == null) {
+            windowButtons = new WindowButtons(stage, () -> {
+                if (frame != null) frame.close();
+            });
+            top.getChildren().add(windowButtons);
+            app.settings.onChange(s -> applyTitleBar(stage));
+        }
+        applyTitleBar(stage);
+    }
+
+    private void applyTitleBar(Stage stage) {
+        boolean want = app.prefs().window.tabsInTitleBar;
+        if (want && frame == null) {
+            frame = dev.gimbal.theme.NativeFrame.extend(stage, this::titleArea, windowButtons).orElse(null);
+        } else if (!want && frame != null) {
+            frame.restore();
+            frame = null;
+        }
+        boolean on = frame != null;
+        windowButtons.setVisible(on);
+        windowButtons.setManaged(on);
+        top.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("in-title-bar"), on);
+    }
+
+    /** Die Titelleiste in Gimbals Hand; null = die von Windows. */
+    public Optional<dev.gimbal.theme.NativeFrame> frame() {
+        return Optional.ofNullable(frame);
+    }
+
+    /** Freie Flaechen der oberen Leiste ziehen das Fenster, Tabs und Knoepfe bleiben bedienbar. Koordinaten in der Szene. */
+    dev.gimbal.theme.NativeFrame.Part titleArea(double x, double y) {
+        if (!top.isVisible() || !within(top, x, y)) return dev.gimbal.theme.NativeFrame.Part.CLIENT;
+        if (within(windowButtons.maximize, x, y)) return dev.gimbal.theme.NativeFrame.Part.MAXIMIZE;
+        return interactiveAt(top, x, y) ? dev.gimbal.theme.NativeFrame.Part.CLIENT : dev.gimbal.theme.NativeFrame.Part.CAPTION;
+    }
+
+    private static boolean within(Node n, double sceneX, double sceneY) {
+        return n.getScene() != null && n.localToScene(n.getLayoutBounds()).contains(sceneX, sceneY);
+    }
+
+    private static boolean interactiveAt(javafx.scene.Parent p, double x, double y) {
+        for (Node n : p.getChildrenUnmodifiable()) {
+            if (!n.isVisible() || !within(n, x, y)) continue;
+            if (n instanceof javafx.scene.control.ButtonBase || n instanceof javafx.scene.control.ComboBoxBase<?>
+                    || n instanceof javafx.scene.control.TextInputControl || n.getStyleClass().contains("tab")) return true;
+            if (n instanceof javafx.scene.Parent q && interactiveAt(q, x, y)) return true;
+        }
+        return false;
+    }
+
     public void shutdown() {
+        if (frame != null) frame.restore();
+        frame = null;
         app.debug.stop();
         saveTabs.stop();
         if (rememberTabs) openTabs().save(app.dirs.tabsFile());

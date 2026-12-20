@@ -18,7 +18,7 @@ Für die Git-Funktionen muss [Git](https://git-scm.com) installiert sein. Ohne G
 - **Links außen**: eine Kachel je Projekt, siehe [Spaces](#spaces). Unten: Seitenleiste ein/aus, Git-Panel ein/aus, Befehle, Einstellungen.
 - **Oben rechts**: das Projekt mit Starten, Bauen und Testen.
 - **Seitenleiste**: oben zwischen **Files** und **Search** umschalten.
-- **Oben**: Tabs. Terminals, Dateien und Einstellungen liegen nebeneinander. `+` öffnet ein Terminal, der Pfeil daneben eine andere Shell. Heißen zwei gleich, steht der Ordner oder eine Nummer dabei.
+- **Oben**: Tabs, unter Windows direkt in der Titelleiste. Terminals, Dateien und Einstellungen liegen nebeneinander. Ein Punkt statt des Kreuzes heißt: ungespeichert. Freie Stellen der Leiste ziehen das Fenster, ein Doppelklick maximiert, über dem Maximieren-Knopf zeigt Windows 11 die Snap-Layouts. `+` öffnet ein Terminal, der Pfeil daneben eine andere Shell. Heißen zwei gleich, steht der Ordner oder eine Nummer dabei.
 - **Mitte**: der aktive Tab, mit `Alt+Shift+D` auch zwei nebeneinander.
 - **Rechts**: das Git-Panel, wenn es eingeblendet ist.
 - **Unten**: wo du bist, der Branch (ein Klick öffnet das Git-Panel), im Editor auch Fehler, Zeile und Sprache, dazu der Stand des [Vim-Modus](vim.md). Der Pfeil ganz rechts klappt die Leiste zu einem schmalen Streifen ein, ein Klick darauf holt sie zurück.

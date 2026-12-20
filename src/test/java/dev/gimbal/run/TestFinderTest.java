@@ -84,6 +84,30 @@ class TestFinderTest {
     }
 
     @Test
+    void annotationsWithBracketsOnTheSameLine() throws Exception {
+        write("pom.xml", "<project/>");
+        Path f = write("src/test/java/demo/KlammerTest.java", """
+                package demo;
+
+                class KlammerTest {
+                    @Test @DisplayName("teilt (durch null)") void teilt() {
+                    }
+
+                    @Test
+                    @DisplayName("Klammer zu ) im Text") @Tag("schnell") public void zweite() {
+                    }
+
+                    @Test @Timeout(value = 5, unit = java.util.concurrent.TimeUnit.SECONDS) void dritte() {
+                    }
+                }
+                """);
+        List<TestCase> all = find(f, "java");
+        assertEquals(line(f, "void teilt"), named(all, "KlammerTest.teilt").line());
+        assertEquals(line(f, "public void zweite"), named(all, "KlammerTest.zweite").line());
+        assertEquals(line(f, "void dritte"), named(all, "KlammerTest.dritte").line());
+        assertEquals(4, all.size(), all.toString());
+    }
+    @Test
     void mavenModuleBuildsWhatItNeeds() throws Exception {
         write("pom.xml", "<project/>");
         write("mvnw.cmd", "");

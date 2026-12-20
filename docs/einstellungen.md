@@ -4,7 +4,7 @@
 
 ## Aussehen
 
-Zehn Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweitern](erweitern.md). Animationen lassen sich abschalten. **Bottom bar** blendet die Leiste unten aus, siehe [Die Oberfläche](erste-schritte.md#die-oberfläche).
+Zehn Themes, hell und dunkel. Eigene legst du als JSON-Datei ab, siehe [Erweitern](erweitern.md). Animationen lassen sich abschalten. **Tabs in the title bar** stellt die Tabs unter Windows ganz nach oben; aus, zeichnet Windows seine gewohnte Titelleiste. **Bottom bar** blendet die Leiste unten aus, siehe [Die Oberfläche](erste-schritte.md#die-oberfläche).
 
 ## Terminal und Editor
 

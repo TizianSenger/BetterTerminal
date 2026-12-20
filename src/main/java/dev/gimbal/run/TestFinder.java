@@ -79,7 +79,7 @@ public final class TestFinder {
             if (!JAVA_TEST.matcher(lines[i]).find()) continue;
             // Die Methode steht nach weiteren Annotationen, oft in der naechsten Zeile
             for (int j = i; j < Math.min(lines.length, i + 8); j++) {
-                String l = lines[j].replaceAll("@\\w+(\\([^)]*\\))?", " ");
+                String l = withoutAnnotations(lines[j]);
                 Matcher m = JAVA_METHOD.matcher(l);
                 if (m.find()) {
                     methods.add(new int[]{j});
@@ -103,6 +103,50 @@ public final class TestFinder {
             found.add(new TestCase(methods.get(k)[0], stem + "." + method, false, () -> task.apply(method)));
         }
         return found;
+    }
+
+    /**
+     * Ersetzt Annotationen samt Argumenten durch Leerzeichen, auch {@code @DisplayName("a (b)")}: Klammern in Texten
+     * zaehlen nicht, verschachtelte schon.
+     */
+    static String withoutAnnotations(String line) {
+        StringBuilder out = new StringBuilder(line.length());
+        int i = 0;
+        while (i < line.length()) {
+            char c = line.charAt(i);
+            if (c != '@' || i + 1 >= line.length() || !Character.isJavaIdentifierStart(line.charAt(i + 1))) {
+                out.append(c);
+                i++;
+                continue;
+            }
+            i++;
+            while (i < line.length() && (Character.isJavaIdentifierPart(line.charAt(i)) || line.charAt(i) == '.')) i++;
+            int j = i;
+            while (j < line.length() && line.charAt(j) == ' ') j++;
+            if (j < line.length() && line.charAt(j) == '(') i = afterBrackets(line, j);
+            out.append(' ');
+        }
+        return out.toString();
+    }
+
+    /** Stelle hinter der Klammer, die bei {@code open} beginnt; Texte in Anfuehrungszeichen werden uebersprungen. */
+    private static int afterBrackets(String line, int open) {
+        int depth = 0;
+        char quote = 0;
+        for (int i = open; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (quote != 0) {
+                if (c == '\\') i++;
+                else if (c == quote) quote = 0;
+            } else if (c == '"' || c == '\'') {
+                quote = c;
+            } else if (c == '(') {
+                depth++;
+            } else if (c == ')' && --depth == 0) {
+                return i + 1;
+            }
+        }
+        return line.length(); // geht in der naechsten Zeile weiter
     }
 
     /** Im Modul der Datei; bei mehreren Modulen vom obersten aus, damit die anderen Module mitgebaut werden. */

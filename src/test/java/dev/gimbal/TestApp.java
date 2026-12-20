@@ -68,6 +68,10 @@ final class TestApp {
     /** Alle Tabs bis auf die Startseite schliessen, ohne nach Ungespeichertem zu fragen. */
     void reset() throws Exception {
         assertNoErrors();
+        // Ist ein Programm gerade erst fertig, kommt der Prompt noch; ein Terminal, das noch arbeitet, fragte beim Schliessen nach
+        for (int i = 0; i < 100 && Fx.get(() -> window.tabs().stream().anyMatch(t -> t instanceof dev.gimbal.terminal.TerminalTab term && term.isRunningCommand())); i++) {
+            Thread.sleep(100);
+        }
         Fx.run(() -> {
             window.unsplit();
             app.commands.run("home.open");

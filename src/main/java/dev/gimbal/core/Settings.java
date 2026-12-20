@@ -223,5 +223,7 @@ public class Settings {
         public boolean restoreTabs = true;
         /** Die Leiste am unteren Rand; false = nur ein schmaler Streifen zum Aufklappen. */
         public boolean bottomBar = true;
+        /** Tabs ganz oben in der Titelleiste, mit eigenen Fensterknoepfen (nur Windows). */
+        public boolean tabsInTitleBar = true;
     }
 }
