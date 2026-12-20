@@ -80,6 +80,18 @@ class CompiledLaunchTest {
     }
 
     @Test
+    void onlyTheRuntimeIsNoSdk() throws IOException {
+        Path dotnet = dir.resolve("dotnet").resolve(System.getProperty("os.name").startsWith("Windows") ? "dotnet.exe" : "dotnet");
+        Files.createDirectories(dotnet.getParent().resolve("shared").resolve("Microsoft.NETCore.App").resolve("10.0.0"));
+        Files.writeString(dotnet, "");
+        assertFalse(CompiledLaunch.hasSdk(dotnet), "nur die Laufzeit");
+        Files.createDirectories(dotnet.getParent().resolve("sdk"));
+        assertFalse(CompiledLaunch.hasSdk(dotnet), "leerer Ordner sdk");
+        Files.createDirectories(dotnet.getParent().resolve("sdk").resolve("10.0.100"));
+        assertTrue(CompiledLaunch.hasSdk(dotnet));
+    }
+
+    @Test
     void everyCompiledLanguageIsDebuggable() {
         for (String name : List.of("a.c", "a.cpp", "a.cc", "a.cxx", "a.rs", "a.cs")) assertTrue(DapLaunch.debuggable(Path.of(name)), name);
         assertFalse(DapLaunch.debuggable(Path.of("a.h")), "eine Kopfdatei allein laesst sich nicht starten");

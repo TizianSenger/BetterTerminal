@@ -149,8 +149,7 @@ final class CompiledLaunch {
     // ---------------------------------------------------------------- C#
 
     static DapLaunch csharp(Path file) throws IOException {
-        Path dotnet = ShellRegistry.findOnPath(exe("dotnet"))
-                .orElseThrow(() -> new DapLaunch.Missing("Debugging C# needs the .NET SDK.", "winget install Microsoft.DotNet.SDK.10"));
+        Path dotnet = dotnetSdk().orElseThrow(() -> new DapLaunch.Missing("Debugging C# needs the .NET SDK.", "winget install Microsoft.DotNet.SDK.10"));
         Path dbg = netcoredbg().orElseThrow(() -> new DapLaunch.Missing(
                 "Debugging C# needs netcoredbg. Download it from github.com/Samsung/netcoredbg/releases and put it in your PATH.", ""));
         Path folder = PathUtil.folderOf(file);
@@ -183,6 +182,25 @@ final class CompiledLaunch {
             if (path.toLowerCase(Locale.ROOT).endsWith(".dll")) found = Path.of(path);
         }
         return Optional.ofNullable(found);
+    }
+
+    /** dotnet mit SDK; oft ist nur die Laufzeit installiert, dann fehlt der Ordner sdk und "dotnet build" scheitert wirr. */
+    static Optional<Path> dotnetSdk() {
+        List<Path> found = new ArrayList<>();
+        ShellRegistry.findOnPath(exe("dotnet")).ifPresent(found::add);
+        String root = System.getenv("DOTNET_ROOT");
+        if (root != null && !root.isBlank()) found.add(Path.of(root, exe("dotnet")));
+        return found.stream().filter(CompiledLaunch::hasSdk).findFirst();
+    }
+
+    static boolean hasSdk(Path dotnet) {
+        Path sdk = dotnet.getParent() == null ? null : dotnet.getParent().resolve("sdk");
+        if (sdk == null || !Files.isRegularFile(dotnet) || !Files.isDirectory(sdk)) return false;
+        try (var s = Files.list(sdk)) {
+            return s.anyMatch(Files::isDirectory);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** netcoredbg: mitgeliefert oder im PATH. */

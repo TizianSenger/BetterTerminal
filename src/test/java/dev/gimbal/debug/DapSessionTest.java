@@ -205,7 +205,7 @@ class DapSessionTest {
                 .redirectOutput(dir.resolve("out.txt").toFile()).start();
         session = DapSession.connect(launch, listener, Map.of(file, lines), process::isAlive);
         session.begin();
-        assertEquals("connected", next());
+        assertEquals("connected", next(), () -> "Ausgabe: " + output());
         return launch;
     }
 
@@ -363,7 +363,7 @@ class DapSessionTest {
         process = new ProcessBuilder(program).directory(dir.toFile()).redirectErrorStream(true).redirectOutput(dir.resolve("out.txt").toFile()).start();
         session = DapSession.connect(launch, listener, Map.of(), process::isAlive);
         session.begin();
-        assertEquals("connected", next());
+        assertEquals("connected", next(), () -> "Ausgabe: " + output());
         Thread.sleep(500);
         session.pause();
         Stop s = stop();
