@@ -24,6 +24,8 @@ Gimbal spielt nur MP4 mit H.264.
 **Etwas klappt nicht, und es steht nirgends warum.**
 Gimbal schreibt ein Protokoll nach `C:\Users\<du>\.gimbal\logs\gimbal-0.log`. Bei einem Fehler hilft es, das Ende dieser Datei mitzuschicken.
 
+**Wenn das Fenster nicht antwortet** (Windows meldet etwa „OpenJDK Platform binary antwortet nicht“): Steht das Fenster länger als 5 Sekunden, schreibt Gimbal von selbst auf, woran es hängt, nach `C:\Users\<du>\.gimbal\logs\freeze-<Datum>.txt`. Ganz oben steht der Oberflächen-Thread mit allen Aufrufen. Läuft das Fenster wieder, sagt die Leiste unten, wie lange es stand und wo die Datei liegt. Schick diese Datei mit, wenn du den Fehler meldest.
+
 **Ein zweites Gimbal öffnet sich nicht.**
 Das ist Absicht: Ein zweiter Start holt das offene Fenster nach vorn, sonst würden sich beide Einstellungen und Tabs überschreiben. Hängt das erste, startet nach zehn Sekunden trotzdem ein neues. Wer wirklich zwei braucht, gibt dem zweiten über die Umgebungsvariable `GIMBAL_HOME` einen eigenen Ordner.
 

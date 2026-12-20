@@ -170,3 +170,22 @@ So halten wir es fest, damit es morgen nahtlos weitergeht.
 3. **Symbolgrößen:** ICO und PNG in mehreren Größen.
 4. **FFmpeg:** eine LGPL-Version für Windows, Linux und Mac mit Prüfsumme in `scripts/servers/` aufnehmen, ins Paket legen (wie netcoredbg) und über `Bundle.resolve` oder den PATH finden. Dann der Videoeditor nach dem Abschnitt „Videos“ oben, danach Audio.
 5. Doku in `docs/dateien.md`, Eintrag in UMBAU, Tests für die Oberfläche.
+
+## Ebenfalls für morgen: Protokoll der Bedienschritte (Wunsch vom 21.12.2026)
+
+Gimbal soll mitschreiben, was der Nutzer tut, damit sich Fehler wie der Hänger vom 21.12. nachvollziehen lassen. Etwa:
+
+```
+00:05:12  opened project CodingProject
+00:05:40  opened file src/main/java/dev/gimbal/companion/Companion.java
+00:06:01  started debugging Companion.java, line 42
+00:06:04  Java language server starting
+```
+
+Vorschlag zum Bauen:
+
+- Ein Ereignisprotokoll in `.gimbal/logs/actions.log`, eine Zeile je Bedienschritt: Projekt oder Datei geöffnet, Befehl ausgeführt (über die Befehlsliste, die jeden Befehl schon kennt), Debuggen gestartet oder beendet (Datei und Zeile), Starten, Bauen, Testen, Git-Aktionen, Einstellungen geändert.
+- Nur auf dem eigenen Rechner, nie ins Netz, abschaltbar in den Einstellungen. Keine Tasteneingaben und keine Dateiinhalte, nur was geschah und wo.
+- Begrenzte Größe mit Rotation wie das normale Protokoll.
+- Der Hänger-Wächter hängt die letzten 50 Schritte an seinen Thread-Auszug an. So steht dort, was direkt vor dem Hänger passiert ist.
+- Später vielleicht im Befehl **Help: show recent actions** anzeigen.

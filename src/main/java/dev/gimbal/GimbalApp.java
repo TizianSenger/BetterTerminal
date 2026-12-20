@@ -33,6 +33,7 @@ public class GimbalApp extends Application {
     protected AppContext app;
     protected MainWindow window;
     Companion companion;
+    private FreezeWatch freezeWatch;
 
     @Override
     public void start(Stage stage) {
@@ -86,6 +87,9 @@ public class GimbalApp extends Application {
         long millis = System.currentTimeMillis() - java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
         app.activity.note(String.format(java.util.Locale.ROOT, "Started in %.1f s", millis / 1000.0));
         companion = new Companion(app);
+        // Haengt das Fenster, schreibt der Waechter auf, woran; danach steht es in der Leiste unten
+        freezeWatch = new FreezeWatch(app.dirs.logs(), app.activity::note);
+        freezeWatch.start();
         SingleInstance.current().ifPresent(i -> i.ready(shown -> Platform.runLater(() -> {
             window.bringToFront(null);
             shown.run();
@@ -120,6 +124,7 @@ public class GimbalApp extends Application {
     @Override
     @SuppressWarnings("PMD.DoNotTerminateVM") // bewusst: haengende Hintergrundarbeit darf das Beenden nicht blockieren
     public void stop() {
+        if (freezeWatch != null) freezeWatch.stop();
         SingleInstance.current().ifPresent(SingleInstance::stopListening);
         companion.stop();
         app.git.stop();

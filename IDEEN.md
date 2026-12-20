@@ -16,6 +16,7 @@ In dieser Reihenfolge würde ich weitermachen:
 
 | # | Idee | Aufwand | Warum zuerst |
 |---|---|---|---|
+| 0 | **Protokoll der Bedienschritte** | mittel | Dein Wunsch vom 21.12.: mitschreiben, was der Nutzer tut (Projekt geöffnet, Debuggen in Datei und Zeile …), damit Fehler nachvollziehbar werden. Plan in [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md#ebenfalls-für-morgen-protokoll-der-bedienschritte-wunsch-vom-21122026) |
 | 1 | **Offline-Test vom USB-Stick** | klein | Steht seit dem Umbau aus, und das ist ein Kernversprechen. Seitdem sind netcoredbg, jsvg und AppCDS dazugekommen |
 | 2 | **Tests automatisch auf GitHub** | klein | Es gibt noch keine. Jeder Push würde geprüft |
 | 3 | **Einzelne Tests debuggen** | mittel | Der Knopf neben dem Test startet ihn; unter dem Debugger geht das bisher nur von Hand (Java: anhängen) |
