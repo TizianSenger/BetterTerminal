@@ -36,7 +36,7 @@ Das Paket baut immer für das System, auf dem das Skript läuft. `scripts/build-
 
 Die Tests starten echte Shells und öffnen kurz Fenster. Tests für Sprachserver laufen nur, wenn der Server da ist, sonst gelten sie als übersprungen. Die mitgelieferten holt `fetch-bundle.ps1`.
 
-Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`.
+Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`. Ist VS Code mit der Java-Erweiterung offen, übersetzt es in denselben Ordner `target` und kommt Maven in die Quere („Unresolved compilation problem“); dann mit `mvn -Dbuild.dir=build test` in einen eigenen Ordner bauen.
 
 ## Aufbau
 

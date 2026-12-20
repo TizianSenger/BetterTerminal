@@ -18,7 +18,7 @@ In dieser Reihenfolge mache ich weiter:
 |---|---|---|---|
 | 1 | ~~Blöcke in echtem WSL prüfen~~ | erledigt | Am 20.12.2026 mit Ubuntu 26.04 geprüft, der Schalen-Test läuft dort mit |
 | 2 | **Einzelne Tests debuggen** | mittel | Der Knopf neben dem Test startet ihn; unter dem Debugger geht das bisher nur von Hand (Java: anhängen) |
-| 3 | **Debugger für Rust, C, C++ und C#** | mittel | Der DAP-Anschluss steht; es fehlen nur die Adapter (lldb-dap, netcoredbg) und ein Rechner zum Erproben |
+| 3 | **Debugger für Rust, C, C++ und C#** | mittel | Der DAP-Anschluss steht. lldb-dap (aus llvm-mingw) und netcoredbg liegen seit 20.12. in `.cache/tools`, wurden aber noch nicht ausgeführt: Dafür fehlt noch deine Freigabe. Kotlin und Groovy laufen auf der JVM und können den Java-Debugger mitbenutzen, PowerShell über PowerShellEditorServices |
 
 ## Terminal
 

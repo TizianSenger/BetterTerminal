@@ -51,6 +51,8 @@ Zuletzt aktualisiert am 18.12.2026
 | 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | `160538e` |
 | 14 | **Companion:** der Roboter lebt auf dem Desktop und spiegelt die Arbeit | ✅ fertig | `1bb1df7` |
 
+**Prüfstand (20.12.2026):** 464 Tests, kein Fehler, 11 übersprungen (Werkzeuge für Go, Rust, C/C++, C# und Python fehlen). Zeilenabdeckung 81,6 %, Zweige 65,1 % (vorher 80,5 % und 63,8 %). Gefundene und behobene Bugs: `ddp` im Vim-Modus fügte eine alte Zwischenablage ein; „Replace all“ und Änderungen von außen schoben Haltepunkte in eine Zeile; „New branch“ verschwand beim Tippen; `@DisplayName` mit Klammern versteckte den Test-Knopf. Vier wackelige Tests sind jetzt verlässlich.
+
 **Prüfstand (17.12.2026, nach den Bug-Runden):** 237 Tests, kein Fehler. 10 davon wurden übersprungen, weil die Werkzeuge für Go, Rust, C/C++ und C# hier nicht installiert sind (`scripts/sprach-werkzeuge.sh` lädt sie, rund 2 GB). PMD, CPD und SpotBugs melden nichts; zwei gewollte Muster stehen begründet in `scripts/quality/spotbugs-exclude.xml`. Der automatische Rundgang läuft ohne Fehler, `dist\Gimbal` ist neu gebaut und startet. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
 
 ### Vorher und nachher
