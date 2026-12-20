@@ -7,7 +7,7 @@ import java.util.Set;
 
 /** Ordnet Dateien nach ihrer Endung ein. */
 public final class FileTypes {
-    private static final Set<String> IMAGES = Set.of("png", "jpg", "jpeg", "gif", "bmp", "webp");
+    private static final Set<String> IMAGES = Set.of("png", "jpg", "jpeg", "gif", "bmp", "webp", "svg");
     private static final Set<String> VIDEOS = Set.of("mp4", "m4v");
     private static final Set<String> OTHER_VIDEOS = Set.of("mkv", "webm", "avi", "mov", "wmv");
     private static final Set<String> AUDIO = Set.of("mp3", "wav", "m4a", "aac", "aif", "aiff");

@@ -183,8 +183,23 @@ public final class Debugger {
             }, this::begin, t -> failed(Texts.message(t)));
             return;
         }
+        askServer(file, project, SERVER_SECONDS * 5);
+    }
+
+    /** Der Sprachserver sucht JDK und Projekt im Hintergrund; so lange wird kurz gewartet. */
+    private void askServer(Path file, Path project, int tries) {
+        if (state.get() != State.STARTING) return; // inzwischen abgebrochen
         LspService.Support support = app.lsp.supportFor(file, "java");
         switch (support.need()) {
+            case PREPARING -> {
+                if (tries <= 0) {
+                    failed("The Java language server did not get ready.");
+                    return;
+                }
+                PauseTransition later = new PauseTransition(Duration.millis(200));
+                later.setOnFinished(e -> askServer(file, project, tries - 1));
+                later.play();
+            }
             case RUNNING -> whenReady(support.session(), file, project, SERVER_SECONDS);
             case TRUST -> failed("Open a Java file of this project and choose “Trust” first. Debugging builds and runs it.");
             case INSTALL -> failed("Debugging a project needs Java support. Open a Java file and choose “Set up”.");

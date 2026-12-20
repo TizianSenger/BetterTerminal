@@ -571,3 +571,11 @@
 .window-buttons .window-close:hover { -fx-background-color: #c42b1c; }
 .window-buttons .window-close:pressed { -fx-background-color: #a3261a; }
 .window-buttons .window-close:hover .ikonli-font-icon { -fx-icon-color: white; }
+
+/* Was Gimbal von sich aus tut, rechts in der Leiste unten: leise, ohne Rahmen */
+.horizon .horizon-activity { -fx-text-fill: -gimbal-muted; -fx-graphic-text-gap: 6; }
+.horizon .horizon-activity .ikonli-font-icon { -fx-icon-size: 12; -fx-icon-color: -gimbal-muted; }
+.horizon .horizon-activity:idle { -fx-opacity: 0.55; -fx-padding: 2 5 2 5; }
+.horizon .horizon-activity:idle:hover { -fx-opacity: 1; }
+.horizon .horizon-activity:failed, .horizon .horizon-activity:failed .ikonli-font-icon { -fx-text-fill: -gimbal-warning; -fx-icon-color: -gimbal-warning; }
+.activity-menu .activity-line { -fx-text-fill: -gimbal-text; -fx-font-size: 12px; }

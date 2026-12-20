@@ -18,7 +18,7 @@ Programme wie `.exe` startet Gimbal nie per Klick.
 |---|---|---|
 | Markdown | `.md` | **Source**, **Split** oder **Preview** oben rechts |
 | PDF | `.pdf` | blättern mit `Bild auf/ab`, suchen mit `Ctrl+F`, Zoom mit `Ctrl+Mausrad` |
-| Bilder | PNG, JPG, GIF, BMP, WebP | Mausrad zoomt, Ziehen verschiebt, `←` `→` blättert im Ordner, `R` dreht |
+| Bilder | PNG, JPG, GIF, BMP, WebP, SVG | Mausrad zoomt, Ziehen verschiebt, `←` `→` blättert im Ordner, `R` dreht. Fotos vom Handy stehen richtig herum. SVG öffnet sich als Bild, **Edit as text** öffnet es im Editor |
 | Video | MP4 mit H.264 | Leertaste startet und hält an |
 | Audio | MP3, AAC, WAV | wie Video |
 
@@ -30,4 +30,6 @@ Die Markdown-Vorschau führt kein HTML und keine Skripte aus. Bilder aus dem Int
 
 ![PDF mit Suche](bilder/pdf.png)
 
-Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts. Text markieren und Formulare ausfüllen geht in Gimbal nicht.
+Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts, das beim Tippen verdeckt bleibt.
+
+Ändert sich ein offenes PDF oder Bild auf der Platte, etwa ein erzeugter Bericht, lädt Gimbal es von selbst neu. Zoom, Stelle und Suche bleiben. Ist die neue Fassung kaputt oder noch nicht fertig geschrieben, bleibt die alte stehen. Text markieren und Formulare ausfüllen geht in Gimbal nicht.

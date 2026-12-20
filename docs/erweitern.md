@@ -62,6 +62,7 @@ public final class MeineErweiterung implements GimbalExtension {
 | `app.gitSegments` | Angaben im Git-Prompt |
 | `app.settingsPages` | Seiten in den Einstellungen |
 | `app.work` | erfährt, wenn getippt, gebaut, getestet, committet oder gesucht wird |
+| `app.activity` | meldet leise in der Leiste unten, was deine Erweiterung von sich aus tut: `note("Synced notes")` oder `start("Syncing …")` und später `done()` |
 | `app.commands` | Befehle und Tastenkürzel; mit `AppCommand.Scope.EDITOR` oder `TERMINAL` gilt das Kürzel nur dort |
 | `app.shells`, `app.themes`, `app.languages`, `app.lsp` | Shells, Themes, Sprachen, Sprachserver |
 

@@ -68,12 +68,16 @@ final class PdfDocument {
     /** @param password null = keines */
     CompletableFuture<List<Size>> open(Path file, String password) {
         return run(() -> {
+            PDDocument loaded;
             try {
                 // Ganz in den Speicher, damit die Datei nicht gesperrt ist, waehrend sie offen ist.
-                document = Loader.loadPDF(Files.readAllBytes(file), password == null ? "" : password);
+                loaded = Loader.loadPDF(Files.readAllBytes(file), password == null ? "" : password);
             } catch (InvalidPasswordException e) {
                 throw new PasswordRequired(e);
             }
+            // Erst die neue Fassung ganz laden, dann die alte schliessen: Ist die neue kaputt, bleibt die alte sichtbar
+            if (document != null) document.close();
+            document = loaded;
             renderer = new PDFRenderer(document);
             renderer.setSubsamplingAllowed(true);
             List<Size> sizes = new ArrayList<>();

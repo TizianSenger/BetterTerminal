@@ -25,6 +25,7 @@
     <ikonli.version>12.4.0</ikonli.version>
     <jackson.version>2.23.1</jackson.version>
     <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+    <jsvg.version>2.0.0</jsvg.version>
     <commonmark.version>0.33.0</commonmark.version>
     <pdfbox.version>3.0.8</pdfbox.version>
     <slf4j.version>2.0.17</slf4j.version>
@@ -135,6 +136,12 @@
       <groupId>com.twelvemonkeys.imageio</groupId>
       <artifactId>imageio-webp</artifactId>
       <version>${twelvemonkeys.version}</version>
+    </dependency>
+    <dependency>
+      <!-- SVG als Bild zeigen; reines Java ohne weitere Abhaengigkeiten -->
+      <groupId>com.github.weisj</groupId>
+      <artifactId>jsvg</artifactId>
+      <version>${jsvg.version}</version>
     </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>

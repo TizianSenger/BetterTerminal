@@ -8,6 +8,8 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 
 Aus der ersten Fassung erledigt: Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil. Dazu der Vim-Modus, der Debugger für Java und alle Ideen für Terminal und Editor.
 
+Am 20.12.2026 (abends) erledigt: alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu). Dazu zeigt die Leiste unten, was Gimbal von sich aus tut.
+
 Am 18.12.2026 erledigt: **Projekten vertrauen, auch für Git**, **einzelne Tests aus dem Editor starten** und der **Debugger für Python, JavaScript, TypeScript und Go**.
 
 ## Meine Empfehlungen
@@ -40,25 +42,6 @@ In dieser Reihenfolge mache ich weiter:
 |---|---|---|
 | Merge-Konflikte lösen | groß | Gimbal zeigt sie an, auflösen muss man sie von Hand |
 | Hinweis, wenn Git fehlt | klein | Heute sieht ein Rechner ohne Git aus wie ein Ordner ohne Repository |
-
-## Dateien und Betrachter
-
-| Idee | Aufwand | Was es bringt |
-|---|---|---|
-| Handyfotos richtig herum | klein | Die Drehung, die im Foto gespeichert ist, wird nicht beachtet |
-| PDF und Bilder neu laden, wenn sie sich ändern | klein | Praktisch bei erzeugten Berichten |
-| Passwortfeld bei geschützten PDFs verdecken | klein | Das Passwort steht beim Tippen offen da |
-| SVG als Bild zeigen | mittel | Heute öffnet sich nur der Text |
-
-## Geschwindigkeit
-
-| Idee | Aufwand | Was es bringt |
-|---|---|---|
-| Schneller starten | mittel | Auf deinem Rechner sind es rund 3 Sekunden bis zum Fenster. Java kann Vorarbeit in einer Datei ablegen (AppCDS) |
-| Netzlaufwerke im Hintergrund prüfen | mittel | Beim Öffnen und Wiederherstellen von Tabs sieht Gimbal direkt auf der Platte nach. Ist ein Netzlaufwerk weg, friert das Fenster kurz ein |
-| Java-Unterstützung im Hintergrund starten | klein | Beim ersten Öffnen einer Java-Datei stockt es kurz, weil Zertifikate und JDKs gesucht werden |
-| Einstellungen gesammelt speichern | klein | Ein Schieberegler schreibt die Datei bei jedem Schritt |
-| Abgestürzte Sprachserver selbst neu starten | klein | Heute muss man auf **Restart** klicken |
 
 ## Weitergeben
 

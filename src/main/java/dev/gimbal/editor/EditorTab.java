@@ -96,6 +96,8 @@ public final class EditorTab extends FileTab {
     private TextFile source;
     private boolean seen;
     private boolean disposed;
+    /** Eine Pruefung auf der Platte laeuft schon. */
+    private boolean checking;
     /** Im Profil liegt ein Entwurf dieser Datei. */
     private boolean drafted;
     private int pendingLine;
@@ -337,10 +339,22 @@ public final class EditorTab extends FileTab {
         area.moveTo(line, Math.min(column, area.getParagraphLength(line)));
     }
 
-    /** Aenderungen von aussen uebernehmen, aber nur, wenn hier nichts Ungespeichertes liegt. */
+    /**
+     * Aenderungen von aussen uebernehmen, aber nur, wenn hier nichts Ungespeichertes liegt. Nachgesehen wird im
+     * Hintergrund: Ist ein Netzlaufwerk weg, haengt sonst das ganze Fenster.
+     */
+    @Override
     public void reloadIfChanged() {
-        if (source == null || modifiedProperty().get() || !Files.exists(file()) || !source.changedOnDisk(file())) return;
-        load();
+        TextFile known = source;
+        if (known == null || checking || modifiedProperty().get()) return;
+        checking = true;
+        Path f = file();
+        Async.run(() -> Files.exists(f) && known.changedOnDisk(f), changed -> {
+            checking = false;
+            if (!changed || disposed || source != known || modifiedProperty().get()) return;
+            app.activity.note("Reloaded " + Texts.name(f) + ", it changed on disk");
+            load();
+        }, t -> checking = false);
     }
 
     @Override

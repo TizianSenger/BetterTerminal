@@ -22,6 +22,12 @@ public final class SettingsStore {
     private final Path file;
     private final List<Consumer<Settings>> listeners = new CopyOnWriteArrayList<>();
     private final Settings settings;
+    /** Was noch auf die Platte muss; null = nichts. Ein Schieberegler aendert viele Male in der Sekunde. */
+    private final java.util.concurrent.atomic.AtomicReference<byte[]> pending = new java.util.concurrent.atomic.AtomicReference<>();
+    private final Object writing = new Object();
+    private static final long SAVE_DELAY_MS = 300;
+    private static final java.util.concurrent.ScheduledExecutorService WRITER = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().daemon().name("gimbal-settings").factory());
 
     public SettingsStore(Path file) {
         this.file = file;
@@ -48,6 +54,7 @@ public final class SettingsStore {
     /** Zurueck auf die Standardwerte; der alte Stand bleibt als settings.json.before-reset liegen. */
     public void reset() {
         save();
+        flush();
         keepCopy(".before-reset");
         update(Settings::resetToDefaults);
     }
@@ -187,12 +194,36 @@ public final class SettingsStore {
         return Math.max(min, Math.min(max, v));
     }
 
+    /** Merkt den Stand vor; geschrieben wird kurz darauf im Hintergrund, mehrere Aenderungen auf einmal. */
     private void save() {
+        byte[] json;
         try {
-            PathUtil.createParents(file);
-            Json.write(file, settings);
+            json = Json.MAPPER.writeValueAsBytes(settings);
         } catch (IOException e) {
-            LOG.log(Level.WARNING, "Einstellungen konnten nicht gespeichert werden", e);
+            LOG.log(Level.WARNING, "Einstellungen konnten nicht umgewandelt werden", e);
+            return;
+        }
+        if (pending.getAndSet(json) == null) WRITER.schedule(this::flush, SAVE_DELAY_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    /** Schreibt sofort, was noch aussteht. Beim Beenden aufrufen. */
+    public void flush() {
+        synchronized (writing) {
+            byte[] json = pending.getAndSet(null);
+            if (json == null) return;
+            try {
+                PathUtil.createParents(file);
+                // Erst daneben schreiben, dann tauschen: Ein Absturz mittendrin hinterlaesst keine halbe Datei
+                Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+                Files.write(temp, json);
+                try {
+                    Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                    Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (IOException e) {
+                LOG.log(Level.WARNING, "Einstellungen konnten nicht gespeichert werden", e);
+            }
         }
     }
 }

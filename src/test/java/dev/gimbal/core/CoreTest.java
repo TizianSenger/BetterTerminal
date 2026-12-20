@@ -21,6 +21,21 @@ class CoreTest {
     }
 
     @Test
+    void manyChangesEndUpOnDiskOnTheirOwn(@TempDir Path dir) throws Exception {
+        Path f = dir.resolve("settings.json");
+        SettingsStore store = new SettingsStore(f);
+        // Wie ein Schieberegler: viele Schritte kurz hintereinander, geschrieben wird gesammelt im Hintergrund
+        for (int size = 10; size <= 30; size++) {
+            int s = size;
+            store.update(x -> x.terminal.fontSize = s);
+        }
+        assertFalse(Files.exists(f), "noch nicht sofort geschrieben");
+        long end = System.nanoTime() + 3_000_000_000L;
+        while (!Files.exists(f) && System.nanoTime() < end) Thread.sleep(20);
+        assertEquals(30, new SettingsStore(f).get().terminal.fontSize);
+    }
+
+    @Test
     void settingsSurviveRestartAndNotify(@TempDir Path dir) {
         Path f = dir.resolve("settings.json");
         SettingsStore store = new SettingsStore(f);
@@ -29,6 +44,7 @@ class CoreTest {
         store.update(s -> s.git.hiddenSegments.add("stash"));
         stop.run();
         store.update(s -> s.terminal.fontSize = 18);
+        store.flush();
         assertEquals(1, calls[0]);
         Settings again = new SettingsStore(f).get();
         assertEquals(18, again.terminal.fontSize);

@@ -82,6 +82,9 @@ public class GimbalApp extends Application {
         window.titleBar(stage);
         app.git.start();
         window.openInitialTabs();
+        // Offen sagen, wie lange der Start gedauert hat; mit AppCDS ab dem zweiten Start spuerbar kuerzer
+        long millis = System.currentTimeMillis() - java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
+        app.activity.note(String.format(java.util.Locale.ROOT, "Started in %.1f s", millis / 1000.0));
         companion = new Companion(app);
         SingleInstance.current().ifPresent(i -> i.ready(shown -> Platform.runLater(() -> {
             window.bringToFront(null);
@@ -125,6 +128,7 @@ public class GimbalApp extends Application {
         window.shutdown();
         app.lsp.shutdown();
         app.prompt.stop();
+        app.settings.flush();
         SingleInstance.current().ifPresent(SingleInstance::release);
         // Eine haengende Hintergrundaufgabe (z. B. ein Netzlaufwerk) soll das Beenden nicht blockieren.
         Thread.ofPlatform().daemon().start(() -> {

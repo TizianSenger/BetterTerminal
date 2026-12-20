@@ -23,6 +23,7 @@ final class Horizon extends StackPane {
     private final StackPane tabStatus = new StackPane();
 
     private final VimBadge vim;
+    final ActivityView activity;
 
     Horizon(AppContext app) {
         this.app = app;
@@ -47,7 +48,8 @@ final class Horizon extends StackPane {
         tabStatus.setAlignment(Pos.CENTER_RIGHT);
         tabStatus.setMinWidth(0);
         vim = new VimBadge(app);
-        bar.getChildren().addAll(place, branch, Ui.spacer(), tabStatus, vim, hide);
+        activity = new ActivityView(app.activity);
+        bar.getChildren().addAll(place, branch, Ui.spacer(), activity, tabStatus, vim, hide);
         getChildren().addAll(bar, handle);
         app.settings.onChange(s -> showBar(s.window.bottomBar));
         showBar(app.prefs().window.bottomBar);

@@ -54,6 +54,8 @@ public final class AppContext {
 
     /** Was gerade passiert: getippt, gebaut, getestet ... */
     public final WorkEvents work = new WorkEvents();
+    /** Was Gimbal von sich aus tut; die Leiste unten zeigt es. Erweiterungen duerfen hier auch melden. */
+    public final dev.gimbal.core.Activity activity = new dev.gimbal.core.Activity();
 
     /** Letzter fehlgeschlagener oder aus dem Editor gestarteter Befehl, null am Anfang. */
     public final ObjectProperty<RunResult> lastRun = new SimpleObjectProperty<>();
@@ -77,6 +79,7 @@ public final class AppContext {
         git = new GitMonitor(settings);
         drafts = new Drafts(dirs.drafts());
         lsp = new LspService(settings, dirs.root().resolve("lsp"));
+        lsp.setActivity(activity);
         GitService.setTrust(lsp::isTrusted);
         breakpoints = new Breakpoints(dirs.root().resolve("breakpoints.json"));
         debug = new Debugger(this);

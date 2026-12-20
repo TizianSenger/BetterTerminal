@@ -1,5 +1,7 @@
 package dev.gimbal.viewer;
 
+import dev.gimbal.core.Async;
+import dev.gimbal.core.FileStamp;
 import dev.gimbal.core.Texts;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
@@ -57,6 +59,10 @@ public final class PdfTab extends FileTab {
     private boolean fitWidth = true;
     /** Offene Frage nach dem Passwort; null = keine. */
     private Runnable askPassword;
+    /** Mit diesem Passwort ist das PDF offen; null = keines. */
+    private String password;
+    private FileStamp stamp;
+    private boolean checking;
 
     public PdfTab(AppContext app, Path file) {
         super(file, "fth-book-open");
@@ -147,27 +153,72 @@ public final class PdfTab extends FileTab {
         }));
     }
 
-    private void open(String password) {
-        onFx(pdf.open(file(), password), sizes -> {
+    private void open(String pw) {
+        open(pw, null);
+    }
+
+    /** @param reload null beim ersten Oeffnen, sonst der neue Stand der geaenderten Datei */
+    private void open(String pw, FileStamp reload) {
+        boolean again = reload != null;
+        double position = scroll.getVvalue();
+        if (!again) {
+            Path f = file();
+            Async.run(() -> FileStamp.of(f), s -> stamp = s, t -> stamp = null);
+        }
+        onFx(pdf.open(file(), pw), sizes -> {
+            password = pw;
+            pages.clear();
             for (PdfDocument.Size s : sizes) pages.add(new PageView(pages.size(), s));
             column.getChildren().setAll(pages);
             pageCount.setText("of " + sizes.size());
             root.setCenter(scroll);
-            fit();
+            if (again) {
+                // Neu geladen: Zoom, Stelle und Suche bleiben, als waere nichts gewesen
+                stamp = reload;
+                zoomTo(zoom, fitWidth);
+                if (fitWidth) fit();
+                scroll.layout();
+                scroll.setVvalue(position);
+                String q = searched;
+                searched = "";
+                if (!q.isEmpty()) find(1);
+                app.activity.note("Reloaded " + Texts.name(file()) + ", it changed on disk");
+            } else {
+                fit();
+                scroll.requestFocus();
+            }
             updatePageNumber();
-            scroll.requestFocus();
             settle.playFromStart();
         }, t -> {
+            if (again) {
+                // Halb geschrieben oder kaputt: Die alte Fassung bleibt stehen, beim naechsten Speichern geht es weiter
+                stamp = reload;
+                app.activity.start("Reloading " + Texts.name(file())).failed("Couldn't reload " + Texts.name(file()) + ": " + Texts.message(t));
+                return;
+            }
             if (!(t instanceof PdfDocument.PasswordRequired)) {
                 root.setCenter(message("Can't read the PDF: " + Texts.message(t)));
                 return;
             }
             root.setCenter(message("The PDF is password protected."));
             // Wiederhergestellte Tabs fragen erst, wenn man sie ansieht, nicht schon beim Start der App
-            askPassword = () -> app.workspace().prompt("Password", password == null ? Texts.name(file()) + " is protected." : "Wrong password.", "")
+            askPassword = () -> app.workspace().promptSecret("Password", pw == null ? Texts.name(file()) + " is protected." : "Wrong password.")
                     .ifPresent(this::open);
             if (root.getScene() != null) ask();
         });
+    }
+
+    /** Hat sich das PDF draussen geaendert, neu laden. Erzeugte Berichte erscheinen so von selbst in neuer Fassung. */
+    @Override
+    public void reloadIfChanged() {
+        FileStamp known = stamp;
+        if (known == null || checking || pages.isEmpty()) return;
+        checking = true;
+        Path f = file();
+        Async.run(() -> FileStamp.changed(f, known), now -> {
+            checking = false;
+            if (now != null && stamp == known) open(password, now);
+        }, t -> checking = false);
     }
 
     // ---------------------------------------------------------------- Ansicht

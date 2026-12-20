@@ -29,12 +29,14 @@ node scripts/servers/pack.js .cache/bundle/servers
 
 mvn -q -B clean package -Dbuild.dir=build
 
-"$JAVA_HOME/bin/jlink" --add-modules ALL-MODULE-PATH --no-man-pages --no-header-files --compress zip-6 --output build/runtime
+# Schneller starten (AppCDS), wie in build-app.ps1
+"$JAVA_HOME/bin/jlink" --add-modules ALL-MODULE-PATH --no-man-pages --no-header-files --compress zip-6 --generate-cds-archive --output build/runtime
 if [ -f "$JAVA_HOME/lib/src.zip" ]; then cp "$JAVA_HOME/lib/src.zip" build/runtime/lib/; fi
 [ ! -d dist/gimbal ] || rm -r ./dist/gimbal
 JAR=$(basename build/app/gimbal-*.jar)
 "$JAVA_HOME/bin/jpackage" --type app-image --name gimbal --app-version 1.0.0 --vendor Gimbal \
   --runtime-image build/runtime --input build/app --main-jar "$JAR" --main-class dev.gimbal.Launcher \
   --app-content .cache/bundle --icon src/main/resources/dev/gimbal/icon/gimbal-256.png --dest dist \
-  --java-options '-Xmx1g' --java-options '-Dgimbal.bundle=$ROOTDIR/lib/bundle'
+  --java-options '-Xmx1g' --java-options '-Dgimbal.bundle=$ROOTDIR/lib/bundle' \
+  --java-options '-XX:+AutoCreateSharedArchive' --java-options '-XX:SharedArchiveFile=$ROOTDIR/lib/app/gimbal.jsa' --java-options '-Xlog:cds=off,cds+dynamic=off'
 echo "Fertig: dist/gimbal/bin/gimbal"

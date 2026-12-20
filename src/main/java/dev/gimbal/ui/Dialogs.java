@@ -60,4 +60,22 @@ public final class Dialogs {
         d.setContentText(message);
         return d.showAndWait().map(String::trim).filter(s -> !s.isEmpty());
     }
+
+    /** Wie {@link #prompt}, aber das Getippte bleibt verdeckt, etwa fuer ein Passwort. Leerzeichen zaehlen mit. */
+    public static Optional<String> promptSecret(Scene owner, String title, String message) {
+        javafx.scene.control.Dialog<String> d = new javafx.scene.control.Dialog<>();
+        d.setTitle(title);
+        javafx.scene.control.PasswordField field = new javafx.scene.control.PasswordField();
+        field.setPromptText(title);
+        javafx.scene.control.Label text = new javafx.scene.control.Label(message);
+        text.setWrapText(true);
+        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(8, text, field);
+        d.getDialogPane().setContent(box);
+        ButtonType ok = new ButtonType("OK", ButtonData.OK_DONE);
+        d.getDialogPane().getButtonTypes().addAll(ok, ButtonType.CANCEL);
+        d.setResultConverter(b -> b == ok ? field.getText() : null);
+        style(d, owner);
+        javafx.application.Platform.runLater(field::requestFocus);
+        return d.showAndWait().filter(s -> !s.isEmpty());
+    }
 }

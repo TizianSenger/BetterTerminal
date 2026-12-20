@@ -698,6 +698,70 @@ class AppTest {
         Fx.await("Fehlermeldung", 5, () -> text(active().content()).contains("Can't read the PDF"));
     }
 
+    private static void pdfWithPages(Path f, int pages) throws Exception {
+        try (PDDocument d = new PDDocument()) {
+            for (int i = 0; i < pages; i++) d.addPage(new PDPage());
+            d.save(f.toFile());
+        }
+    }
+
+    /** Was die Leiste unten gerade ueber Gimbals eigene Arbeit sagt. */
+    private String activity() {
+        Node n = stage.getScene().lookup(".horizon-activity");
+        return n instanceof javafx.scene.control.Button b && b.isVisible() ? b.getText() : "";
+    }
+
+    /** Neue Fassung mit spaeterer Uhrzeit, damit die Aenderung auch bei grober Zeitaufloesung auffaellt. */
+    private static void touchLater(Path f) throws Exception {
+        Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 60_000));
+    }
+
+    @Test
+    void viewersReloadWhenTheFileChangesAndSayIt() throws Exception {
+        Path pdf = dir.resolve("bericht.pdf");
+        pdfWithPages(pdf, 2);
+        Fx.run(() -> window.openFile(pdf));
+        Fx.await("zwei Seiten", 10, () -> active() instanceof PdfTab p && p.status().startsWith("2 pages"));
+        Thread.sleep(400); // der erste Stand der Datei ist im Hintergrund gemerkt
+        pdfWithPages(pdf, 3);
+        touchLater(pdf);
+        Fx.run(window::refreshShown);
+        Fx.await("neu geladen", 10, () -> active() instanceof PdfTab p && p.status().startsWith("3 pages"));
+        Fx.await("in der Leiste", 5, () -> activity().equals("Reloaded bericht.pdf, it changed on disk"));
+        // Halb geschrieben: Die alte Fassung bleibt stehen
+        Files.writeString(pdf, "%PDF-1.4 kaputt");
+        touchLater(pdf);
+        Fx.run(window::refreshShown);
+        Fx.await("Meldung", 10, () -> activity().startsWith("Couldn't reload bericht.pdf"));
+        Fx.run(() -> assertTrue(((PdfTab) active()).status().startsWith("3 pages"), "alte Fassung bleibt"));
+
+        Path png = dir.resolve("plot.png");
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40, 30, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png.toFile());
+        Fx.run(() -> window.openFile(png));
+        Fx.await("Bild offen", 5, () -> active() instanceof ImageTab && text(active().content()).contains("40 × 30"));
+        Thread.sleep(400);
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(50, 30, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png.toFile());
+        touchLater(png);
+        Fx.run(window::refreshShown);
+        Fx.await("Bild neu", 10, () -> text(active().content()).contains("50 × 30"));
+        Fx.await("in der Leiste", 5, () -> activity().equals("Reloaded plot.png, it changed on disk"));
+    }
+
+    @Test
+    void svgShowsAsPictureAndCanBeEditedAsText() throws Exception {
+        Path svg = file("logo.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"10\"><rect width=\"20\" height=\"10\" fill=\"#0a0\"/></svg>");
+        Fx.run(() -> window.openFile(svg));
+        Fx.await("als Bild", 10, () -> active() instanceof ImageTab && text(active().content()).contains("1024 × 512"));
+        Fx.run(() -> {
+            javafx.scene.control.Button edit = (javafx.scene.control.Button) active().content().lookupAll(".button").stream()
+                    .filter(b -> b instanceof javafx.scene.control.Button x && "Edit as text".equals(x.getText())).findFirst().orElseThrow();
+            assertTrue(edit.isVisible());
+            edit.fire();
+        });
+        Fx.await("als Text", 10, () -> active() instanceof EditorTab && code().getText().contains("<rect"));
+        Fx.run(() -> assertEquals(1, window.tabs().stream().filter(t -> t.key().equals(dev.gimbal.ui.FileTab.keyOf(svg))).count()));
+    }
+
     @Test
     void showsImagesAndStepsThroughFolder() throws Exception {
         Path bilder = Files.createDirectories(dir.resolve("bilder"));

@@ -21,7 +21,7 @@ Für die Git-Funktionen muss [Git](https://git-scm.com) installiert sein. Ohne G
 - **Oben**: Tabs, unter Windows direkt in der Titelleiste. Terminals, Dateien und Einstellungen liegen nebeneinander. Ein Punkt statt des Kreuzes heißt: ungespeichert. Freie Stellen der Leiste ziehen das Fenster, ein Doppelklick maximiert, über dem Maximieren-Knopf zeigt Windows 11 die Snap-Layouts. `+` öffnet ein Terminal, der Pfeil daneben eine andere Shell. Heißen zwei gleich, steht der Ordner oder eine Nummer dabei.
 - **Mitte**: der aktive Tab, mit `Alt+Shift+D` auch zwei nebeneinander.
 - **Rechts**: das Git-Panel, wenn es eingeblendet ist.
-- **Unten**: wo du bist, der Branch (ein Klick öffnet das Git-Panel), im Editor auch Fehler, Zeile und Sprache, dazu der Stand des [Vim-Modus](vim.md). Der Pfeil ganz rechts klappt die Leiste zu einem schmalen Streifen ein, ein Klick darauf holt sie zurück.
+- **Unten**: wo du bist, der Branch (ein Klick öffnet das Git-Panel), im Editor auch Fehler, Zeile und Sprache, dazu der Stand des [Vim-Modus](vim.md). Leise rechts daneben steht, was Gimbal von sich aus tut: eine geänderte Datei neu laden, einen Sprachserver starten oder neu starten, auf ein Netzlaufwerk warten. Laufendes bleibt mit kleinem Kreisel stehen, Fertiges nach ein paar Sekunden nur noch als Symbol. Ein Klick darauf zeigt die letzten Vorgänge mit Uhrzeit. Der Pfeil ganz rechts klappt die Leiste zu einem schmalen Streifen ein, ein Klick darauf holt sie zurück.
 
 Wird das Fenster schmal, klappen die Seitenleisten von selbst ein und kommen bei mehr Platz zurück.
 

@@ -3,6 +3,9 @@ package dev.gimbal.viewer;
 import dev.gimbal.core.Texts;
 import java.util.Locale;
 import dev.gimbal.core.Async;
+import dev.gimbal.core.FileStamp;
+import dev.gimbal.ext.AppContext;
+import javafx.scene.control.Button;
 import dev.gimbal.files.FileTypes;
 import dev.gimbal.ui.Images;
 import dev.gimbal.ui.FileTab;
@@ -36,8 +39,15 @@ public final class ImageTab extends FileTab {
     private double dragX;
     private double dragY;
 
-    public ImageTab(Path file) {
+    private final AppContext app;
+    private final Button editAsText;
+    /** Stand der gezeigten Datei; null, solange sie nicht geladen ist. */
+    private FileStamp stamp;
+    private boolean checking;
+
+    public ImageTab(AppContext app, Path file) {
         super(file, "fth-image");
+        this.app = app;
         view.setPreserveRatio(true);
         view.setManaged(false);
         Rectangle clip = new Rectangle();
@@ -56,6 +66,9 @@ public final class ImageTab extends FileTab {
                 Ui.iconButton("fth-maximize", "Fit (0)", this::fitToWindow),
                 Ui.button("1:1", null, this::actualSize, "flat"),
                 Ui.iconButton("fth-rotate-cw", "Rotate (R)", this::rotate));
+        // SVG ist Text: Wer es aendern will, braucht den Editor
+        editAsText = Ui.button("Edit as text", "fth-code", this::editAsText, "flat");
+        bar.getChildren().add(editAsText);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("viewer-bar");
         root.setBottom(bar);
@@ -96,11 +109,18 @@ public final class ImageTab extends FileTab {
         e.consume();
     }
 
+    private record Loaded(Image image, FileStamp stamp) {}
+
     private void load(Path f) {
         show(f);
-        Async.run(() -> Images.read(f), img -> {
+        stamp = null;
+        boolean svg = "svg".equals(FileTypes.extension(f));
+        editAsText.setVisible(svg);
+        editAsText.setManaged(svg);
+        Async.run(() -> new Loaded(Images.read(f), FileStamp.of(f)), loaded -> {
             if (!f.equals(file())) return;
-            view.setImage(img);
+            stamp = loaded.stamp();
+            view.setImage(loaded.image());
             angle = 0;
             view.setRotate(0);
             fitToWindow();
@@ -110,6 +130,34 @@ public final class ImageTab extends FileTab {
             view.setImage(null);
             info.setText("Can't read image: " + f.getFileName());
         });
+    }
+
+    /** Hat sich das Bild draussen geaendert, neu laden; Zoom, Ausschnitt und Drehung bleiben. */
+    @Override
+    public void reloadIfChanged() {
+        FileStamp known = stamp;
+        if (known == null || checking) return;
+        checking = true;
+        Path f = file();
+        Async.run(() -> {
+            FileStamp now = FileStamp.changed(f, known);
+            return now == null ? null : new Loaded(Images.read(f), now);
+        }, loaded -> {
+            checking = false;
+            if (loaded == null || !f.equals(file()) || stamp != known) return;
+            stamp = loaded.stamp();
+            view.setImage(loaded.image());
+            if (fit) fitToWindow();
+            else applyZoom();
+            app.activity.note("Reloaded " + Texts.name(f) + ", it changed on disk");
+        }, t -> checking = false);
+    }
+
+    private void editAsText() {
+        Path f = file();
+        if (!"svg".equals(FileTypes.extension(f))) return;
+        app.workspace().closeTab(this);
+        app.workspace().openTab(new dev.gimbal.editor.EditorTab(app, f));
     }
 
     private void keepFitted() {

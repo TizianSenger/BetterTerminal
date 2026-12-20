@@ -97,6 +97,11 @@ public interface Workspace {
     /** Einzeilige Eingabe; leer = abgebrochen. */
     Optional<String> prompt(String title, String message, String initial);
 
+    /** Abfrage mit verdecktem Feld, etwa fuer ein Passwort. */
+    default Optional<String> promptSecret(String title, String message) {
+        return prompt(title, message, "");
+    }
+
     void openUrl(String url);
 
     /** Auswahlliste mit Suche. */

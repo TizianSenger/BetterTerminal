@@ -1,6 +1,7 @@
 package dev.gimbal.lsp;
 
 import javafx.application.Platform;
+import dev.gimbal.core.Activity;
 import dev.gimbal.core.PathUtil;
 import dev.gimbal.terminal.SearchPath;
 import com.google.gson.JsonElement;
@@ -48,6 +49,7 @@ public final class LspSession implements LanguageClient {
     private volatile ServerCapabilities capabilities = new ServerCapabilities();
     private volatile State state = State.STARTING;
     private volatile String message = "starting …";
+    private volatile Activity.Task starting;
     private static final long IDLE_MINUTES = 10;
     private volatile long idleSince = System.nanoTime();
 
@@ -57,7 +59,9 @@ public final class LspSession implements LanguageClient {
         this.service = service;
     }
 
+    /** Startet den Server; laeuft im Hintergrund. Wurde die Sitzung inzwischen beendet, startet nichts mehr. */
     void start(List<String> command, Path log) {
+        if (state == State.FAILED) return;
         try {
             PathUtil.createParents(log);
             ProcessBuilder pb = new ProcessBuilder(command).directory(root.toFile()).redirectError(log.toFile());
@@ -65,6 +69,11 @@ public final class LspSession implements LanguageClient {
             process = pb.start();
         } catch (IOException e) {
             fail("could not start: " + e.getMessage());
+            return;
+        }
+        if (state == State.FAILED) { // waehrend des Startens beendet
+            process.descendants().forEach(ProcessHandle::destroyForcibly);
+            process.destroyForcibly();
             return;
         }
         Launcher<GimbalServer> launcher = new LSPLauncher.Builder<GimbalServer>()
@@ -75,7 +84,10 @@ public final class LspSession implements LanguageClient {
         server = launcher.getRemoteProxy();
         launcher.startListening();
         process.onExit().thenAccept(p -> {
-            if (state != State.FAILED) fail("exited (code " + p.exitValue() + ")");
+            // Nicht von Gimbal beendet: abgestuerzt. Der Dienst startet ihn neu.
+            if (state == State.FAILED) return;
+            fail("stopped unexpectedly (code " + p.exitValue() + ")");
+            service.crashed(this);
         });
         server.initialize(initializeParams()).whenComplete((result, error) -> {
             if (state == State.FAILED) return; // inzwischen beendet, sonst bliebe die Dateiueberwachung uebrig
@@ -157,7 +169,19 @@ public final class LspSession implements LanguageClient {
     private void update(State s, String text) {
         state = s;
         message = text;
+        Activity.Task t = starting;
+        if (t != null && s != State.STARTING) {
+            starting = null;
+            if (s == State.READY) t.done("Started " + spec.name() + " language server");
+            else t.failed(spec.name() + " language server " + text);
+        }
         service.stateChanged();
+    }
+
+    /** Meldet, wenn der Start fertig ist oder scheitert. */
+    void onReadyOrFailed(Activity.Task task) {
+        starting = task;
+        if (state != State.STARTING) update(state, message);
     }
 
     void stop() {

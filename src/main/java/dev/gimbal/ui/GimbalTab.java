@@ -43,6 +43,9 @@ public abstract class GimbalTab {
 
     public void onHidden() {}
 
+    /** Hat sich die Datei draussen geaendert, neu laden. Wird fuer sichtbare Tabs regelmaessig aufgerufen; nicht blockieren. */
+    public void reloadIfChanged() {}
+
     /** False haelt den Tab offen, z. B. bei ungespeicherten Aenderungen. */
     public boolean confirmClose() {
         return true;

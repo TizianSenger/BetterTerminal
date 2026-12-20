@@ -1,6 +1,8 @@
 package dev.gimbal.ui;
 
+import dev.gimbal.core.Activity;
 import dev.gimbal.core.AppCommand;
+import dev.gimbal.core.DiskCheck;
 import dev.gimbal.core.AppCommand.Scope;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Fuzzy;
@@ -76,6 +78,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -121,6 +125,8 @@ public final class MainWindow extends StackPane implements Workspace {
     private final Deque<GimbalTab> recent = new ArrayDeque<>();
     /** Merkt sich offene Tabs laufend, damit sie auch einen Absturz ueberstehen. */
     private final PauseTransition saveTabs = new PauseTransition(Duration.seconds(1));
+    /** Sichtbare Dateien regelmaessig pruefen: Ein Bericht, den ein Befehl im eigenen Terminal erzeugt, soll auch ohne Fensterwechsel neu erscheinen. */
+    private final javafx.animation.Timeline watchShown = new javafx.animation.Timeline(new javafx.animation.KeyFrame(Duration.seconds(2), e -> refreshShown()));
     private boolean rememberTabs;
     private int focused;
     /** Angesammelter Weg des Mausrads beim Zoomen. */
@@ -256,6 +262,8 @@ public final class MainWindow extends StackPane implements Workspace {
             refreshSpaces();
             saveTabsSoon();
         });
+        watchShown.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        watchShown.play();
         saveTabs.setOnFinished(e -> {
             SavedTabs now = openTabs();
             Async.run(() -> now.save(app.dirs.tabsFile()));
@@ -758,9 +766,19 @@ public final class MainWindow extends StackPane implements Workspace {
     /** Oeffnet die Tabs vom letzten Mal, ohne sie zu zeigen. @return der zuletzt aktive, null = keiner */
     private GimbalTab restoreTabs() {
         SavedTabs saved = SavedTabs.load(app.dirs.tabsFile());
+        // Alle Orte gleichzeitig pruefen und nur kurz warten: Antwortet ein Netzlaufwerk nicht, kommt sein Tab spaeter
+        List<CompletableFuture<DiskCheck.Kind>> checks = new ArrayList<>();
+        for (SavedTabs.Entry e : saved.tabs()) checks.add(where(e).map(DiskCheck::ask).orElse(CompletableFuture.completedFuture(DiskCheck.Kind.MISSING)));
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DiskCheck.WAIT_MS);
         GimbalTab last = null;
         for (int i = 0; i < saved.tabs().size(); i++) {
-            GimbalTab tab = restore(saved.tabs().get(i));
+            SavedTabs.Entry entry = saved.tabs().get(i);
+            DiskCheck.Kind kind = DiskCheck.quick(checks.get(i), Math.max(0, TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime())));
+            if (kind == null) {
+                restoreLater(entry, checks.get(i));
+                continue;
+            }
+            GimbalTab tab = restore(entry, kind);
             if (tab == null) continue;
             tabs.add(tab);
             recent.addLast(tab);
@@ -787,18 +805,39 @@ public final class MainWindow extends StackPane implements Workspace {
         }
     }
 
-    /** Null, wenn es den Ort nicht mehr gibt. */
-    private GimbalTab restore(SavedTabs.Entry e) {
+    private static Optional<Path> where(SavedTabs.Entry e) {
         try {
-            Path path = Path.of(e.path());
-            if (!e.shell().isEmpty()) {
-                ShellProfile shell = app.shells.resolve(e.shell());
-                return shell.startsInsideLinux(path) || Files.isDirectory(path) ? createTerminal(shell, path) : null;
-            }
-            return Files.isRegularFile(path) ? createFileTab(path) : null;
+            return Optional.of(Path.of(e.path()));
         } catch (InvalidPathException x) {
-            return null;
+            return Optional.empty();
         }
+    }
+
+    /** Null, wenn es den Ort nicht mehr gibt. */
+    private GimbalTab restore(SavedTabs.Entry e, DiskCheck.Kind kind) {
+        Optional<Path> path = where(e);
+        if (path.isEmpty()) return null;
+        if (!e.shell().isEmpty()) {
+            ShellProfile shell = app.shells.resolve(e.shell());
+            return shell.startsInsideLinux(path.get()) || kind == DiskCheck.Kind.DIRECTORY ? createTerminal(shell, path.get()) : null;
+        }
+        return kind == DiskCheck.Kind.FILE ? createFileTab(path.get()) : null;
+    }
+
+    /** Das Laufwerk antwortet langsam: Der Tab kommt dazu, sobald es da ist, und die Leiste unten sagt, worauf Gimbal wartet. */
+    private void restoreLater(SavedTabs.Entry e, CompletableFuture<DiskCheck.Kind> check) {
+        Path path = where(e).orElseThrow();
+        Activity.Task waiting = app.activity.start("Waiting for " + DiskCheck.drive(path) + " to reopen " + Texts.name(path) + " …");
+        check.thenAccept(kind -> Platform.runLater(() -> {
+            GimbalTab tab = tabs.stream().anyMatch(t -> t instanceof FileTab f && FileTab.keyOf(path).equals(f.key())) ? null : restore(e, kind);
+            if (tab == null) {
+                waiting.failed("Couldn't reopen " + Texts.name(path) + ", " + DiskCheck.drive(path) + " is not reachable");
+                return;
+            }
+            tabs.add(tab);
+            recent.addLast(tab);
+            waiting.done("Reopened " + Texts.name(path));
+        }));
     }
 
     private void saveTabsSoon() {
@@ -1239,6 +1278,7 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     public void shutdown() {
+        watchShown.stop();
         if (frame != null) frame.restore();
         frame = null;
         app.debug.stop();
@@ -1253,7 +1293,7 @@ public final class MainWindow extends StackPane implements Workspace {
 
     /** Sichtbare Dateien neu lesen, wenn sie sich ausserhalb geaendert haben. Verdeckte tun das beim Zeigen. */
     public void refreshShown() {
-        for (GimbalTab t : shown) if (t instanceof EditorTab e) e.reloadIfChanged();
+        for (GimbalTab t : shown) if (t != null) t.reloadIfChanged();
     }
 
     private void setDirectory(Path dir) {
@@ -1292,21 +1332,51 @@ public final class MainWindow extends StackPane implements Workspace {
 
     @Override
     public void openFile(Path file, int line) {
-        if (open(file) instanceof EditorTab e && line > 0) e.goToLine(line);
+        open(file, tab -> {
+            if (tab instanceof EditorTab e && line > 0) e.goToLine(line);
+        });
     }
 
     @Override
     public void openFile(Path file, int line, int column, int length) {
-        if (open(file) instanceof EditorTab e) e.select(line, column, length);
+        open(file, tab -> {
+            if (tab instanceof EditorTab e) e.select(line, column, length);
+        });
     }
 
-    /** Oeffnet die Datei im passenden Tab; null, wenn sie keinen bekommt. */
-    private GimbalTab open(Path file) {
-        if (Files.isDirectory(file)) {
+    /**
+     * Oeffnet die Datei im passenden Tab und gibt ihn weiter (null, wenn sie keinen bekommt). Ist sie schon offen,
+     * wird die Platte gar nicht gefragt. Antwortet die Platte nicht gleich, etwa ein Netzlaufwerk, bleibt das Fenster
+     * bedienbar und der Tab kommt, sobald die Antwort da ist.
+     */
+    private void open(Path file, java.util.function.Consumer<GimbalTab> then) {
+        GimbalTab known = tabs.stream().filter(t -> FileTab.keyOf(file).equals(t.key())).findFirst().orElse(null);
+        if (known != null) {
+            app.recentFiles.visit(file);
+            openTab(known);
+            then.accept(known);
+            return;
+        }
+        CompletableFuture<DiskCheck.Kind> check = DiskCheck.ask(file);
+        DiskCheck.Kind kind = DiskCheck.quick(check, DiskCheck.WAIT_MS);
+        if (kind != null) {
+            then.accept(open(file, kind));
+            return;
+        }
+        Activity.Task waiting = app.activity.start("Waiting for " + DiskCheck.drive(file) + " to open " + Texts.name(file) + " …");
+        check.thenAccept(k -> Platform.runLater(() -> {
+            if (k == DiskCheck.Kind.MISSING) waiting.failed("Couldn't open " + Texts.name(file) + ", " + DiskCheck.drive(file) + " is not reachable");
+            else waiting.done();
+            then.accept(open(file, k));
+        }));
+    }
+
+    private GimbalTab open(Path file, DiskCheck.Kind kind) {
+        if (kind == DiskCheck.Kind.DIRECTORY) {
             navigateTo(file);
             return null;
         }
-        if (!Files.isRegularFile(file)) {
+        if (kind != DiskCheck.Kind.FILE) {
             toast("File not found: " + file, Tone.WARNING);
             return null;
         }
@@ -1439,6 +1509,11 @@ public final class MainWindow extends StackPane implements Workspace {
     @Override
     public Optional<String> prompt(String title, String message, String initial) {
         return Dialogs.prompt(getScene(), title, message, initial);
+    }
+
+    @Override
+    public Optional<String> promptSecret(String title, String message) {
+        return Dialogs.promptSecret(getScene(), title, message);
     }
 
     @Override

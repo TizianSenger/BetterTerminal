@@ -21,7 +21,7 @@ public final class BuiltinExtension implements GimbalExtension {
     @Override
     public void register(AppContext app) {
         app.fileOpeners.add(new FileOpener("editor", p -> true, EditorTab::new));
-        app.fileOpeners.add(new FileOpener("image", FileTypes::isImage, (a, p) -> new ImageTab(p)));
+        app.fileOpeners.add(new FileOpener("image", FileTypes::isImage, ImageTab::new));
         app.fileOpeners.add(new FileOpener("media", FileTypes::isMedia, (a, p) -> new MediaTab(p)));
 
         app.fileOpeners.add(new FileOpener("pdf", FileTypes::isPdf, PdfTab::new));

@@ -45,12 +45,18 @@ class LanguageServerTest {
         Fx.run(service::shutdown);
     }
 
+    /** Startbefehl und Projektordner sucht der Dienst im Hintergrund; bis dahin heisst es PREPARING. */
+    private LspService.Support support(Path file, String language) throws Exception {
+        Fx.await("vorbereitet", 30, () -> service.supportFor(file, language).need() != LspService.Need.PREPARING);
+        return Fx.get(() -> service.supportFor(file, language));
+    }
+
     @Test
     void switchingOffEndsRunningServers() throws Exception {
         LanguageCase json = LanguageCase.all().filter(c -> "json".equals(c.language())).findFirst().orElseThrow();
         json.assumeInstalled(service, dir);
         Path file = json.write(dir);
-        LspSession session = Fx.get(() -> service.supportFor(file, "json").session());
+        LspSession session = support(file, "json").session();
         Fx.await("bereit", 60, () -> session.state() == LspSession.State.READY);
         Fx.run(() -> {
             service.stopIfIdle(session);
@@ -73,8 +79,9 @@ class LanguageServerTest {
     void findsErrorsAndCompletes(LanguageCase c) throws Exception {
         c.assumeInstalled(service, dir);
         Path file = c.write(dir);
+        LspService.Support prepared = support(file, c.language());
         LspSession session = Fx.get(() -> {
-            LspService.Support s = service.supportFor(file, c.language());
+            LspService.Support s = prepared;
             assertEquals(LspService.Need.RUNNING, s.need());
             s.session().open(file, LspService.protocolId(c.language(), file), c.text());
             return s.session();
