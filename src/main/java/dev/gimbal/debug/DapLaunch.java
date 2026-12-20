@@ -51,17 +51,21 @@ record DapLaunch(String language, String adapterId, List<String> adapter, int co
     static final Set<String> PYTHON = Set.of("py", "pyw");
     static final Set<String> SCRIPT = Set.of("js", "mjs", "cjs", "ts", "mts", "cts");
     static final Set<String> GO = Set.of("go");
+    static final Set<String> NATIVE = CompiledLaunch.NATIVE;
+    static final Set<String> RUST = CompiledLaunch.RUST;
+    static final Set<String> CSHARP = CompiledLaunch.CSHARP;
     /** Laeuft, wenn ein panic das Go-Programm beendet. */
     static final String PANIC = "runtime.fatalpanic";
 
     /** Kann Gimbal Dateien dieser Sprache (ID aus languages.json) debuggen? */
     static boolean supports(String languageId) {
-        return Set.of("java", "python", "javascript", "typescript", "go").contains(languageId);
+        return Set.of("java", "python", "javascript", "typescript", "go", "c", "rust", "csharp").contains(languageId);
     }
 
     static boolean debuggable(Path file) {
         String ext = extension(file);
-        return "java".equals(ext) || PYTHON.contains(ext) || SCRIPT.contains(ext) || GO.contains(ext);
+        return "java".equals(ext) || PYTHON.contains(ext) || SCRIPT.contains(ext) || GO.contains(ext)
+                || NATIVE.contains(ext) || RUST.contains(ext) || CSHARP.contains(ext);
     }
 
     boolean handles(Path file) {
@@ -80,6 +84,9 @@ record DapLaunch(String language, String adapterId, List<String> adapter, int co
         if (PYTHON.contains(ext)) return python(file);
         if (SCRIPT.contains(ext)) return script(file);
         if (GO.contains(ext)) return go(file);
+        if (NATIVE.contains(ext)) return CompiledLaunch.nativeCode(file);
+        if (RUST.contains(ext)) return CompiledLaunch.rust(file);
+        if (CSHARP.contains(ext)) return CompiledLaunch.csharp(file);
         throw new Missing("Gimbal can't debug " + Texts.name(file) + " yet.", "");
     }
 

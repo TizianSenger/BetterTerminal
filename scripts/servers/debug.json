@@ -10,5 +10,11 @@
     "file": "js-debug-dap-v1.151.0.tar.gz",
     "url": "https://github.com/microsoft/vscode-js-debug/releases/download/v1.151.0/js-debug-dap-v1.151.0.tar.gz",
     "sha256": "E106F4B93E28240A6D02587709C9B243B866F0FA4A2DB3FC44D6E7F69BEF27D4"
+  },
+  "netcoredbg": {
+    "version": "3.2.0-1092",
+    "file": "netcoredbg-3.2.0-1092-win64.zip",
+    "url": "https://github.com/Samsung/netcoredbg/releases/download/3.2.0-1092/netcoredbg-win64.zip",
+    "sha256": "3C410A45FA502415203A94FCB88654AF65BF8E3DAC158A5527A722E7A6B9274A"
   }
 }

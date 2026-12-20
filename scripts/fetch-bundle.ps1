@@ -43,7 +43,7 @@ Assert-Ok 'npm ci'
 Assert-Ok 'Sprachserver packen'
 Write-Host "Sprachserver liegen in $bundle"
 
-# Debug-Adapter fuer Python (debugpy) und JavaScript/TypeScript (js-debug); Versionen und Pruefsummen in scripts/servers/debug.json
+# Debug-Adapter fuer Python (debugpy), JavaScript/TypeScript (js-debug) und C# (netcoredbg); Versionen und Pruefsummen in scripts/servers/debug.json
 $debug = Get-Content -Raw scripts\servers\debug.json | ConvertFrom-Json
 New-Item -ItemType Directory -Force "$bundle\debug" | Out-Null
 foreach ($a in $debug.PSObject.Properties) {
@@ -64,4 +64,6 @@ Move-Item "$wheel\debugpy" "$bundle\debug\debugpy"
 Remove-Item -Recurse -Force $wheel
 & "$env:SystemRoot\System32\tar.exe" -xzf ".cache\$($debug.'js-debug'.file)" -C "$bundle\debug"
 Assert-Ok 'js-debug entpacken'
+# Das Zip enthaelt schon den Ordner netcoredbg
+Expand-Archive -Path ".cache\$($debug.netcoredbg.file)" -DestinationPath "$bundle\debug" -Force
 Write-Host "Debug-Adapter liegen in $bundle\debug"

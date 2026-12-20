@@ -84,6 +84,70 @@ class DapSessionTest {
             }
             """;
 
+    /** Der Zugriff auf NULL haelt das Programm an wie eine Ausnahme. */
+    private static final String C = """
+            #include <stdio.h>
+            #include <string.h>
+            #include <windows.h>
+
+            int rechne(int a) {
+                int b = a * 2;
+                return b + 1;
+            }
+
+            int main(int argc, char **argv) {
+                const char *gaeste[] = {"Ada", "Linus"};
+                int alter[] = {36};
+                int ergebnis = rechne(20);
+                printf("fertig %d %d\\n", ergebnis, alter[0]);
+                fflush(stdout);
+                if (argc > 1) for (;;) Sleep(50);
+                volatile int *nichts = 0;
+                *nichts = 1; /* absichtlich */
+                return 0;
+            }
+            """;
+
+    private static final String CSHARP = """
+            using System;
+            using System.Collections.Generic;
+            using System.Threading;
+
+            class Probe {
+                static int rechne(int a) {
+                    int b = a * 2;
+                    return b + 1;
+                }
+
+                static void Main(string[] args) {
+                    var gaeste = new List<string> { "Ada", "Linus" };
+                    var alter = new Dictionary<string, int> { ["Ada"] = 36 };
+                    int ergebnis = rechne(20);
+                    Console.WriteLine("fertig " + ergebnis + " " + alter.Count);
+                    if (args.Length > 0) while (true) Thread.Sleep(50);
+                    throw new InvalidOperationException("absichtlich");
+                }
+            }
+            """;
+
+    private static final String RUST = """
+            fn rechne(a: i32) -> i32 {
+                let b = a * 2;
+                return b + 1;
+            }
+
+            fn main() {
+                let gaeste = vec!["Ada", "Linus"];
+                let alter = [36];
+                let ergebnis = rechne(20);
+                println!("fertig {} {} {}", ergebnis, alter[0], gaeste.len());
+                if std::env::args().count() > 1 {
+                    loop { std::thread::sleep(std::time::Duration::from_millis(50)); }
+                }
+                panic!("absichtlich");
+            }
+            """;
+
     /** Dasselbe mit Typen; Node entfernt sie selbst, die Zeilen bleiben gleich. */
     private static final String TYPED = SCRIPT.replace("rechne(a)", "rechne(a: number): number").replace("const alter =", "const alter: Record<string, number> =");
 
@@ -175,6 +239,11 @@ class DapSessionTest {
 
     /** Gemeinsamer Ablauf: anhalten, Werte, Schritte, Haltepunkt entfernen, Ausnahme, Ende. */
     private void drive(String name, String source, String number, String lengthOfGuests) throws Exception {
+        drive(name, source, number, lengthOfGuests, "absichtlich");
+    }
+
+    /** @param crash steht im Grund des letzten Halts; null = ein Absturz ohne eigenen Text, etwa ein Zugriff auf NULL */
+    private void drive(String name, String source, String number, String lengthOfGuests, String crash) throws Exception {
         start(name, source, "b = a * 2", "ergebnis = rechne");
         Path file = dir.resolve(name).toRealPath();
 
@@ -187,7 +256,7 @@ class DapSessionTest {
         assertNotNull(guests.handle(), "Liste laesst sich aufklappen: " + guests);
         List<Variable> inner = session.expand(guests).get(10, TimeUnit.SECONDS);
         assertTrue(inner.stream().anyMatch(x -> x.value().contains("Linus")), "Inhalt: " + inner);
-        assertEquals("2", evaluate(lengthOfGuests), "Ausdruck");
+        if (lengthOfGuests != null) assertEquals("2", evaluate(lengthOfGuests), "Ausdruck");
 
         session.step(Step.INTO);
         s = stop();
@@ -219,8 +288,10 @@ class DapSessionTest {
         session.resume();
         s = stop();
         // Delve liest den Wert eines panic nicht bei jeder Go-Version; dann steht dort nur "panic"
-        assertTrue(s.reason().contains("absichtlich") || source == GO && "panic".equals(s.reason()), "Ausnahme, die niemand faengt: " + s.reason());
+        assertTrue(crash == null || s.reason().contains(crash) || source == GO && "panic".equals(s.reason()), "Ausnahme, die niemand faengt: " + s.reason());
         assertTrue(s.frames().stream().anyMatch(f -> f.line() == line(source, "absichtlich")), "Stelle im eigenen Code: " + s.frames());
+        // Ein Absturz in nativem Code laesst sich unter Windows nicht fortsetzen; Weiterlaufen beendet das Programm
+        if (source == C) assertTrue(s.reason().endsWith(DapSession.FATAL_HINT), s.reason());
         session.resume();
         Object e = next();
         while ("resumed".equals(e)) e = next();
@@ -249,6 +320,36 @@ class DapSessionTest {
     void go() throws Exception {
         assumeTrue(DapLaunch.delve().isPresent(), "Delve fehlt; scripts/sprach-werkzeuge.sh und scripts/test-alle-sprachen.sh");
         drive("probe.go", GO, "41", "len(gaeste)");
+    }
+
+    @Test
+    void c() throws Exception {
+        drive("probe.c", C, "41", "sizeof(gaeste) / sizeof(gaeste[0])", null);
+    }
+
+    @Test
+    void cSharp() throws Exception {
+        drive("Probe.cs", CSHARP, "41", "gaeste.Count");
+    }
+
+    @Test
+    void rust() throws Exception {
+        drive("probe.rs", RUST, "41", null);
+    }
+
+    @Test
+    void compileErrorsAreShown() throws Exception {
+        Path file = dir.resolve("kaputt.c");
+        Files.writeString(file, "int main(void) { return nichts; }\n");
+        try {
+            DapLaunch.forFile(file);
+            fail("kaputtes Programm uebersetzt");
+        } catch (DapLaunch.Missing e) {
+            assumeTrue(false, e.getMessage());
+        } catch (java.io.IOException e) {
+            assertTrue(e.getMessage().startsWith("The program did not compile"), e.getMessage());
+            assertTrue(e.getMessage().contains("nichts"), "Meldung des Compilers: " + e.getMessage());
+        }
     }
 
     @Test

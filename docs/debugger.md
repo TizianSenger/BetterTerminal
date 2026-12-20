@@ -2,7 +2,7 @@
 
 ![Angehaltenes Programm mit Aufrufen und Variablen](bilder/debugger.png)
 
-Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, was in den Variablen steht. Das geht mit Java, Python, JavaScript, TypeScript und Go.
+Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, was in den Variablen steht. Das geht mit Java, Python, JavaScript, TypeScript, Go, C, C++, Rust und C#.
 
 | Sprache | Was dafür da sein muss |
 |---|---|
@@ -10,8 +10,11 @@ Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, wa
 | Python | Python selbst; der Debugger (debugpy) liegt bei |
 | JavaScript, TypeScript | nichts; der Debugger (js-debug) und Node liegen bei. TypeScript braucht Node 22.18 oder neuer |
 | Go | Go und Delve. Fehlt Delve, bietet Gimbal an, es zu installieren |
+| C, C++ | clang oder gcc und lldb-dap. Beides auf einmal bringt llvm-mingw mit; fehlt etwas, bietet Gimbal an, es zu installieren |
+| Rust | Rust und lldb-dap, etwa aus llvm-mingw |
+| C# | das .NET SDK; der Debugger (netcoredbg) liegt bei |
 
-Bei Python, JavaScript, TypeScript und Go startet Gimbal die offene Datei. Bei Java siehe [Was gestartet wird](#was-gestartet-wird).
+Bei Python, JavaScript, TypeScript, Go, C, C++, Rust und C# startet Gimbal die offene Datei. Bei Java siehe [Was gestartet wird](#was-gestartet-wird).
 
 ## In drei Schritten
 
@@ -37,10 +40,17 @@ Bei Python, JavaScript, TypeScript und Go startet Gimbal die offene Datei. Bei J
 - Ein Klick auf einen Aufruf links zeigt dessen Stelle und Variablen.
 
 Bei einer Ausnahme, die niemand abfängt, hält Gimbal an, bevor das Programm endet. Bei Go ist das ein `panic`; den Text dazu kann Delve nicht bei jeder Go-Version lesen, dann steht dort nur „panic“.
+Bei C und C++ hält Gimbal bei einem Absturz an, etwa einem Zugriff auf `NULL`, bei Rust bei einem `panic`. Ein Absturz in C oder C++ lässt sich nicht fortsetzen, „Weiterlaufen“ beendet dann das Programm.
 
 ## Was gestartet wird
 
 **Python, JavaScript, TypeScript, Go:** die offene Datei. Ist gerade keine offen, die zuletzt debuggte. Python nimmt die virtuelle Umgebung des Projekts (`.venv`, `venv` oder `env`), sonst das Python des Rechners. Bei Go startet in einem Modul das ganze Paket des Ordners.
+
+**C, C++, Rust, C#:** Gimbal übersetzt zuerst, ohne Optimierung und mit Debug-Informationen. Scheitert das, steht die Meldung des Compilers in der Benachrichtigung.
+
+- **C und C++:** die eine Datei, mit clang oder gcc. Projekte mit CMake oder Makefile baut Gimbal noch nicht.
+- **Rust:** In einem Projekt mit `Cargo.toml` baut `cargo build` das Programm, sonst übersetzt `rustc` die Datei allein.
+- **C#:** Gebaut wird das nächste `.csproj` über der Datei. Ohne Projekt baut .NET 10 die Datei allein.
 
 **Java:** Hat die offene Datei eine `main`-Methode, startet sie. Sonst das zuletzt gestartete Programm oder das einzige im Projekt; gibt es mehrere, fragt Gimbal.
 

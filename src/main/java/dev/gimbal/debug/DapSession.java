@@ -2,6 +2,7 @@ package dev.gimbal.debug;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.gimbal.debug.Values.Variable;
+import dev.gimbal.terminal.ShellRegistry;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -41,6 +42,9 @@ final class DapSession implements Backend {
     private volatile Channel target;
     private Map<Path, Set<Integer>> points;
     private volatile boolean paused;
+    /** Absturz in nativem Code unter Windows: lldb fuehrt die Anweisung beim Weiterlaufen nur erneut aus, also endet das Programm. */
+    private volatile boolean fatal;
+    static final String FATAL_HINT = " Continuing ends the program.";
     private volatile List<Integer> frameIds = List.of();
     private int thread;
     private boolean connected;
@@ -193,6 +197,7 @@ final class DapSession implements Backend {
                 if (c != target) return;
                 thread = body.path("threadId").asInt(thread);
                 paused = true;
+                fatal = "exception".equals(body.path("reason").asText()) && "lldb-dap".equals(launch.adapterId()) && ShellRegistry.isWindows();
                 if ("exception".equals(body.path("reason").asText()) && c.capabilities.path("supportsExceptionInfoRequest").asBoolean()) {
                     c.client.request("exceptionInfo", Map.of("threadId", thread)).whenComplete((info, error) -> run(() -> {
                         if (paused) stopped(info == null ? reason(body) : exception(info, reason(body)));
@@ -241,7 +246,8 @@ final class DapSession implements Backend {
         return id.isEmpty() || text.startsWith(id) ? text : id + ": " + text;
     }
 
-    private void stopped(String reason) {
+    private void stopped(String raw) {
+        String reason = fatal ? raw + FATAL_HINT : raw;
         Channel c = target;
         int id = thread;
         CompletableFuture<JsonNode> threads = c.client.request("threads", null).exceptionally(e -> null);
@@ -337,6 +343,10 @@ final class DapSession implements Backend {
 
     private void go(String command) {
         if (!paused) return;
+        if (fatal) {
+            stop();
+            return;
+        }
         paused = false;
         frameIds = List.of();
         listener.resumed();
@@ -443,10 +453,11 @@ final class DapSession implements Backend {
     }
 
     @Override
+    // "watch" statt "hover": lldb-dap rechnet bei "hover" nicht, sondern loest nur Namen auf
     public CompletableFuture<Optional<Variable>> evaluate(int frame, String expression) {
         List<Integer> ids = frameIds;
         if (!paused || frame >= ids.size()) return CompletableFuture.completedFuture(Optional.empty());
-        return target.client.request("evaluate", Map.of("expression", expression, "frameId", ids.get(frame), "context", "hover"))
+        return target.client.request("evaluate", Map.of("expression", expression, "frameId", ids.get(frame), "context", "watch"))
                 .thenApply(b -> Optional.of(variable(expression, b.path("type").asText(""), b.path("result").asText(""), b.path("variablesReference").asInt())))
                 .exceptionally(e -> Optional.empty());
     }

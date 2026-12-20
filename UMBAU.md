@@ -53,6 +53,8 @@ Zuletzt aktualisiert am 18.12.2026
 
 **Prüfstand (20.12.2026):** 464 Tests, kein Fehler, 11 übersprungen (Werkzeuge für Go, Rust, C/C++, C# und Python fehlen). Zeilenabdeckung 81,6 %, Zweige 65,1 % (vorher 80,5 % und 63,8 %). Gefundene und behobene Bugs: `ddp` im Vim-Modus fügte eine alte Zwischenablage ein; „Replace all“ und Änderungen von außen schoben Haltepunkte in eine Zeile; „New branch“ verschwand beim Tippen; `@DisplayName` mit Klammern versteckte den Test-Knopf. Vier wackelige Tests sind jetzt verlässlich.
 
+**Debugger für C, C++, Rust und C# (20.12.2026):** `debug/CompiledLaunch` übersetzt erst (clang/gcc, cargo/rustc, `dotnet build`), dann läuft lldb-dap bzw. netcoredbg als Server im Terminal und startet das Programm. netcoredbg liegt im Paket. C ist mit echtem lldb-dap geprüft (Haltepunkte, Schritte, Variablen, Ausdrücke, Absturz). Dabei gefunden: Ausdrücke gingen als `hover` an den Adapter, lldb-dap rechnet dort nicht, jetzt `watch`. Nach einem Absturz in nativem Code führte „Weiterlaufen“ unter Windows endlos dieselbe Anweisung aus, jetzt endet das Programm. Offen: C# einmal echt laufen lassen (der Test dafür ist geschrieben), Rust ist hier nicht installiert. 473 Tests, kein Fehler.
+
 **Prüfstand (17.12.2026, nach den Bug-Runden):** 237 Tests, kein Fehler. 10 davon wurden übersprungen, weil die Werkzeuge für Go, Rust, C/C++ und C# hier nicht installiert sind (`scripts/sprach-werkzeuge.sh` lädt sie, rund 2 GB). PMD, CPD und SpotBugs melden nichts; zwei gewollte Muster stehen begründet in `scripts/quality/spotbugs-exclude.xml`. Der automatische Rundgang läuft ohne Fehler, `dist\Gimbal` ist neu gebaut und startet. Der Offline-Test vom USB-Stick steht seit dem Umbau aus.
 
 ### Vorher und nachher
