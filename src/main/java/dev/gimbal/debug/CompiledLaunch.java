@@ -34,8 +34,10 @@ final class CompiledLaunch {
     static final Set<String> HEADERS = Set.of("h", "hpp", "hh", "hxx");
     /** Laeuft, wenn ein panic das Rust-Programm beendet. */
     static final String RUST_PANIC = "rust_panic";
-    /** llvm-mingw bringt clang und lldb-dap in einem Ordner mit. */
+    /** llvm-mingw bringt unter Windows clang und lldb-dap in einem Ordner mit. */
     static final String LLVM_INSTALL = "winget install MartinStorsjo.LLVM-MinGW.UCRT";
+    static final String RUST_INSTALL_WINDOWS = "winget install Rustlang.Rustup";
+    static final String RUST_INSTALL_UNIX = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh";
     /** So lange wartet lldb-dap nach dem Ende der Sitzung auf eine neue Verbindung, bevor es sich beendet. */
     static final int LINGER_SECONDS = 10;
 
@@ -48,9 +50,9 @@ final class CompiledLaunch {
         boolean cpp = !"c".equals(DapLaunch.extension(file));
         List<String> names = cpp ? List.of("clang++", "g++") : List.of("clang", "gcc");
         Path compiler = names.stream().map(CompiledLaunch::exe).map(ShellRegistry::findOnPath).flatMap(Optional::stream).findFirst()
-                .orElseThrow(() -> new DapLaunch.Missing("Debugging " + (cpp ? "C++" : "C") + " needs clang or gcc.", LLVM_INSTALL));
+                .orElseThrow(() -> needLlvm("Debugging " + (cpp ? "C++" : "C") + " needs clang or gcc"));
         Path dap = lldbDap(compiler.getParent())
-                .orElseThrow(() -> new DapLaunch.Missing("Debugging " + (cpp ? "C++" : "C") + " needs lldb-dap, which comes with LLVM.", LLVM_INSTALL));
+                .orElseThrow(() -> needLlvm("Debugging " + (cpp ? "C++" : "C") + " needs lldb-dap, which comes with LLVM"));
         Path out = Files.createTempDirectory("gimbal-debug").resolve(stem(file) + (ShellRegistry.isWindows() ? ".exe" : ""));
         Path folder = PathUtil.folderOf(file);
         // Ohne Optimierung, sonst springen die Schritte und Variablen fehlen
@@ -72,13 +74,41 @@ final class CompiledLaunch {
             program = cargoBuild(cargo, cargoToml.getParent());
         } else if (rustc != null) {
             program = Files.createTempDirectory("gimbal-debug").resolve(stem(file) + (ShellRegistry.isWindows() ? ".exe" : ""));
-            run(List.of(rustc.toString(), "-g", "-C", "opt-level=0", "-o", program.toString(), file.toString()), folder, "The program did not compile");
+            List<String> command = new ArrayList<>(List.of(rustc.toString(), "-g", "-C", "opt-level=0"));
+            // Windows-GNU nimmt sonst den ersten mingw-gcc im PATH; der aus llvm-mingw hat kein libgcc, der eigene Linker von Rust schon
+            if (host(rustc, folder).endsWith("windows-gnu")) command.addAll(List.of("-C", "link-self-contained=yes"));
+            command.addAll(List.of("-o", program.toString(), file.toString()));
+            run(command, folder, "The program did not compile");
         } else {
-            throw new DapLaunch.Missing("Debugging Rust needs Rust.", "winget install Rustlang.Rustup");
+            throw new DapLaunch.Missing("Debugging Rust needs Rust.", ShellRegistry.isWindows() ? RUST_INSTALL_WINDOWS : RUST_INSTALL_UNIX);
         }
         Path dap = lldbDap(rustc == null ? null : rustc.getParent())
-                .orElseThrow(() -> new DapLaunch.Missing("Debugging Rust needs lldb-dap, which comes with LLVM.", LLVM_INSTALL));
-        return lldb("Rust", dap, program, cargoToml != null ? cargoToml.getParent() : folder, DapLaunch.RUST, List.of(RUST_PANIC));
+                .orElseThrow(() -> needLlvm("Debugging Rust needs lldb-dap, which comes with LLVM"));
+        DapLaunch launch = lldb("Rust", dap, program, cargoToml != null ? cargoToml.getParent() : folder, DapLaunch.RUST, List.of(RUST_PANIC));
+        // Ohne die Darstellungen von Rust zeigt lldb bei Vec und String nur das Innenleben (buf, len)
+        if (rustc != null) formatters(rustc, folder).ifPresent(py -> launch.attach().put("initCommands", List.of("command script import \"" + py.toString().replace('\\', '/') + "\"")));
+        return launch;
+    }
+
+    /** lldb_lookup.py aus der Installation von Rust; braucht ein lldb mit Python, wie das aus llvm-mingw. */
+    static Optional<Path> formatters(Path rustc, Path folder) {
+        try {
+            List<String> lines = run(List.of(rustc.toString(), "--print", "sysroot"), folder, "rustc did not start");
+            if (lines.isEmpty()) return Optional.empty();
+            Path py = Path.of(lines.get(0).strip(), "lib", "rustlib", "etc", "lldb_lookup.py");
+            return Files.isRegularFile(py) ? Optional.of(py) : Optional.empty();
+        } catch (IOException | RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Die Plattform, fuer die rustc baut, etwa "x86_64-pc-windows-gnu"; leer, wenn rustc es nicht sagt. */
+    static String host(Path rustc, Path folder) throws IOException {
+        return host(run(List.of(rustc.toString(), "-vV"), folder, "rustc did not start"));
+    }
+
+    static String host(List<String> versionLines) {
+        return versionLines.stream().filter(l -> l.startsWith("host:")).map(l -> l.substring(5).strip()).findFirst().orElse("");
     }
 
     /** Baut mit cargo und liest aus den JSON-Meldungen, wo das Programm liegt. */
@@ -127,9 +157,57 @@ final class CompiledLaunch {
             String local = System.getenv("LOCALAPPDATA");
             if (local != null) dirs.addAll(wingetLlvmMingw(Path.of(local, "Microsoft", "WinGet", "Packages")));
         } else {
-            dirs.add(Path.of("/usr/bin"));
+            // Mac: Xcode bzw. die Command Line Tools, Homebrew (Apple Silicon und Intel)
+            dirs.addAll(List.of(Path.of("/Library/Developer/CommandLineTools/usr/bin"),
+                    Path.of("/Applications/Xcode.app/Contents/Developer/usr/bin"),
+                    Path.of("/opt/homebrew/opt/llvm/bin"), Path.of("/usr/local/opt/llvm/bin"),
+                    Path.of("/usr/bin"), Path.of("/usr/local/bin")));
+            // Debian und Ubuntu: /usr/lib/llvm-18/bin, die neueste zuerst
+            dirs.addAll(newestFirst(Path.of("/usr/lib"), "llvm-*").stream().map(d -> d.resolve("bin")).toList());
         }
-        return dirs.stream().map(d -> d.resolve(exe)).filter(Files::isRegularFile).findFirst();
+        Optional<Path> plain = dirs.stream().map(d -> d.resolve(exe)).filter(Files::isRegularFile).findFirst();
+        if (plain.isPresent() || ShellRegistry.isWindows()) return plain;
+        // Debian und Ubuntu legen es auch als lldb-dap-18 in /usr/bin ab
+        return newestFirst(Path.of("/usr/bin"), "lldb-dap-*").stream().filter(Files::isRegularFile).findFirst();
+    }
+
+    /** Eintraege eines Ordners nach Muster, die mit der hoechsten Versionsnummer zuerst. */
+    static List<Path> newestFirst(Path dir, String glob) {
+        List<Path> found = new ArrayList<>();
+        try (DirectoryStream<Path> ps = Files.newDirectoryStream(dir, glob)) {
+            ps.forEach(found::add);
+        } catch (IOException | RuntimeException ignored) {
+            // gibt es hier nicht
+        }
+        found.sort(java.util.Comparator.comparingInt((Path p) -> version(Texts.name(p))).reversed());
+        return found;
+    }
+
+    private static int version(String name) {
+        String digits = name.replaceAll("^\\D*(\\d+).*$", "$1");
+        try {
+            return digits.equals(name) ? -1 : Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** Was fehlt und wie man es je System bekommt; unter Linux kennt Gimbal den Paketmanager nicht und sagt nur, was fehlt. */
+    static DapLaunch.Missing needLlvm(String what) {
+        if (ShellRegistry.isWindows()) return new DapLaunch.Missing(what + ".", LLVM_INSTALL);
+        if (isMac()) return new DapLaunch.Missing(what + ". The Xcode Command Line Tools have both.", "xcode-select --install");
+        return new DapLaunch.Missing(what + ". Install clang and lldb with your package manager, e.g. sudo apt install clang lldb.", "");
+    }
+
+    static DapLaunch.Missing needDotnet() {
+        String what = "Debugging C# needs the .NET SDK.";
+        if (ShellRegistry.isWindows()) return new DapLaunch.Missing(what, "winget install Microsoft.DotNet.SDK.10");
+        if (isMac()) return new DapLaunch.Missing(what, "brew install --cask dotnet-sdk");
+        return new DapLaunch.Missing(what + " See learn.microsoft.com/dotnet/core/install/linux.", "");
+    }
+
+    static boolean isMac() {
+        return System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("mac");
     }
 
     private static List<Path> wingetLlvmMingw(Path packages) {
@@ -149,7 +227,7 @@ final class CompiledLaunch {
     // ---------------------------------------------------------------- C#
 
     static DapLaunch csharp(Path file) throws IOException {
-        Path dotnet = dotnetSdk().orElseThrow(() -> new DapLaunch.Missing("Debugging C# needs the .NET SDK.", "winget install Microsoft.DotNet.SDK.10"));
+        Path dotnet = dotnetSdk().orElseThrow(CompiledLaunch::needDotnet);
         Path dbg = netcoredbg().orElseThrow(() -> new DapLaunch.Missing(
                 "Debugging C# needs netcoredbg. Download it from github.com/Samsung/netcoredbg/releases and put it in your PATH.", ""));
         Path folder = PathUtil.folderOf(file);

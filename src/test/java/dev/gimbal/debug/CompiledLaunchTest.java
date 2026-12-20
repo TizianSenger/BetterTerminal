@@ -92,6 +92,32 @@ class CompiledLaunchTest {
     }
 
     @Test
+    void readsTheRustHost() {
+        assertEquals("x86_64-pc-windows-gnu", CompiledLaunch.host(List.of("rustc 1.100.1 (20ddd0171 2026-11-25)", "binary: rustc", "host: x86_64-pc-windows-gnu", "release: 1.100.1")));
+        assertEquals("", CompiledLaunch.host(List.of("rustc 1.0")));
+    }
+
+    @Test
+    void newestLlvmFirst() throws IOException {
+        for (String n : List.of("llvm-9", "llvm-18", "llvm-14", "lldb-dap-17")) Files.createDirectories(dir.resolve(n));
+        assertEquals(List.of("llvm-18", "llvm-14", "llvm-9"), CompiledLaunch.newestFirst(dir, "llvm-*").stream().map(p -> p.getFileName().toString()).toList());
+        assertEquals(List.of(), CompiledLaunch.newestFirst(dir.resolve("fehlt"), "llvm-*"));
+    }
+
+    @Test
+    void installHintsFitTheSystem() {
+        DapLaunch.Missing llvm = CompiledLaunch.needLlvm("Debugging C needs clang or gcc");
+        DapLaunch.Missing dotnet = CompiledLaunch.needDotnet();
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            assertTrue(llvm.install.startsWith("winget "), llvm.install);
+            assertTrue(dotnet.install.startsWith("winget "), dotnet.install);
+        } else {
+            assertFalse(llvm.install.contains("winget") || dotnet.install.contains("winget"), "kein winget ausserhalb von Windows");
+        }
+        assertTrue(llvm.getMessage().startsWith("Debugging C needs clang or gcc."), llvm.getMessage());
+    }
+
+    @Test
     void everyCompiledLanguageIsDebuggable() {
         for (String name : List.of("a.c", "a.cpp", "a.cc", "a.cxx", "a.rs", "a.cs")) assertTrue(DapLaunch.debuggable(Path.of(name)), name);
         assertFalse(DapLaunch.debuggable(Path.of("a.h")), "eine Kopfdatei allein laesst sich nicht starten");

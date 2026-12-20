@@ -10,9 +10,9 @@ Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, wa
 | Python | Python selbst; der Debugger (debugpy) liegt bei |
 | JavaScript, TypeScript | nichts; der Debugger (js-debug) und Node liegen bei. TypeScript braucht Node 22.18 oder neuer |
 | Go | Go und Delve. Fehlt Delve, bietet Gimbal an, es zu installieren |
-| C, C++ | clang oder gcc und lldb-dap. Beides auf einmal bringt llvm-mingw mit; fehlt etwas, bietet Gimbal an, es zu installieren |
-| Rust | Rust und lldb-dap, etwa aus llvm-mingw |
-| C# | das .NET SDK; der Debugger (netcoredbg) liegt bei |
+| C, C++ | clang oder gcc und lldb-dap. Windows: beides in llvm-mingw, Mac: die Xcode Command Line Tools, Linux: die Pakete `clang` und `lldb`. Fehlt etwas, bietet Gimbal an, es zu installieren |
+| Rust | Rust (rustup) und lldb-dap wie bei C. Vec, String und Co. zeigt Gimbal mit den Darstellungen, die Rust für lldb mitbringt |
+| C# | das .NET SDK und netcoredbg (liegt unter Windows bei). **Noch nicht nutzbar:** netcoredbg 3.2 stürzt unter Windows nach dem Verbinden ab, siehe UMBAU |
 
 Bei Python, JavaScript, TypeScript, Go, C, C++, Rust und C# startet Gimbal die offene Datei. Bei Java siehe [Was gestartet wird](#was-gestartet-wird).
 

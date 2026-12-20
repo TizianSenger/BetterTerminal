@@ -88,7 +88,13 @@ class DapSessionTest {
     private static final String C = """
             #include <stdio.h>
             #include <string.h>
+            #ifdef _WIN32
             #include <windows.h>
+            #define warte() Sleep(50)
+            #else
+            #include <unistd.h>
+            #define warte() usleep(50000)
+            #endif
 
             int rechne(int a) {
                 int b = a * 2;
@@ -101,7 +107,7 @@ class DapSessionTest {
                 int ergebnis = rechne(20);
                 printf("fertig %d %d\\n", ergebnis, alter[0]);
                 fflush(stdout);
-                if (argc > 1) for (;;) Sleep(50);
+                if (argc > 1) for (;;) warte();
                 volatile int *nichts = 0;
                 *nichts = 1; /* absichtlich */
                 return 0;
@@ -288,10 +294,10 @@ class DapSessionTest {
         session.resume();
         s = stop();
         // Delve liest den Wert eines panic nicht bei jeder Go-Version; dann steht dort nur "panic"
-        assertTrue(crash == null || s.reason().contains(crash) || source == GO && "panic".equals(s.reason()), "Ausnahme, die niemand faengt: " + s.reason());
+        assertTrue(crash == null || s.reason().contains(crash) || (source == GO || source == RUST) && "panic".equals(s.reason()), "Ausnahme, die niemand faengt: " + s.reason());
         assertTrue(s.frames().stream().anyMatch(f -> f.line() == line(source, "absichtlich")), "Stelle im eigenen Code: " + s.frames());
         // Ein Absturz in nativem Code laesst sich unter Windows nicht fortsetzen; Weiterlaufen beendet das Programm
-        if (source == C) assertTrue(s.reason().endsWith(DapSession.FATAL_HINT), s.reason());
+        if (source == C && dev.gimbal.terminal.ShellRegistry.isWindows()) assertTrue(s.reason().endsWith(DapSession.FATAL_HINT), s.reason());
         session.resume();
         Object e = next();
         while ("resumed".equals(e)) e = next();
@@ -334,7 +340,7 @@ class DapSessionTest {
 
     @Test
     void rust() throws Exception {
-        drive("probe.rs", RUST, "41", null);
+        drive("probe.rs", RUST, "41", null, "panic");
     }
 
     @Test

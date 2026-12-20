@@ -267,7 +267,7 @@ final class DapSession implements Backend {
             }
             frameIds = List.copyOf(ids);
             String thread = threadName(names, id);
-            if (frames.isEmpty() || !launch.stopAt().contains(frames.get(0).name())) {
+            if (frames.isEmpty() || !stopsAt(launch.stopAt(), frames.get(0).name())) {
                 listener.stopped(new Stop(thread, reason, frames));
                 return;
             }
@@ -278,6 +278,12 @@ final class DapSession implements Backend {
                 if (paused && id == this.thread) listener.stopped(new Stop(thread, panic(v), frames));
             }));
         })));
+    }
+
+    /** lldb nennt Funktionen mit Pfad, etwa "std::panicking::rust_panic" fuer "rust_panic". */
+    static boolean stopsAt(List<String> names, String frame) {
+        for (String n : names) if (frame.equals(n) || frame.endsWith("::" + n)) return true;
+        return false;
     }
 
     /** "panic: absichtlich" aus einem Wert wie {@code error(*errors.errorString) *{s: "absichtlich"}}. */
