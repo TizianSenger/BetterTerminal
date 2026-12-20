@@ -16,7 +16,7 @@ In dieser Reihenfolge mache ich weiter:
 
 | # | Idee | Aufwand | Warum zuerst |
 |---|---|---|---|
-| 1 | **Blöcke in echtem WSL prüfen** | klein | Ubuntu ist installiert, braucht aber einmal einen Linux-Benutzer (Ubuntu aus dem Startmenü öffnen) |
+| 1 | ~~Blöcke in echtem WSL prüfen~~ | erledigt | Am 20.12.2026 mit Ubuntu 26.04 geprüft, der Schalen-Test läuft dort mit |
 | 2 | **Einzelne Tests debuggen** | mittel | Der Knopf neben dem Test startet ihn; unter dem Debugger geht das bisher nur von Hand (Java: anhängen) |
 | 3 | **Debugger für Rust, C, C++ und C#** | mittel | Der DAP-Anschluss steht; es fehlen nur die Adapter (lldb-dap, netcoredbg) und ein Rechner zum Erproben |
 

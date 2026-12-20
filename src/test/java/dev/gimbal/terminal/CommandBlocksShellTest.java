@@ -64,7 +64,7 @@ class CommandBlocksShellTest {
         });
         try {
             run(v, "echo hallo-block", 1);
-            run(v, p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "cmd //c exit 3" : "cmd /c exit 3", 2);
+            run(v, p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "bash -c \"exit 3\"" : "cmd /c exit 3", 2);
             String lang = "echo " + "lang".repeat(40);
             run(v, lang, 3);
             List<Block> b = blocks(v);
