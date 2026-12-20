@@ -1,45 +1,54 @@
 # Ideen: Was Gimbal noch besser machen würde
 
-Stand 18.12.2026. Entstanden beim Durchlesen des Codes in zehn Fehlerrunden. Das hier sind **keine Fehler**, sondern Lücken und Möglichkeiten. Was repariert wurde, steht im Protokoll von [UMBAU.md](UMBAU.md).
+Stand 20.12.2026. Das hier sind **keine Fehler**, sondern Lücken und Möglichkeiten. Was gebaut und repariert wurde, steht im Protokoll von [UMBAU.md](UMBAU.md).
 
 Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eigenes Vorhaben.
 
 ## Schon umgesetzt
 
-Aus der ersten Fassung erledigt: Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil. Dazu der Vim-Modus, der Debugger für Java und alle Ideen für Terminal und Editor.
-
-Am 20.12.2026 (abends) erledigt: alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu). Dazu zeigt die Leiste unten, was Gimbal von sich aus tut.
-
-Am 18.12.2026 erledigt: **Projekten vertrauen, auch für Git**, **einzelne Tests aus dem Editor starten** und der **Debugger für Python, JavaScript, TypeScript und Go**.
+- **17.12.:** Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil, Vim-Modus, Debugger für Java, alle Ideen für Terminal und Editor.
+- **18.12.:** Projekten vertrauen, auch für Git; einzelne Tests aus dem Editor starten; Debugger für Python, JavaScript, TypeScript und Go.
+- **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys.
 
 ## Meine Empfehlungen
 
-In dieser Reihenfolge mache ich weiter:
+In dieser Reihenfolge würde ich weitermachen:
 
 | # | Idee | Aufwand | Warum zuerst |
 |---|---|---|---|
-| 1 | ~~Blöcke in echtem WSL prüfen~~ | erledigt | Am 20.12.2026 mit Ubuntu 26.04 geprüft, der Schalen-Test läuft dort mit |
-| 2 | **Einzelne Tests debuggen** | mittel | Der Knopf neben dem Test startet ihn; unter dem Debugger geht das bisher nur von Hand (Java: anhängen) |
-| 3 | ~~**Debugger für Rust, C, C++ und C#**~~ | – | Am 20.12. eingebaut, C echt geprüft. Noch offen: C# einmal echt laufen lassen, Rust prüfen. Kotlin und Groovy laufen auf der JVM und können den Java-Debugger mitbenutzen, PowerShell über PowerShellEditorServices |
+| 1 | **Offline-Test vom USB-Stick** | klein | Steht seit dem Umbau aus, und das ist ein Kernversprechen. Seitdem sind netcoredbg, jsvg und AppCDS dazugekommen |
+| 2 | **Tests automatisch auf GitHub** | klein | Es gibt noch keine. Jeder Push würde geprüft |
+| 3 | **Einzelne Tests debuggen** | mittel | Der Knopf neben dem Test startet ihn; unter dem Debugger geht das bisher nur von Hand (Java: anhängen) |
+| 4 | **`MainWindow` aufteilen** | mittel | Fast 1600 Zeilen: Tabs, Teilung, Projekte und Befehle in einer Klasse. Die Projektgruppen liegen schon in einer eigenen Klasse |
+
+## Debugger
+
+| Idee | Aufwand | Was es bringt |
+|---|---|---|
+| Haltepunkte mit Bedingung | mittel | Nur anhalten, wenn etwa `i == 100` |
+| Eingaben beim Debuggen von C# | mittel | `Console.ReadLine` geht nicht, weil netcoredbg stdin selbst braucht. Ginge über eine eigene Eingabezeile, die Gimbal an das Programm weiterreicht |
+| C und C++ mit CMake oder Makefile | mittel | Heute übersetzt Gimbal nur die eine Datei |
+| Kotlin, Groovy, PowerShell | mittel | Kotlin und Groovy laufen auf der JVM und können den Java-Debugger mitbenutzen, PowerShell über PowerShellEditorServices |
 
 ## Terminal
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Git-Infos im Prompt von WSL | mittel | Blöcke gibt es dort jetzt, die Angaben hinter dem Pfad noch nicht |
+| Git-Infos im Prompt von WSL | mittel | Blöcke gibt es dort, die Angaben hinter dem Pfad noch nicht |
 | Blöcke auch für zsh und fish | klein | In WSL und Linux meldet sich bisher nur Bash |
 
 ## Editor
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Haltepunkte mit Bedingung | mittel | Nur anhalten, wenn etwa `i == 100` |
 | Vim: Blockauswahl mit `Ctrl+V` | mittel | Der Editor kann bisher nur einen zusammenhängenden Bereich markieren |
 
-## Git und Sicherheit
+## Projekte und Git
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
+| Projektgruppen: Git-Stand aller Repositorys auf der Kachel | klein | Heute zeigt sie den Branch des ersten Ordners, die anderen stehen im Git-Panel |
+| Projektgruppen: alle Repositorys auf einmal pullen | klein | Bei Frontend und Backend praktisch vor dem Start |
 | Merge-Konflikte lösen | groß | Gimbal zeigt sie an, auflösen muss man sie von Hand |
 | Hinweis, wenn Git fehlt | klein | Heute sieht ein Rechner ohne Git aus wie ein Ordner ohne Repository |
 
@@ -47,18 +56,10 @@ In dieser Reihenfolge mache ich weiter:
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Tests automatisch auf GitHub | klein | Es gibt noch keine. Jeder Push würde geprüft |
-| Offline-Test vom USB-Stick | klein | Steht seit dem Umbau aus, und das ist ein Kernversprechen |
-| Auf echtem Linux ausprobieren | mittel | Das Skript gibt es, gelaufen ist es noch nie |
+| Auf echtem Linux ausprobieren | mittel | Das Skript gibt es, gelaufen ist es noch nie. Die Debugger sind für Linux und Mac vorbereitet, aber nur unter Windows geprüft |
 | Kleineres Paket | mittel | 351 MB, weil ein vollständiges Java und alle Sprachserver dabei sind. Eine kleine Ausgabe ohne sie wäre möglich |
 | Signieren | mittel, kostet Geld | Dann warnt Windows beim ersten Start nicht mehr |
-
-## Aufräumen im Code
-
-| Idee | Aufwand | Was es bringt |
-|---|---|---|
-| `MainWindow` aufteilen | mittel | Fast 1300 Zeilen: Tabs, Teilung, Projekte und Befehle in einer Klasse |
-| Tests für Go, Rust, C++ und C# einmal ausführen | klein | Sie werden hier übersprungen, weil die Werkzeuge fehlen (rund 2 GB) |
+| Startzeit mit AppCDS messen | klein | Eingebaut, aber nicht gemessen; die Startzeit steht jetzt in der Leiste unten |
 
 ## Was ich lassen würde
 

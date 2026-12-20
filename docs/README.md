@@ -10,15 +10,15 @@ Die Oberfläche ist englisch. Diese Anleitung nennt Schaltflächen, Menüs und T
 
 | Seite | Inhalt |
 |---|---|
-| [Erste Schritte](erste-schritte.md) | Starten, Oberfläche, die ersten fünf Minuten |
+| [Erste Schritte](erste-schritte.md) | Starten, Oberfläche, Spaces und Projektgruppen, die ersten fünf Minuten |
 | [Terminal](terminal.md) | Tabs, Shells, Suche, Links, Fehlerstellen |
 | [Git](git.md) | Infos im Prompt, Commit, Push, Branches, Diff |
 | [Editor](editor.md) | Schreiben, Fehler finden, umbenennen, im Projekt suchen, nebeneinander arbeiten |
 | [Vim-Modus](vim.md) | Vim-Tasten im Editor, ein- und ausschaltbar |
 | [Starten, bauen, testen](ausfuehren.md) | Projekte mit einem Klick starten, bauen und testen |
-| [Debugger](debugger.md) | Programme in Java, Python, JavaScript, TypeScript und Go anhalten und hineinsehen |
+| [Debugger](debugger.md) | Programme in Java, Python, JavaScript, TypeScript, Go, C, C++, Rust und C# anhalten und hineinsehen |
 | [Sprachen](sprachen.md) | Was für welche Programmiersprache geht |
-| [Dateien ansehen](dateien.md) | Explorer, Markdown, PDF, Bilder, Video |
+| [Dateien ansehen](dateien.md) | Explorer, Markdown, PDF, Bilder und SVG, Video |
 | [Companion](companion.md) | Der Roboter auf dem Desktop |
 | [Startseite](startseite.md) | Widgets anordnen |
 | [Einstellungen und Tastenkürzel](einstellungen.md) | Aussehen, alle Kürzel, Ablageorte |
