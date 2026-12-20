@@ -583,6 +583,75 @@ class WorkbenchTest {
         return false;
     }
 
+    /** Was die Leiste unten ueber Gimbals eigene Arbeit sagt; nur auf dem JavaFX-Thread aufrufen. */
+    private static String activity() {
+        return app.activity.recent().isEmpty() ? "" : app.activity.recent().get(0).text();
+    }
+
+    @Test
+    void projectGroupJoinsFrontendAndBackend() throws Exception {
+        Path shop = Files.createDirectories(dir.toRealPath().resolve("shop"));
+        Path front = Files.createDirectories(shop.resolve("frontend"));
+        Path back = Files.createDirectories(shop.resolve("backend"));
+        Files.writeString(front.resolve("package.json"), "{\"scripts\":{\"start\":\"node -e \\\"console.log('front up')\\\"\"}}");
+        Files.writeString(back.resolve("package.json"), "{\"scripts\":{\"start\":\"node -e \\\"console.log('back up')\\\"\"}}");
+        Files.writeString(front.resolve("api.js"), "fetch('/api/orders')\n");
+        Path controller = Files.writeString(back.resolve("Orders.java"), "@GetMapping(\"/api/orders\")\n");
+        Path file = shop.resolve("shop" + dev.gimbal.core.ProjectGroup.ENDING);
+        Files.writeString(file, "{ \"name\": \"Shop\", \"folders\": [\"frontend\", \"backend\"] }");
+        try {
+            // Ein Klick auf die Datei oeffnet die Gruppe: ein Terminal im ersten Ordner, eine Kachel "Shop"
+            Fx.run(() -> window.openFile(file));
+            Fx.await("Terminal im Frontend", 20, () -> active() instanceof TerminalTab t && t.isIdle() && t.directory().filter(front::equals).isPresent());
+            Path key = file.toAbsolutePath().normalize();
+            Fx.run(() -> {
+                assertEquals(key, window.activeSpace());
+                assertEquals("Shop", dev.gimbal.ui.Spaces.name(key));
+            });
+            // Der Explorer zeigt beide Ordner nebeneinander
+            Fx.await("Explorer mit Gruppe", 10, () -> {
+                javafx.scene.control.TreeView<?> tree = (javafx.scene.control.TreeView<?>) window.lookup(".explorer .tree-view");
+                return tree.getRoot() != null && tree.getRoot().getChildren().size() == 2
+                        && tree.getRoot().getChildren().get(1).getValue().equals(back);
+            });
+            // Eine Datei im Backend gehoert zum selben Projekt
+            Fx.run(() -> window.openFile(controller));
+            Fx.await("Datei offen", 10, () -> active() instanceof EditorTab);
+            Fx.run(() -> assertEquals(key, window.activeSpace(), "Backend und Frontend sind ein Space"));
+            // Das Git-Panel bietet beide Repositories zum Umschalten an
+            for (Path repo : new Path[]{front, back}) new ProcessBuilder("git", "init", "-q").directory(repo.toFile()).start().waitFor();
+            Fx.run(() -> { app.git.refresh(); if (window.lookup(".git-panel") == null || !window.lookup(".git-panel").isVisible()) app.commands.run("git.panel"); });
+            Fx.await("zwei Repositories", 20, () -> window.lookupAll(".git-repo").size() == 2);
+            Fx.run(() -> window.lookupAll(".git-repo").stream().map(n -> (javafx.scene.control.Button) n).filter(b -> b.getText().equals("frontend")).findFirst().orElseThrow().fire());
+            Fx.await("Frontend im Git-Panel", 20, () -> app.git.status() != null && app.git.status().root().endsWith("frontend"));
+            Fx.run(() -> app.commands.run("git.panel"));
+            // Die Suche laeuft ueber beide
+            var found = dev.gimbal.search.ProjectSearch.run(key, new dev.gimbal.search.ProjectSearch.Query("/api/orders", false, false, false, "", ""), () -> false);
+            assertEquals(2, found.files().size(), "in beiden Repositories: " + found.files());
+            assertEquals("Shop (frontend, backend)", dev.gimbal.search.ProjectSearch.describeRoot(key));
+            // Alles starten: jeder Teil in seinem Terminal
+            Fx.run(() -> app.commands.run("group.runAll"));
+            Fx.await("beide gestartet", 30, () -> activity().startsWith("Started frontend (npm run start), backend (npm run start)"));
+            Fx.await("zwei Terminals", 30, () -> window.tabs().stream().filter(t -> t instanceof TerminalTab x && x.directory().filter(back::equals).isPresent()).count() == 1);
+            // Von Hand ergaenzt: Gimbal liest die Datei neu
+            Path docs = Files.createDirectories(shop.resolve("docs"));
+            Fx.run(window::refreshShown); // merkt sich den Stand der Datei
+            Thread.sleep(300);
+            Files.writeString(file, "{ \"name\": \"Shop\", \"folders\": [\"frontend\", \"backend\", \"docs\"] }");
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 60_000));
+            Fx.await("drei Ordner", 15, () -> {
+                window.refreshShown();
+                return app.groups.all().size() == 1 && app.groups.all().get(0).folders().contains(docs);
+            });
+            // Schliessen: Die Ordner sind wieder einzelne Projekte
+            Fx.run(() -> app.commands.run("group.close"));
+            Fx.await("Gruppe zu", 10, () -> app.groups.all().isEmpty() && !key.equals(window.activeSpace()));
+            Fx.run(() -> assertTrue(activity().startsWith("Closed project group Shop"), activity()));
+        } finally {
+            Fx.run(() -> app.groups.all().forEach(app.groups::close));
+        }
+    }
+
     @Test
     void explorerCreatesRenamesAndNavigates() throws Exception {
         Path folder = Files.createDirectories(dir.toRealPath().resolve("explorer"));

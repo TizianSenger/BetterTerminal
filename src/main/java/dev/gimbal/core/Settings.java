@@ -139,6 +139,8 @@ public class Settings {
         public boolean gitPanelVisible = false;
         public double gitPanelWidth = 300;
         public double problemsHeight = 180;
+        /** Offene Projektgruppen: Pfade ihrer Dateien *.gimbal.json. */
+        public java.util.List<String> groups = new java.util.ArrayList<>();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

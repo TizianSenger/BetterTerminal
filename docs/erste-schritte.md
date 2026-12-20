@@ -37,6 +37,29 @@ Gimbal ordnet Terminals und Dateien von selbst nach Projekt. Jedes Projekt bekom
 - Beim nächsten Start sind deine Dateien und Terminals wieder da, jeweils in ihrem Projekt. Terminals beginnen neu in ihrem Ordner, ihre alte Ausgabe ist weg. Musik und Videos öffnet Gimbal nicht wieder. Abschalten: **Settings → Appearance → Reopen tabs**.
 - Ein Rechtsklick auf die Kachel öffnet dort ein Terminal oder schließt alle Tabs des Projekts.
 
+### Projektgruppen: Frontend und Backend als ein Projekt
+
+Liegen zusammengehörige Teile in eigenen Repositories, etwa `shop/frontend` und `shop/backend`, fasst eine Projektgruppe sie zu einem Projekt zusammen:
+
+1. Öffne in jedem Ordner ein Terminal, sodass beide links eine Kachel haben.
+2. `Ctrl+Shift+P` → **Project group: create from open projects**, die Projekte ankreuzen, einen Namen geben.
+3. Gimbal legt die Datei `shop.gimbal.json` in den gemeinsamen Ordner. Sie lässt sich weitergeben oder ins Repository legen; die Ordner stehen relativ darin:
+
+```json
+{ "name": "Shop", "folders": ["frontend", "backend"] }
+```
+
+Danach gilt:
+
+- Beide Repositories teilen sich eine Kachel. Tabs und Terminals aus beiden liegen zusammen.
+- Der Explorer zeigt beide Ordner nebeneinander als oberste Einträge.
+- **Search in project** (`Ctrl+Shift+F`) sucht in beiden, die Treffer stehen mit `frontend/…` oder `backend/…` da.
+- **Project group: run all** oder im Menü des Projekts oben rechts **Run all of Shop** startet jeden Teil in seinem eigenen Terminal, etwa `npm run dev` und `mvn spring-boot:run`. **Stop** hält alle an.
+- Das Git-Panel zeigt oben je Repository einen Knopf. Jedes Repository behält seinen Branch, seine Commits und seinen Sprachserver.
+- Die Kachel zeigt den Branch des ersten Ordners.
+
+Ein Klick auf eine Datei `*.gimbal.json` im Explorer öffnet die Gruppe. Weitere Befehle: **Project group: open …**, **add folder …**, **edit file** (ändert man die Datei, liest Gimbal sie von selbst neu), **close** (die Ordner sind dann wieder einzelne Projekte, die Datei bleibt). Offene Gruppen sind nach einem Neustart wieder da.
+
 ## Die ersten fünf Minuten
 
 1. Auf der Startseite im Wetter-Widget deinen Ort wählen, wenn du das Wetter sehen willst.

@@ -1,5 +1,7 @@
 package dev.gimbal.search;
 
+import dev.gimbal.core.ProjectGroup;
+import dev.gimbal.core.ProjectGroups;
 import dev.gimbal.core.TextFile;
 import dev.gimbal.core.Texts;
 import dev.gimbal.ui.FileTab;
@@ -94,9 +96,9 @@ public final class ProjectSearch {
         List<FileHits> found = new ArrayList<>();
         int total = 0;
         int searched = 0;
-        for (Path file : files(root)) {
+        for (Path file : filesIn(root)) {
             if (cancelled.getAsBoolean()) break;
-            String rel = relative(root, file);
+            String rel = relative(rootOf(root, file), file);
             if (!include.isEmpty() && include.stream().noneMatch(g -> g.matches(rel))) continue;
             if (exclude.stream().anyMatch(g -> g.matches(rel))) continue;
             String typed = unsaved.isEmpty() ? null : unsaved.get(FileTab.keyOf(file));
@@ -186,6 +188,33 @@ public final class ProjectSearch {
     }
 
     /** Alle Kandidaten, sortiert, damit die Ergebnisse stabil in derselben Reihenfolge kommen. */
+    /** Ordner, die eine Suche in root durchgeht: bei einer Projektgruppe alle ihre Ordner. */
+    public static List<Path> roots(Path root) {
+        return ProjectGroups.byFile(root).map(ProjectGroup::folders).orElse(List.of(root));
+    }
+
+    /** Bezug fuer kurze Pfade in der Ergebnisliste: bei einer Gruppe der gemeinsame Elternordner, also "frontend/src". */
+    public static Path base(Path root) {
+        return ProjectGroups.byFile(root).map(g -> g.commonParent() != null ? g.commonParent() : root).orElse(root);
+    }
+
+    /** Name fuer die Zeile "in …" ueber den Ergebnissen. */
+    public static String describeRoot(Path root) {
+        return ProjectGroups.byFile(root).map(g -> g.name() + " (" + String.join(", ", g.folders().stream().map(Texts::name).toList()) + ")")
+                .orElse(root.toString());
+    }
+
+    private static Path rootOf(Path root, Path file) {
+        for (Path r : roots(root)) if (file.startsWith(r)) return r;
+        return root;
+    }
+
+    private static List<Path> filesIn(Path root) throws IOException {
+        List<Path> all = new ArrayList<>();
+        for (Path r : roots(root)) all.addAll(files(r));
+        return all;
+    }
+
     static List<Path> files(Path root) throws IOException {
         if (Files.exists(root.resolve(".git"))) { // in Worktrees ist .git eine Datei
             List<Path> fromGit = gitFiles(root);

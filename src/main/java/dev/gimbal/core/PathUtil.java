@@ -48,6 +48,16 @@ public final class PathUtil {
         }
     }
 
+    /** Liegt p in folder (oder ist es)? Unter Windows ohne Ruecksicht auf Gross- und Kleinschreibung, wie das Dateisystem. */
+    public static boolean startsWith(Path p, Path folder) {
+        if (p.startsWith(folder)) return true;
+        if (java.io.File.separatorChar != '\\') return false;
+        String a = p.toString().toLowerCase(java.util.Locale.ROOT);
+        String b = folder.toString().toLowerCase(java.util.Locale.ROOT);
+        if (b.endsWith("\\")) return a.startsWith(b);
+        return a.equals(b) || a.startsWith(b + "\\");
+    }
+
     /** Der Ordner selbst, sonst der, in dem die Datei liegt. */
     public static Path folderOf(Path p) {
         if (Files.isDirectory(p)) return p;

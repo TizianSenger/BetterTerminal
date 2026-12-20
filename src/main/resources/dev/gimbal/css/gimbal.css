@@ -579,3 +579,9 @@
 .horizon .horizon-activity:idle:hover { -fx-opacity: 1; }
 .horizon .horizon-activity:failed, .horizon .horizon-activity:failed .ikonli-font-icon { -fx-text-fill: -gimbal-warning; -fx-icon-color: -gimbal-warning; }
 .activity-menu .activity-line { -fx-text-fill: -gimbal-text; -fx-font-size: 12px; }
+
+/* Projektgruppe im Git-Panel: ein Knopf je Repository, das gezeigte hervorgehoben */
+.git-repos { -fx-padding: 0 10 8 10; }
+.git-repos .git-repo { -fx-padding: 2 8 2 8; -fx-font-size: 12px; -fx-text-fill: -gimbal-muted; -fx-background-radius: 4; }
+.git-repos .git-repo:hover { -fx-text-fill: -gimbal-text; -fx-background-color: -gimbal-raised; }
+.git-repos .git-repo.current { -fx-text-fill: -gimbal-text; -fx-background-color: -gimbal-raised; }

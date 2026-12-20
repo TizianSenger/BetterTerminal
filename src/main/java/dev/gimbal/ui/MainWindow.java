@@ -3,6 +3,8 @@ package dev.gimbal.ui;
 import dev.gimbal.core.Activity;
 import dev.gimbal.core.AppCommand;
 import dev.gimbal.core.DiskCheck;
+import dev.gimbal.core.ProjectGroup;
+import dev.gimbal.core.ProjectGroups;
 import dev.gimbal.core.AppCommand.Scope;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Fuzzy;
@@ -166,6 +168,7 @@ public final class MainWindow extends StackPane implements Workspace {
     private boolean gitOpenedLast;
     private final QuickOpen quickOpen;
     private final Runner runner;
+    private final GroupCommands groupCommands;
     private final Horizon horizon;
     private TerminalTab lastTerminal;
 
@@ -181,6 +184,8 @@ public final class MainWindow extends StackPane implements Workspace {
         gitPanel = new GitPanel(app);
         quickOpen = new QuickOpen(app, gitPanel);
         runner = new Runner(app);
+        groupCommands = new GroupCommands(app, this, runner, () -> GroupCommands.withoutHome(spaces.all(tabs)));
+        app.groups.onChange(this::regroup);
         Settings.Files f = app.prefs().files;
         BorderPane leftBox = new BorderPane(leftContent);
         leftBox.setTop(leftSwitch());
@@ -382,6 +387,9 @@ public final class MainWindow extends StackPane implements Workspace {
 
     /** Wo die Projektsuche sucht: im Git-Repository, sonst im aktuellen Ordner. */
     private Path projectRoot() {
+        // In einer Projektgruppe sucht die Suche in all ihren Ordnern
+        Optional<ProjectGroup> group = ProjectGroups.byFile(activeSpace).or(() -> ProjectGroups.containing(directory.get()));
+        if (group.isPresent()) return group.get().file();
         GitStatus s = app.git.status();
         return s != null ? s.root() : directory.get();
     }
@@ -575,6 +583,12 @@ public final class MainWindow extends StackPane implements Workspace {
         add("problems.toggle", "Toggle problems", "fth-alert-triangle", "Ctrl+Shift+M",
                 () -> problemsHolder.setOpen(!problemsHolder.isOpen(), true));
 
+        add("group.create", "Project group: create from open projects", "fth-layers", "", () -> groupCommands.create());
+        add("group.open", "Project group: open …", "fth-layers", "", () -> groupCommands.chooseAndOpen());
+        add("group.add", "Project group: add folder …", "fth-folder-plus", "", () -> groupCommands.addFolder());
+        add("group.close", "Project group: close", "fth-x-square", "", () -> groupCommands.close());
+        add("group.edit", "Project group: edit file", "fth-edit-3", "", () -> groupCommands.editFile());
+        add("group.runAll", "Project group: run all", "fth-play-circle", "", () -> groupCommands.runAll());
         add("run.run", "Run: start project", "fth-play", "Shift+F10", () -> runner.run(Kind.RUN));
         add("run.build", "Run: build project", "fth-package", "Ctrl+F9", () -> runner.run(Kind.BUILD));
         add("run.test", "Run: test project", "fth-check-circle", "Ctrl+Shift+F10", () -> runner.run(Kind.TEST));
@@ -1293,19 +1307,38 @@ public final class MainWindow extends StackPane implements Workspace {
 
     /** Sichtbare Dateien neu lesen, wenn sie sich ausserhalb geaendert haben. Verdeckte tun das beim Zeigen. */
     public void refreshShown() {
+        app.groups.reloadChanged();
         for (GimbalTab t : shown) if (t != null) t.reloadIfChanged();
+    }
+
+    /** Gruppen geoeffnet oder geschlossen: Tabs, Kacheln und Explorer neu ordnen. */
+    private void regroup() {
+        for (GimbalTab t : tabs) spaces.assign(t);
+        GimbalTab now = active.get();
+        Path space = now == null ? null : spaces.of(now);
+        if (space != null) activeSpace = space;
+        refreshSpaces();
+        Path dir = directory.get();
+        if (dir != null) explore(dir);
+    }
+
+    /** Zeigt den Ordner im Explorer; gehoert er zu einer offenen Projektgruppe, deren Ordner nebeneinander. */
+    private void explore(Path dir) {
+        Optional<ProjectGroup> group = ProjectGroups.containing(dir);
+        if (group.isPresent()) explorer.showGroup(group.get());
+        else explorer.show(dir);
     }
 
     private void setDirectory(Path dir) {
         directory.set(dir);
         app.git.setDirectory(dir);
         // Beim Wechsel in eine Datei bleibt der Baum stehen, sonst verliert man beim Lesen die Uebersicht.
-        if (active.get() instanceof TerminalTab && app.prefs().files.followTerminal) explorer.show(dir);
+        if (active.get() instanceof TerminalTab && app.prefs().files.followTerminal) explore(dir);
     }
 
     private void showDirectory(Path dir) {
         setDirectory(dir);
-        explorer.show(dir);
+        explore(dir);
     }
 
     @Override
@@ -1313,11 +1346,11 @@ public final class MainWindow extends StackPane implements Workspace {
         if (active.get() instanceof TerminalTab t) {
             if (t.changeDirectory(dir)) {
                 // Den Rest erledigt die Meldung der Shell; ohne "folgen" muss der Baum hier selbst springen.
-                if (!app.prefs().files.followTerminal) explorer.show(dir);
+                if (!app.prefs().files.followTerminal) explore(dir);
                 return;
             }
             toast("Something is running in the terminal, it stays in its folder.", Tone.INFO);
-            explorer.show(dir);
+            explore(dir);
             return;
         }
         showDirectory(dir);
@@ -1378,6 +1411,11 @@ public final class MainWindow extends StackPane implements Workspace {
         }
         if (kind != DiskCheck.Kind.FILE) {
             toast("File not found: " + file, Tone.WARNING);
+            return null;
+        }
+        // Die Datei einer Projektgruppe oeffnet die Gruppe; ihren Text zeigt "Project group: edit file"
+        if (ProjectGroup.isGroupFile(file)) {
+            groupCommands.open(file);
             return null;
         }
         if (FileTypes.isProgram(file)) {

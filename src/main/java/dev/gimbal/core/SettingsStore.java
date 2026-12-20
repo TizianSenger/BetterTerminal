@@ -118,6 +118,8 @@ public final class SettingsStore {
         if (s.lsp.dismissed == null) s.lsp.dismissed = d.lsp.dismissed;
         if (s.lsp.trusted == null) s.lsp.trusted = d.lsp.trusted;
         if (s.files == null) s.files = d.files;
+        if (s.files.groups == null) s.files.groups = d.files.groups;
+        s.files.groups.removeIf(java.util.Objects::isNull);
         if (s.weather == null) s.weather = d.weather;
         if (s.weather.city == null) s.weather.city = "";
         if (s.window == null) s.window = d.window;

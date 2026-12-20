@@ -1,5 +1,8 @@
 package dev.gimbal.git;
 
+import dev.gimbal.core.ProjectGroup;
+import dev.gimbal.core.ProjectGroups;
+import java.util.Optional;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Texts;
 import dev.gimbal.core.Trash;
@@ -59,6 +62,8 @@ public final class GitPanel extends BorderPane {
     /** Der Commit, den ein Haken bei "Amend" ersetzt; null = keiner. */
     private LastCommit amended;
     private Path shownRoot;
+    /** In einer Projektgruppe: ihre Repositories zum Umschalten. */
+    private final HBox repos = new HBox(4);
     private final HBox actions;
     private final VBox commitBox;
     private final Region fill = Ui.spacer();
@@ -115,9 +120,14 @@ public final class GitPanel extends BorderPane {
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        setTop(header);
+        repos.getStyleClass().add("git-repos");
+        repos.setAlignment(Pos.CENTER_LEFT);
+        setTop(new VBox(header, repos));
         setCenter(scroll);
+        showRepos(app.git.status());
+        app.groups.onChange(() -> showRepos(app.git.status()));
 
+        app.git.statusProperty().addListener((o, a, b) -> showRepos(b));
         app.git.statusProperty().addListener((o, a, b) -> {
             if (!Objects.equals(a, b)) show(b);
         });
@@ -190,6 +200,25 @@ public final class GitPanel extends BorderPane {
             app.git.refresh();
             app.workspace().toast("Repository created", Tone.SUCCESS);
         }, t -> app.workspace().toast(Texts.message(t), Tone.ERROR));
+    }
+
+    /** Liegt das Repository in einer Projektgruppe, stehen oben alle ihre Ordner; ein Klick zeigt deren Stand. */
+    private void showRepos(GitStatus s) {
+        Optional<ProjectGroup> group = s == null ? Optional.empty() : ProjectGroups.containing(s.root());
+        repos.getChildren().clear();
+        boolean show = group.isPresent() && group.get().folders().size() > 1;
+        repos.setVisible(show);
+        repos.setManaged(show);
+        if (!show) return;
+        for (Path folder : group.get().folders()) {
+            Button b = new Button(dev.gimbal.core.Texts.name(folder));
+            b.setMnemonicParsing(false);
+            b.getStyleClass().addAll("flat", "git-repo");
+            if (dev.gimbal.core.PathUtil.startsWith(s.root(), folder) || dev.gimbal.core.PathUtil.startsWith(folder, s.root())) b.getStyleClass().add("current");
+            b.setTooltip(Ui.tooltip("Show Git for " + folder));
+            b.setOnAction(e -> app.git.setDirectory(folder));
+            repos.getChildren().add(b);
+        }
     }
 
     private void updateCommitButton() {

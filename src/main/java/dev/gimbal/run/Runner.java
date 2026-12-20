@@ -1,6 +1,8 @@
 package dev.gimbal.run;
 
+import dev.gimbal.core.Activity;
 import dev.gimbal.core.Async;
+import dev.gimbal.core.ProjectGroup;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.run.ProjectDetector.Project;
@@ -16,6 +18,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ChangeListener;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -33,6 +36,8 @@ public final class Runner {
     private ProjectTask last;
     private ProjectTask pending;
     private TerminalTab terminal;
+    /** Terminals von "Run all" einer Projektgruppe; Stop haelt sie alle an. */
+    private final List<TerminalTab> groupTerminals = new ArrayList<>();
 
     public Runner(AppContext app) {
         this.app = app;
@@ -99,9 +104,48 @@ public final class Runner {
     }
 
     public void stop() {
+        boolean any = false;
+        for (TerminalTab t : groupTerminals) {
+            if (t.isRunningCommand()) {
+                t.view().session().send("\u0003");
+                any = true;
+            }
+        }
+        groupTerminals.clear();
         if (terminal != null && terminal.isRunningCommand()) terminal.view().session().send("\u0003");
-        else app.workspace().toast("Nothing is running.", Tone.INFO);
+        else if (!any) app.workspace().toast("Nothing is running.", Tone.INFO);
     }
+
+    /**
+     * Startet jeden Teil einer Projektgruppe in seinem eigenen Terminal, etwa "npm run dev" im Frontend und
+     * "mvn spring-boot:run" im Backend. Teile ohne Startbefehl werden uebersprungen und genannt.
+     */
+    public void runAll(ProjectGroup group) {
+        if (!app.workspace().saveAll()) return;
+        Activity.Task looking = app.activity.start("Starting all of " + group.name() + " …");
+        Async.run(() -> {
+            List<ProjectTask> tasks = new ArrayList<>();
+            List<String> skipped = new ArrayList<>();
+            for (Path folder : group.folders()) {
+                Optional<ProjectTask> t = ProjectDetector.detect(folder).flatMap(p -> p.first(Kind.RUN));
+                if (t.isPresent() && Installed.problem(t.get().display()).isEmpty()) tasks.add(t.get());
+                else skipped.add(dev.gimbal.core.Texts.name(folder));
+            }
+            return new GroupRun(tasks, skipped);
+        }, run -> {
+            groupTerminals.clear();
+            for (ProjectTask t : run.tasks()) groupTerminals.add(app.workspace().runInTerminal(t.dir(), t::command));
+            String started = run.tasks().stream().map(t -> dev.gimbal.core.Texts.name(t.dir()) + " (" + t.display() + ")").collect(java.util.stream.Collectors.joining(", "));
+            if (run.tasks().isEmpty()) looking.failed("Nothing to start in " + group.name() + ": no part has a run task");
+            else looking.done("Started " + started + (run.skipped().isEmpty() ? "" : "; nothing to run in " + String.join(", ", run.skipped())));
+            if (!run.skipped().isEmpty()) app.workspace().toast("Nothing to run in " + String.join(", ", run.skipped()) + ". Gimbal knows Maven, Gradle, npm, Cargo, Go, .NET, Python and Make.", Tone.INFO);
+            for (TerminalTab t : groupTerminals) t.busyProperty().addListener((o, a, busy) -> running.set(groupTerminals.stream().anyMatch(x -> x.busyProperty().get())
+                    || terminal != null && terminal.busyProperty().get()));
+            if (!run.tasks().isEmpty()) running.set(true);
+        }, t -> looking.failed("Couldn't start " + group.name() + ": " + dev.gimbal.core.Texts.message(t)));
+    }
+
+    private record GroupRun(List<ProjectTask> tasks, List<String> skipped) {}
 
     public void start(ProjectTask task) {
         if (!app.workspace().saveAll()) return;

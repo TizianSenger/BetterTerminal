@@ -54,6 +54,8 @@ public final class AppContext {
 
     /** Was gerade passiert: getippt, gebaut, getestet ... */
     public final WorkEvents work = new WorkEvents();
+    /** Offene Projektgruppen: mehrere Ordner, etwa Frontend und Backend, als ein Projekt. */
+    public final dev.gimbal.core.ProjectGroups groups;
     /** Was Gimbal von sich aus tut; die Leiste unten zeigt es. Erweiterungen duerfen hier auch melden. */
     public final dev.gimbal.core.Activity activity = new dev.gimbal.core.Activity();
 
@@ -80,6 +82,7 @@ public final class AppContext {
         drafts = new Drafts(dirs.drafts());
         lsp = new LspService(settings, dirs.root().resolve("lsp"));
         lsp.setActivity(activity);
+        groups = new dev.gimbal.core.ProjectGroups(settings);
         GitService.setTrust(lsp::isTrusted);
         breakpoints = new Breakpoints(dirs.root().resolve("breakpoints.json"));
         debug = new Debugger(this);

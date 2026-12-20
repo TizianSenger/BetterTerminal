@@ -111,6 +111,10 @@ public final class RunBar extends HBox {
             String keys = app.commands.displayShortcut("file.run");
             menu.getItems().add(Ui.menuItem("Run " + f.name() + (keys.isEmpty() ? "" : "   " + keys), "fth-play", f.action()));
         }
+        if (p != null) dev.gimbal.core.ProjectGroups.containing(p.root()).filter(g -> g.folders().size() > 1).ifPresent(g -> {
+            String keys = app.commands.displayShortcut("group.runAll");
+            menu.getItems().add(Ui.menuItem("Run all of " + g.name() + (keys.isEmpty() ? "" : "   " + keys), "fth-layers", () -> runner.runAll(g)));
+        });
         if (p != null) {
             runner.lastTask().ifPresent(t -> menu.getItems().add(Ui.menuItem("Again: " + t.display(), "fth-rotate-ccw", runner::again)));
             if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());

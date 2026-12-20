@@ -25,6 +25,8 @@ Die Kürzel lassen sich unter **Settings → Shortcuts** ändern.
 
 Bei [geteilter Ansicht](editor.md#nebeneinander-arbeiten) läuft das Terminal in der anderen Hälfte. Du bleibst im Editor und siehst die Ausgabe daneben.
 
+In einer [Projektgruppe](erste-schritte.md#projektgruppen-frontend-und-backend-als-ein-projekt) startet **Run all of …** im Menü des Projekts jeden Teil in seinem eigenen Terminal, **Stop** hält alle an.
+
 ## Welche Projekte Gimbal kennt
 
 Gimbal sucht vom aktuellen Ordner aus nach oben nach einer Projektdatei. Bei Maven und Gradle zählt das oberste Modul.

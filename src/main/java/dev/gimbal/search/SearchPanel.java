@@ -190,7 +190,7 @@ public final class SearchPanel extends BorderPane {
         current.set(false);
         long run = generation.incrementAndGet();
         root = rootSource.get();
-        rootLabel.setText(root == null ? "" : "in " + root);
+        rootLabel.setText(root == null ? "" : "in " + ProjectSearch.describeRoot(root));
         String text = query.getText();
         if (root == null || text.isEmpty()) {
             show(List.of());
@@ -433,7 +433,7 @@ public final class SearchPanel extends BorderPane {
             if (item instanceof FileHits f) {
                 getStyleClass().add("search-file");
                 String folder = root == null || f.file().getParent() == null ? ""
-                        : ProjectSearch.relative(root, f.file().getParent());
+                        : ProjectSearch.relative(ProjectSearch.base(root), f.file().getParent());
                 Label name = Ui.label(Texts.name(f.file()));
                 Label dir = Ui.label(folder, "muted", "small");
                 dir.setMinWidth(0);

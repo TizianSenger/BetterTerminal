@@ -1,6 +1,7 @@
 package dev.gimbal.files;
 
 import dev.gimbal.core.PathUtil;
+import dev.gimbal.core.ProjectGroup;
 import java.util.Locale;
 import dev.gimbal.core.Texts;
 import dev.gimbal.core.Trash;
@@ -55,6 +56,8 @@ public final class FileExplorer extends BorderPane {
     private final TextField filter = new TextField();
     private final Map<Path, Character> gitMarks = new HashMap<>();
     private Path root;
+    /** Offene Projektgruppe: Ihre Ordner stehen als oberste Eintraege im Baum; null = ein einzelner Ordner. */
+    private ProjectGroup group;
     private String lastOptions = "";
 
     private ContextMenu moreMenu() {
@@ -118,11 +121,44 @@ public final class FileExplorer extends BorderPane {
         });
     }
 
-    public void show(Path dir) {
-        if (dir == null || dir.equals(root)) {
+    /** Zeigt die Ordner einer Projektgruppe nebeneinander als oberste Eintraege, etwa frontend und backend. */
+    public void showGroup(ProjectGroup g) {
+        if (g.equals(group) && tree.getRoot() != null) {
             refresh();
             return;
         }
+        group = g;
+        root = null;
+        if (!filter.getText().isEmpty()) filter.clear();
+        crumbs.getChildren().clear();
+        Button name = new Button(g.name());
+        name.setMnemonicParsing(false);
+        name.setGraphic(Ui.icon("fth-layers"));
+        name.getStyleClass().addAll("crumb", "current");
+        name.setTooltip(Ui.tooltip("Project group " + g.file()));
+        crumbs.getChildren().add(name);
+        TreeItem<Path> top = new TreeItem<>(g.file());
+        top.setExpanded(true);
+        for (Path folder : g.folders()) {
+            FolderItem item = new FolderItem(folder);
+            top.getChildren().add(item);
+            item.setExpanded(g.folders().size() <= 3);
+        }
+        tree.setRoot(top);
+        if (getScene() != null) Ui.reveal(tree, 6, 0);
+    }
+
+    /** Fuer Tests: die gezeigte Gruppe, sonst null. */
+    public ProjectGroup group() {
+        return group;
+    }
+
+    public void show(Path dir) {
+        if (dir == null || group == null && dir.equals(root)) {
+            refresh();
+            return;
+        }
+        group = null;
         root = dir;
         if (!filter.getText().isEmpty()) filter.clear();
         buildCrumbs();
@@ -168,10 +204,13 @@ public final class FileExplorer extends BorderPane {
     private void load(TreeItem<Path> item) {
         Path dir = item.getValue();
         boolean hidden = app.prefs().files.showHidden;
-        String needle = item == tree.getRoot() ? filter.getText().trim().toLowerCase(Locale.ROOT) : "";
+        // In einer Gruppe stehen ihre Ordner fest oben; der Filter gilt fuer deren Inhalt
+        if (group != null && item == tree.getRoot()) return;
+        boolean top = group == null ? item == tree.getRoot() : item.getParent() == tree.getRoot();
+        String needle = top ? filter.getText().trim().toLowerCase(Locale.ROOT) : "";
         Async.run(() -> list(dir, hidden, needle), entries -> {
             // Ergebnis verwerfen, wenn inzwischen weitergetippt wurde
-            boolean stale = item == tree.getRoot() && !needle.equals(filter.getText().trim().toLowerCase(Locale.ROOT));
+            boolean stale = top && !needle.equals(filter.getText().trim().toLowerCase(Locale.ROOT));
             if (!stale) merge(item, entries);
         }, t -> merge(item, List.of()));
     }
@@ -259,17 +298,25 @@ public final class FileExplorer extends BorderPane {
     // ---------------------------------------------------------------- Aktionen
 
     private void activate(Path p) {
+        TreeItem<Path> item = tree.getSelectionModel().getSelectedItem();
+        // In einer Gruppe bleibt der Baum stehen: Der Ordner klappt auf, das Terminal geht trotzdem mit
+        if (group != null && item != null && p.equals(item.getValue()) && !item.isLeaf()) item.setExpanded(!item.isExpanded());
         if (Files.isDirectory(p)) app.workspace().navigateTo(p);
         else app.workspace().openFile(p);
     }
 
     private void up() {
+        if (group != null) {
+            Path parent = group.commonParent();
+            if (parent != null) app.workspace().navigateTo(parent);
+            return;
+        }
         if (root != null && root.getParent() != null) app.workspace().navigateTo(root.getParent());
     }
 
     private Path selectedFolder() {
         TreeItem<Path> item = tree.getSelectionModel().getSelectedItem();
-        if (item == null) return root;
+        if (item == null) return group != null ? group.folders().get(0) : root;
         return Files.isDirectory(item.getValue()) ? item.getValue() : item.getValue().getParent();
     }
 

@@ -1,5 +1,7 @@
 package dev.gimbal.ui;
 
+import dev.gimbal.core.ProjectGroup;
+import dev.gimbal.core.ProjectGroups;
 import dev.gimbal.run.ProjectDetector;
 
 import java.nio.file.Files;
@@ -61,9 +63,11 @@ public final class Spaces {
         return new ArrayList<>(order);
     }
 
-    /** Git-Repository, sonst Projektordner, sonst Home. */
+    /** Offene Projektgruppe (ihre Datei ist der Schluessel), sonst Git-Repository, sonst Projektordner, sonst Home. */
     public static Path rootOf(Path dir) {
         if (dir == null) return HOME;
+        Optional<ProjectGroup> group = ProjectGroups.containing(dir);
+        if (group.isPresent()) return group.get().file();
         for (Path p = dir; p != null; p = p.getParent()) {
             if (Files.exists(p.resolve(".git"))) return p;
         }
@@ -72,6 +76,8 @@ public final class Spaces {
 
     public static String name(Path space) {
         if (space == null || HOME.equals(space)) return "Home";
+        Optional<ProjectGroup> group = ProjectGroups.byFile(space);
+        if (group.isPresent()) return group.get().name();
         Path n = space.getFileName();
         return n == null ? space.toString() : n.toString();
     }

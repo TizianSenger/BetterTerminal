@@ -65,13 +65,16 @@ final class SpaceGit {
         Async.run(() -> {
             Map<Path, GitStatus> found = new HashMap<>();
             for (Path space : asked) {
-                if (!Spaces.HOME.equals(space)) GitService.quietStatus(space).ifPresent(s -> found.put(space, s));
+                if (Spaces.HOME.equals(space)) continue;
+                // Eine Projektgruppe zeigt den Stand ihres ersten Repositorys; alle stehen im Git-Panel
+                Path repo = dev.gimbal.core.ProjectGroups.byFile(space).map(g -> g.folders().get(0)).orElse(space);
+                GitService.quietStatus(repo).ifPresent(s -> found.put(space, s));
             }
             return found;
         }, found -> {
             loading = false;
             GitStatus live = monitor.status();
-            if (live != null) found.put(live.root(), live); // neuer als die Abfrage eben
+            if (live != null && dev.gimbal.core.ProjectGroups.byFile(live.root()).isEmpty()) found.put(live.root(), live); // neuer als die Abfrage eben
             found.keySet().retainAll(spaces);
             boolean changed = !found.equals(known);
             known.clear();

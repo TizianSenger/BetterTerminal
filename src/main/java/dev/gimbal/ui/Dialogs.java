@@ -61,6 +61,35 @@ public final class Dialogs {
         return d.showAndWait().map(String::trim).filter(s -> !s.isEmpty());
     }
 
+    /** Mehrere Eintraege ankreuzen, alle sind vorausgewaehlt. @return die Nummern der angekreuzten, leer bei Abbruch */
+    public static Optional<java.util.List<Integer>> chooseMany(Scene owner, String title, String message, java.util.List<String> items) {
+        javafx.scene.control.Dialog<java.util.List<Integer>> d = new javafx.scene.control.Dialog<>();
+        d.setTitle(title);
+        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(8);
+        javafx.scene.control.Label text = new javafx.scene.control.Label(message);
+        text.setWrapText(true);
+        box.getChildren().add(text);
+        java.util.List<javafx.scene.control.CheckBox> boxes = new java.util.ArrayList<>();
+        for (String item : items) {
+            javafx.scene.control.CheckBox c = new javafx.scene.control.CheckBox(item);
+            c.setMnemonicParsing(false);
+            c.setSelected(true);
+            boxes.add(c);
+        }
+        box.getChildren().addAll(boxes);
+        d.getDialogPane().setContent(box);
+        ButtonType ok = new ButtonType("OK", ButtonData.OK_DONE);
+        d.getDialogPane().getButtonTypes().addAll(ok, ButtonType.CANCEL);
+        d.setResultConverter(b -> {
+            if (b != ok) return null;
+            java.util.List<Integer> chosen = new java.util.ArrayList<>();
+            for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isSelected()) chosen.add(i);
+            return chosen;
+        });
+        style(d, owner);
+        return d.showAndWait();
+    }
+
     /** Wie {@link #prompt}, aber das Getippte bleibt verdeckt, etwa fuer ein Passwort. Leerzeichen zaehlen mit. */
     public static Optional<String> promptSecret(Scene owner, String title, String message) {
         javafx.scene.control.Dialog<String> d = new javafx.scene.control.Dialog<>();
