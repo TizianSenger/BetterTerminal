@@ -11,6 +11,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import org.fxmisc.richtext.CodeArea;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -138,12 +140,16 @@ final class FindBar extends VBox {
 
     private void replaceAll() {
         if (query.getText().isEmpty()) return;
-        String text = area.getText();
-        String result = pattern().matcher(text).replaceAll(Matcher.quoteReplacement(replacement.getText()));
-        if (!result.equals(text)) {
+        Matcher m = pattern().matcher(area.getText());
+        List<int[]> hits = new ArrayList<>();
+        while (m.find()) hits.add(new int[]{m.start(), m.end()});
+        if (!hits.isEmpty()) {
             int line = area.getCurrentParagraph();
             int first = area.getVisibleParagraphs().isEmpty() ? line : area.firstVisibleParToAllParIndex();
-            area.replaceText(result);
+            // Jede Stelle fuer sich, aber als ein Schritt: Den ganzen Text zu ersetzen, schoebe Haltepunkte dazwischen zusammen
+            var change = area.createMultiChange(hits.size());
+            for (int i = hits.size() - 1; i >= 0; i--) change.replaceTextAbsolutely(hits.get(i)[0], hits.get(i)[1], replacement.getText());
+            change.commit();
             area.moveTo(Math.min(line, area.getParagraphs().size() - 1), 0);
             area.showParagraphAtTop(Math.min(first, area.getParagraphs().size() - 1)); // sonst springt die Ansicht ans Ende
         }

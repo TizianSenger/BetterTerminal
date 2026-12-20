@@ -264,9 +264,15 @@ public final class EditorTab extends FileTab {
             TextFile t = loaded.file;
             // Geschlossen, oder waehrend des Nachladens getippt: Das Getippte zaehlt, beim Speichern kommt eine Rueckfrage
             if (disposed || again && modifiedProperty().get()) return;
-            source = t;
             int caret = Math.min(area.getCaretPosition(), t.text().length());
-            area.replaceText(t.text());
+            if (again) {
+                // Nur die geaenderten Zeilen: Haltepunkte, Cursor und Ansicht bleiben, wo nichts passiert ist
+                change(LineDiff.changes(area.getText(), t.text()));
+                caret = area.getCaretPosition();
+            } else {
+                area.replaceText(t.text());
+            }
+            source = t;
             area.getUndoManager().forgetHistory();
             loaded.draft.ifPresent(this::restoreDraft); // rueckgaengig machen fuehrt zum Stand auf der Platte
             area.moveTo(Math.min(caret, area.getLength()));

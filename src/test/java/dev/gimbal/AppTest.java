@@ -861,6 +861,61 @@ class AppTest {
     }
 
     @Test
+    void findAndReplaceKeepBreakpointsAndUndoInOneStep() throws Exception {
+        Path f = file("Ersetzen.py", "alt = 1\nb = 2\nc = 3\nd = 4\nalt = 5\n");
+        Fx.run(() -> window.openFile(f));
+        Fx.await("geladen", 5, () -> code().getLength() > 0);
+        Fx.run(() -> {
+            app.breakpoints.toggle(f, 3);
+            app.commands.run("editor.replace");
+            javafx.scene.control.TextField[] fields = window.lookupAll(".find-bar .text-field").toArray(javafx.scene.control.TextField[]::new);
+            fields[0].setText("ALT");
+            assertEquals("1 of 2", label(".find-bar .muted"), "ohne Gross- und Kleinschreibung");
+            fields[1].setText("neu");
+            button(".find-bar", "Replace all").fire();
+            assertEquals("neu = 1\nb = 2\nc = 3\nd = 4\nneu = 5\n", code().getText());
+            assertEquals(java.util.Set.of(3), app.breakpoints.of(f), "Haltepunkt bleibt in seiner Zeile");
+            assertEquals("No matches", label(".find-bar .muted"));
+            code().undo();
+            assertEquals("alt = 1\nb = 2\nc = 3\nd = 4\nalt = 5\n", code().getText(), "ein Schritt zurueck");
+
+            fields[0].setText("alt");
+            button(".find-bar", "Replace").fire();
+            assertEquals("neu = 1\nb = 2\nc = 3\nd = 4\nalt = 5\n", code().getText(), "einzeln");
+            assertEquals("1 of 1", label(".find-bar .muted"), "der naechste ist markiert");
+            ((javafx.scene.control.ToggleButton) window.lookup(".find-bar .toggle-button")).fire();
+            fields[0].setText("ALT");
+            assertEquals("No matches", label(".find-bar .muted"), "jetzt mit Gross- und Kleinschreibung");
+            app.breakpoints.toggle(f, 3);
+        });
+    }
+
+    @Test
+    void changeFromOutsideKeepsBreakpoints() throws Exception {
+        Path f = file("Aussen.py", "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n");
+        Fx.run(() -> window.openFile(f));
+        Fx.await("geladen", 5, () -> code().getLength() > 0);
+        Fx.run(() -> app.breakpoints.toggle(f, 3));
+        Files.writeString(f, "a = 10\nb = 2\nc = 3\nd = 4\ne = 50\n");
+        Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        Fx.run(window::refreshShown);
+        Fx.await("neu geladen", 5, () -> code().getText().startsWith("a = 10"));
+        Fx.run(() -> {
+            assertEquals(java.util.Set.of(3), app.breakpoints.of(f), "Haltepunkt bleibt in seiner Zeile");
+            app.breakpoints.toggle(f, 3);
+        });
+    }
+
+    private static String label(String selector) {
+        return ((javafx.scene.control.Label) window.lookup(selector)).getText();
+    }
+
+    private static javafx.scene.control.Button button(String in, String text) {
+        return window.lookup(in).lookupAll(".button").stream().filter(b -> b instanceof javafx.scene.control.Button x && text.equals(x.getText()))
+                .map(javafx.scene.control.Button.class::cast).findFirst().orElseThrow(() -> new AssertionError(text));
+    }
+
+    @Test
     void tabsSitInTheTitleBar() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(dev.gimbal.terminal.ShellRegistry.isWindows());
         Fx.run(() -> stage.setMaximized(false));

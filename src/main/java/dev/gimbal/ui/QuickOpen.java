@@ -144,18 +144,21 @@ final class QuickOpen {
     }
 
     Function<String, List<PaletteItem>> branches(GitStatus s) {
+        PaletteItem create = new PaletteItem("New branch …", "", "fth-plus", "", git::createBranch);
         return q -> {
             List<PaletteItem> items = new ArrayList<>();
-            items.add(new PaletteItem("New branch …", "", "fth-plus", "", git::createBranch));
             try {
                 for (String b : GitService.branches(s.root())) {
                     items.add(new PaletteItem(b, b.equals(s.branch()) ? "current" : "", "fth-git-branch", "",
                             () -> git.switchTo(b)));
                 }
             } catch (IOException e) {
-                return items;
+                return List.of(create);
             }
-            return Fuzzy.filter(q, items, PaletteItem::title, 60);
+            // Wer einen neuen Namen tippt, findet keinen Branch, soll aber einen anlegen koennen
+            List<PaletteItem> result = new ArrayList<>(List.of(create));
+            result.addAll(Fuzzy.filter(q, items, PaletteItem::title, 60));
+            return result;
         };
     }
 }
