@@ -583,6 +583,103 @@ class WorkbenchTest {
         return false;
     }
 
+    @Test
+    void explorerCreatesRenamesAndNavigates() throws Exception {
+        Path folder = Files.createDirectories(dir.toRealPath().resolve("explorer"));
+        Files.createDirectories(folder.resolve("unterordner"));
+        Files.writeString(folder.resolve("alt.txt"), "inhalt\n");
+        Files.writeString(folder.resolve("Zebra.txt"), "");
+        Files.writeString(folder.resolve(".versteckt"), "");
+        Fx.run(() -> {
+            app.settings.update(s -> s.files.showHidden = false);
+            window.navigateTo(folder);
+        });
+        javafx.scene.control.TreeView<?> tree = Fx.get(() -> (javafx.scene.control.TreeView<?>) window.lookup(".explorer .tree-view"));
+        Fx.await("Inhalt", 5, () -> names(tree).equals(java.util.List.of("unterordner", "alt.txt", "Zebra.txt")));
+
+        javafx.scene.control.TextField filter = Fx.get(() -> (javafx.scene.control.TextField) window.lookup(".explorer .text-field"));
+        Fx.run(() -> filter.setText("ZEB"));
+        Fx.await("gefiltert", 5, () -> names(tree).equals(java.util.List.of("Zebra.txt")));
+        Fx.run(() -> filter.fireEvent(key(KeyCode.ESCAPE, false, false)));
+        Fx.await("Filter weg", 5, () -> names(tree).size() == 3);
+
+        // Neue Datei ueber den Plus-Knopf; sie geht gleich im Editor auf
+        javafx.application.Platform.runLater(() -> window.lookup(".explorer").lookupAll(".button").stream()
+                .map(n -> (javafx.scene.control.Button) n).filter(b -> "New file".equals(b.getAccessibleText())).findFirst().orElseThrow().fire());
+        type("neu.txt");
+        answer("OK");
+        Fx.await("neue Datei offen", 5, () -> active() instanceof EditorTab e && e.file().equals(folder.resolve("neu.txt")));
+        assertTrue(Files.exists(folder.resolve("neu.txt")));
+
+        // F2 benennt um; der offene Tab geht mit
+        select(tree, "neu.txt");
+        javafx.application.Platform.runLater(() -> tree.fireEvent(key(KeyCode.F2, false, false)));
+        type("umbenannt.txt");
+        answer("OK");
+        Fx.await("umbenannt", 5, () -> Files.exists(folder.resolve("umbenannt.txt")) && !Files.exists(folder.resolve("neu.txt")));
+        Fx.await("Tab folgt", 5, () -> window.tabs().stream().anyMatch(t -> t instanceof EditorTab e && e.file().equals(folder.resolve("umbenannt.txt")))
+                && window.tabs().stream().noneMatch(t -> t instanceof EditorTab e && e.file().equals(folder.resolve("neu.txt"))));
+
+        // Vorhandene Namen und Pfade aus dem Ordner heraus lehnt er ab
+        select(tree, "umbenannt.txt");
+        javafx.application.Platform.runLater(() -> tree.fireEvent(key(KeyCode.F2, false, false)));
+        type("alt.txt");
+        answer("OK");
+        Fx.await("Name vergeben", 5, () -> toasts().contains("That name is already taken"));
+        select(tree, "umbenannt.txt");
+        javafx.application.Platform.runLater(() -> tree.fireEvent(key(KeyCode.F2, false, false)));
+        type("..\\draussen.txt");
+        answer("OK");
+        Fx.await("ungueltig", 5, () -> toasts().contains("Invalid name"));
+        assertFalse(Files.exists(dir.toRealPath().resolve("draussen.txt")));
+
+        // Loeschen fragt; abgebrochen bleibt alles
+        select(tree, "alt.txt");
+        javafx.application.Platform.runLater(() -> tree.fireEvent(key(KeyCode.DELETE, false, false)));
+        answer("Cancel");
+        assertTrue(Files.exists(folder.resolve("alt.txt")));
+
+        // Enter geht in den Ordner, Backspace wieder hinauf
+        select(tree, "unterordner");
+        Fx.run(() -> tree.fireEvent(key(KeyCode.ENTER, false, false)));
+        Fx.await("im Unterordner", 5, () -> folder.resolve("unterordner").equals(app.workspace().directoryProperty().get()) && names(tree).isEmpty());
+        Fx.run(() -> tree.fireEvent(key(KeyCode.BACK_SPACE, false, false)));
+        Fx.await("wieder oben", 5, () -> folder.equals(app.workspace().directoryProperty().get()) && names(tree).contains("unterordner"));
+
+        Fx.run(() -> app.settings.update(s -> s.files.showHidden = true));
+        Fx.await("versteckte Dateien", 5, () -> names(tree).contains(".versteckt"));
+        Fx.run(() -> app.settings.update(s -> s.files.showHidden = false));
+    }
+
+    private static java.util.List<String> names(javafx.scene.control.TreeView<?> tree) {
+        return tree.getRoot() == null ? java.util.List.of() : tree.getRoot().getChildren().stream().map(i -> ((Path) i.getValue()).getFileName().toString()).toList();
+    }
+
+    private static void select(javafx.scene.control.TreeView<?> tree, String name) throws Exception {
+        Fx.run(() -> {
+            var item = tree.getRoot().getChildren().stream().filter(i -> ((Path) i.getValue()).getFileName().toString().equals(name)).findFirst().orElseThrow();
+            @SuppressWarnings("unchecked")
+            var model = (javafx.scene.control.MultipleSelectionModel<javafx.scene.control.TreeItem<?>>) (Object) tree.getSelectionModel();
+            model.select(item);
+            tree.requestFocus(); // wie ein Klick: Kuerzel wie F2 gelten dort, wo der Fokus ist
+        });
+    }
+
+    /** Tippt in das Textfeld eines offenen Dialogs. */
+    private static void type(String text) throws Exception {
+        Fx.await("Eingabe", 5, () -> dialogField() != null);
+        Fx.run(() -> dialogField().setText(text));
+    }
+
+    private static javafx.scene.control.TextField dialogField() {
+        return javafx.stage.Window.getWindows().stream().filter(w -> w.getScene() != null && w.getScene().getRoot() instanceof javafx.scene.control.DialogPane)
+                .flatMap(w -> w.getScene().getRoot().lookupAll(".text-field").stream()).map(n -> (javafx.scene.control.TextField) n).findFirst().orElse(null);
+    }
+
+    private static String toasts() {
+        return TestApp.text(window.lookup(".toast-layer"));
+    }
+
     private static void assumeNode() {
         org.junit.jupiter.api.Assumptions.assumeTrue(dev.gimbal.terminal.ShellRegistry.findOnPath(
                 dev.gimbal.terminal.ShellRegistry.isWindows() ? "npm.cmd" : "npm").isPresent(), "npm fehlt");
