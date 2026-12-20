@@ -23,8 +23,8 @@ final class VimKeys implements Vim.Host {
             Map.entry(KeyCode.PAGE_UP, "<C-b>"), Map.entry(KeyCode.PAGE_DOWN, "<C-f>"), Map.entry(KeyCode.INSERT, "<Insert>"));
     /** Mit Strg; alles andere bleibt bei Gimbal, etwa Strg+S, Strg+C und Strg+V. */
     private static final Set<KeyCode> NORMAL = Set.of(KeyCode.D, KeyCode.U, KeyCode.F, KeyCode.B, KeyCode.E, KeyCode.Y,
-            KeyCode.R, KeyCode.O, KeyCode.I, KeyCode.W, KeyCode.A, KeyCode.X);
-    private static final Set<KeyCode> VISUAL = Set.of(KeyCode.D, KeyCode.U, KeyCode.F, KeyCode.B, KeyCode.E, KeyCode.Y);
+            KeyCode.R, KeyCode.O, KeyCode.I, KeyCode.W, KeyCode.A, KeyCode.X, KeyCode.V, KeyCode.Q);
+    private static final Set<KeyCode> VISUAL = Set.of(KeyCode.D, KeyCode.U, KeyCode.F, KeyCode.B, KeyCode.E, KeyCode.Y, KeyCode.V, KeyCode.Q);
 
     private final AppContext app;
     private final EditorTab tab;
@@ -68,7 +68,7 @@ final class VimKeys implements Vim.Host {
         KeyCode c = e.getCode();
         return c == KeyCode.OPEN_BRACKET || switch (vim.mode()) {
             case NORMAL -> NORMAL.contains(c) || "<C-w>".equals(vim.pendingKeys()) && (c == KeyCode.H || c == KeyCode.L);
-            case VISUAL, VISUAL_LINE -> VISUAL.contains(c);
+            case VISUAL, VISUAL_LINE, VISUAL_BLOCK -> VISUAL.contains(c);
             case INSERT, REPLACE -> c == KeyCode.W;
             case COMMAND -> c == KeyCode.U || c == KeyCode.V;
         };
@@ -243,12 +243,34 @@ final class VimKeys implements Vim.Host {
         });
     }
 
+    /** Zusaetzliche Auswahlen fuer die Blockauswahl; der Editor selbst kennt nur einen zusammenhaengenden Bereich. */
+    private final java.util.List<org.fxmisc.richtext.Selection<?, ?, ?>> block = new java.util.ArrayList<>();
+
+    @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void showBlock(java.util.List<int[]> parts) {
+        for (org.fxmisc.richtext.Selection s : block) {
+            area.removeSelection(s);
+            s.dispose();
+        }
+        block.clear();
+        for (int[] p : parts) {
+            int from = inside(p[0]);
+            int to = inside(Math.max(p[1], p[0]));
+            org.fxmisc.richtext.SelectionImpl s = new org.fxmisc.richtext.SelectionImpl("vim-column-" + block.size(), area,
+                    path -> ((org.fxmisc.richtext.SelectionPath) path).getStyleClass().add("vim-column"));
+            if (!area.addSelection(s)) continue;
+            s.selectRange(from, to);
+            block.add(s);
+        }
+    }
+
     @Override
     public void changed() {
         String text = on ? vim.commandLine() : "";
         line.setText(text);
         line.setVisible(!text.isEmpty());
-        String mode = vim.mode() == Vim.Mode.VISUAL_LINE ? "V-LINE" : vim.mode().name();
+        String mode = vim.mode() == Vim.Mode.VISUAL_LINE ? "V-LINE" : vim.mode() == Vim.Mode.VISUAL_BLOCK ? "V-BLOCK" : vim.mode().name();
         state.set(on ? (mode + " " + vim.pendingKeys()).strip() : "");
         area.getStyleClass().remove("vim-block");
         if (on && !vim.typing()) area.getStyleClass().add("vim-block");

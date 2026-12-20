@@ -171,6 +171,41 @@ class VimTest {
                 () -> assertEquals(c[2].replace("\n", "⏎"), after(c[0], c[1]).replace("\n", "⏎"))));
     }
 
+    @TestFactory
+    Stream<DynamicTest> blockSelectionWorksColumnByColumn() {
+        String[][] cases = {
+            {"|abc\ndef\nghi", "<C-v>jld", "|c\nf\nghi"},
+            {"|abc\ndef\nghi", "<C-q>jld", "|c\nf\nghi"},
+            {"|abc\ndef\nghi", "<C-v>jjIx<Esc>", "|xabc\nxdef\nxghi"},
+            {"ab|c\nd\nabc", "<C-v>jjI#<Esc>", "ab|#c\nd\nab#c"},
+            {"|abc\na", "<C-v>jlAz<Esc>", "ab|zc\na z"},
+            {"|ab\nabcd\na", "<C-v>jj$Az<Esc>", "ab|z\nabcdz\naz"},
+            {"|abc\nabc", "<C-v>jlcX<Esc>", "|Xc\nXc"},
+            {"|abc\ndef", "<C-v>jlrx", "|xxc\nxxf"},
+            {"|abc\ndef", "<C-v>j~", "|Abc\nDef"},
+            {"|abc\ndef", "<C-v>jlU", "|ABc\nDEf"},
+            {"|abc\ndef", "<C-v>jly$p", "abc|ab\ndefde"},
+            {"|abc\ndef", "<C-v>jlyjjP", "abc\n|abdef\nde"},
+            {"|abc\ndef", "<C-v>j$d", "|\n"},
+            {"|abc\ndef", "<C-v>jlD", "|\n"},
+            {"|abc\ndef", "<C-v>jl<Esc>", "abc\nd|ef"},
+            {"|abc\ndef", "v<C-v>jld", "|c\nf"},
+            {"|abc\ndef", "<C-v>jldu", "|abc\ndef"},
+        };
+        return Stream.of(cases).map(c -> DynamicTest.dynamicTest(c[0].replace("\n", "⏎") + "  " + c[1],
+                () -> assertEquals(c[2], after(c[0], c[1]))));
+    }
+
+    @Test
+    void blockModeShowsItself() {
+        FakeHost host = new FakeHost("|abc\ndef");
+        Vim vim = new Vim(host);
+        press(vim, host, "<C-v>jl");
+        assertEquals(Vim.Mode.VISUAL_BLOCK, vim.mode());
+        press(vim, host, "<Esc>");
+        assertEquals(Vim.Mode.NORMAL, vim.mode());
+    }
+
     @Test
     void talksToTheApp() {
         FakeHost host = new FakeHost("|a\nb");
@@ -231,7 +266,7 @@ class VimTest {
     @Test
     void survivesRandomKeys() {
         String[] keys = ("a b c d e f g h i j k l m n o p r s t u v w x y z A B C D E F G H I J K L M N O P R S T U V W X Y 0 1 2 3 $ ^ _ % { } ( ) [ ] < > "
-                + "' \" ` ~ . , ; / ? : * # & | + - = <Esc> <Esc> <Esc> <CR> <BS> <Del> <Up> <Down> <Left> <Right> <Home> <End> <C-d> <C-u> <C-r> <C-a> <C-x> <C-o> <C-i> <C-w>").split(" ");
+                + "' \" ` ~ . , ; / ? : * # & | + - = <Esc> <Esc> <Esc> <CR> <BS> <Del> <Up> <Down> <Left> <Right> <Home> <End> <C-d> <C-u> <C-r> <C-a> <C-x> <C-o> <C-i> <C-w> <C-v> <C-v> <C-q>").split(" ");
         String[] texts = {"|", "|a", "\n|\n", "|eins zwei\n\n  drei(vier, \"fuenf\") {\n    sechs[7];\n  }\n\nacht\n", "a\n|", "<p><b>|x</b>\n</p>\tende"};
         java.util.Random random = new java.util.Random(2026);
         for (int run = 0; run < 5000; run++) {

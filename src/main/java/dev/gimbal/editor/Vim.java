@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * fuer Makros und das Beenden wichtig ist.
  */
 final class Vim {
-    enum Mode { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, COMMAND }
+    enum Mode { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, VISUAL_BLOCK, COMMAND }
 
     /** Was Vim vom Editor braucht. */
     interface Host {
@@ -70,9 +70,18 @@ final class Vim {
 
         /** Modus, Eingabezeile oder Hinweis haben sich geaendert. */
         void changed();
+
+        /** Blockauswahl anzeigen: je Zeile ein Bereich {von, bis}; leer = keine. */
+        default void showBlock(List<int[]> parts) {}
     }
 
-    private record Register(String text, boolean linewise) {}
+    /** @param block Spalten aus einer Blockauswahl, je Zeile ein Stueck; "p" fuegt sie wieder spaltenweise ein */
+    private record Register(String text, boolean linewise, boolean block) {
+        Register(String text, boolean linewise) {
+            this(text, linewise, false);
+        }
+    }
+
 
     private enum Kind { EXCLUSIVE, INCLUSIVE, LINE }
 
@@ -93,6 +102,10 @@ final class Vim {
 
     private int anchor;
     private int head;
+    /** Blockauswahl bis zum Zeilenende, nach "$". */
+    private boolean toEol;
+    /** Nach "I", "A" oder "c" in einer Blockauswahl: Was in der ersten Zeile getippt wird, kommt beim Verlassen in alle. */
+    private BlockInsert blockInsert;
     private int wantedColumn = -1;
     private int lastCaret = -1;
 
@@ -212,7 +225,8 @@ final class Vim {
         incomplete = false;
         running = List.copyOf(pending);
         runningVisual = visual() ? selectionSize() : null;
-        if (visual()) visualCommand();
+        if (mode == Mode.VISUAL_BLOCK) blockCommand();
+        else if (visual()) visualCommand();
         else normalCommand();
         if (!incomplete) pending.clear();
         if (mode == Mode.NORMAL && !incomplete) {
@@ -229,7 +243,7 @@ final class Vim {
             boolean back = host.caret() == host.selectionStart();
             anchor = back ? host.selectionEnd() - 1 : host.selectionStart();
             head = back ? host.selectionStart() : host.selectionEnd() - 1;
-        } else if (visual() && !selected && !text().isEmpty() && !onEmptySelection()) {
+        } else if (visual() && mode != Mode.VISUAL_BLOCK && !selected && !text().isEmpty() && !onEmptySelection()) {
             mode = Mode.NORMAL;
         }
         if (host.caret() != lastCaret && !visual()) wantedColumn = -1;
@@ -261,7 +275,7 @@ final class Vim {
     }
 
     private boolean visual() {
-        return mode == Mode.VISUAL || mode == Mode.VISUAL_LINE;
+        return mode == Mode.VISUAL || mode == Mode.VISUAL_LINE || mode == Mode.VISUAL_BLOCK;
     }
 
     private void normalCommand() {
@@ -729,6 +743,10 @@ final class Vim {
     private void paste(char name, boolean after, int n, boolean cursorBehind) {
         Register r = register(name);
         if (r == null) return;
+        if (r.block()) {
+            pasteBlock(r, after);
+            return;
+        }
         String t = text();
         int p = host.caret();
         noteChange();
@@ -800,6 +818,13 @@ final class Vim {
             }
             case "v", "V" -> {
                 mode = "v".equals(k) ? Mode.VISUAL : Mode.VISUAL_LINE;
+                anchor = p;
+                head = p;
+                showSelection();
+            }
+            case "<C-v>", "<C-q>" -> {
+                mode = Mode.VISUAL_BLOCK;
+                toEol = false;
                 anchor = p;
                 head = p;
                 showSelection();
@@ -967,6 +992,12 @@ final class Vim {
 
     private void showSelection() {
         String t = text();
+        if (mode == Mode.VISUAL_BLOCK) {
+            host.showBlock(blockParts(t));
+            host.move(VimText.clamp(t, head));
+            return;
+        }
+        host.showBlock(List.of());
         int from = Math.min(anchor, head);
         int to = Math.max(anchor, head);
         if (mode == Mode.VISUAL_LINE) {
@@ -996,6 +1027,8 @@ final class Vim {
     }
 
     private void leaveVisual() {
+        host.showBlock(List.of());
+        toEol = false;
         marks.put('<', position(Math.min(anchor, head)));
         marks.put('>', position(Math.max(anchor, head)));
         mode = Mode.NORMAL;
@@ -1052,6 +1085,11 @@ final class Vim {
     private void visualOnly(String k, int times, int count, char register) {
         Range r = selection();
         switch (k) {
+            case "<C-v>", "<C-q>" -> {
+                mode = Mode.VISUAL_BLOCK;
+                toEol = false;
+                showSelection();
+            }
             case "v", "V" -> {
                 Mode wanted = "v".equals(k) ? Mode.VISUAL : Mode.VISUAL_LINE;
                 if (mode == wanted) {
@@ -1117,6 +1155,229 @@ final class Vim {
         host.move(s.contains("\n") ? start : Math.max(start, start + s.length() - 1));
     }
 
+    // ---------------------------------------------------------------- Blockauswahl (Ctrl+V)
+
+    /** Zeilen top bis bottom (Anfaenge im Text), Spalten left bis right (ausschliesslich). */
+    private record Block(List<Integer> lines, int left, int right) {}
+
+    /** Wohin beim Verlassen des Einfuegens getippter Text kopiert wird. @param pad kurze Zeilen mit Leerzeichen auffuellen ("A") */
+    private record BlockInsert(int firstLine, int lineCount, int column, boolean pad) {}
+
+    private Block block(String t) {
+        int a = VimText.lineStart(t, anchor);
+        int h = VimText.lineStart(t, head);
+        int top = Math.min(a, h);
+        int bottom = Math.max(a, h);
+        List<Integer> lines = new ArrayList<>();
+        for (int s = top; ; s = VimText.lineEnd(t, s) + 1) {
+            lines.add(s);
+            if (s >= bottom || VimText.lineEnd(t, s) >= t.length()) break;
+        }
+        int ca = anchor - a;
+        int ch = head - h;
+        return new Block(lines, Math.min(ca, ch), Math.max(ca, ch) + 1);
+    }
+
+    /** Je Zeile der Bereich {von, bis}; kurze Zeilen bekommen ein leeres Stueck an ihrem Ende. */
+    private List<int[]> blockParts(String t) {
+        Block b = block(t);
+        List<int[]> parts = new ArrayList<>();
+        for (int s : b.lines()) {
+            int end = VimText.lineEnd(t, s);
+            int from = Math.min(s + b.left(), end);
+            int to = toEol ? end : Math.min(s + b.right(), end);
+            parts.add(new int[]{from, Math.max(from, to)});
+        }
+        return parts;
+    }
+
+    /** Ersetzt jedes Stueck des Blocks in einem Schritt, damit "u" alles auf einmal zuruecknimmt. */
+    private void replaceParts(String t, List<int[]> parts, java.util.function.UnaryOperator<String> change) {
+        int start = parts.get(0)[0];
+        int end = parts.get(parts.size() - 1)[1];
+        StringBuilder out = new StringBuilder();
+        int at = start;
+        for (int[] p : parts) {
+            out.append(t, at, p[0]).append(change.apply(t.substring(p[0], p[1])));
+            at = p[1];
+        }
+        out.append(t, at, end);
+        noteChange();
+        host.replace(start, end, out.toString());
+    }
+
+    private void blockYank(String t, List<int[]> parts, char register) {
+        if (register == '_') return;
+        List<String> pieces = new ArrayList<>();
+        for (int[] p : parts) pieces.add(t.substring(p[0], p[1]));
+        Register r = new Register(String.join("\n", pieces), false, true);
+        char name = Character.toLowerCase(register);
+        if (register != 0 && register != '"') registers.put(name, r);
+        if (register == 0) registers.put('0', r);
+        registers.put('"', r);
+        if (register == 0 || register == '+' || register == '*') host.clipboard(r.text());
+        seenClipboard = host.clipboard();
+    }
+
+    private void blockCommand() {
+        count();
+        char register = 0;
+        String k = next();
+        if ("\"".equals(k)) {
+            String r = next();
+            if (incomplete) return;
+            register = r.charAt(0);
+            k = next();
+        }
+        if (incomplete) return;
+        String t = text();
+        List<int[]> parts = blockParts(t);
+        Block b = block(t);
+        int topLeft = parts.get(0)[0];
+        switch (k) {
+            case "<C-v>", "<C-q>" -> leaveVisual();
+            case "v", "V" -> {
+                mode = "v".equals(k) ? Mode.VISUAL : Mode.VISUAL_LINE;
+                toEol = false;
+                showSelection();
+            }
+            case "o" -> {
+                int swap = anchor;
+                anchor = head;
+                head = swap;
+                showSelection();
+            }
+            case "O" -> {
+                // Spalten tauschen: die andere Ecke derselben Zeile
+                int a = VimText.lineStart(t, anchor);
+                int h = VimText.lineStart(t, head);
+                int ca = anchor - a;
+                anchor = Math.min(VimText.lineEnd(t, a), a + head - h);
+                head = Math.min(VimText.lineEnd(t, h), h + ca);
+                showSelection();
+            }
+            case "$" -> {
+                toEol = true;
+                head = Math.max(VimText.lineStart(t, head), VimText.lineEnd(t, head) - 1);
+                showSelection();
+            }
+            case "y", "Y" -> {
+                blockYank(t, parts, register);
+                leaveVisual();
+                host.move(topLeft);
+            }
+            case "d", "x", "<Del>", "X", "D" -> {
+                if ("D".equals(k) || "X".equals(k)) toEol = true;
+                List<int[]> cut = blockParts(t);
+                blockYank(t, cut, register);
+                leaveVisual();
+                replaceParts(t, cut, s -> "");
+                host.move(VimText.clamp(text(), topLeft));
+            }
+            case "c", "s", "C" -> {
+                if ("C".equals(k)) toEol = true;
+                List<int[]> cut = blockParts(t);
+                blockYank(t, cut, register);
+                leaveVisual();
+                replaceParts(t, cut, s -> "");
+                blockInsert = new BlockInsert(b.lines().get(0), b.lines().size(), b.left(), false);
+                startInsert(Math.min(topLeft, text().length()), 1);
+            }
+            case "I", "A" -> {
+                boolean append = "A".equals(k);
+                int column = append ? (toEol ? -1 : b.right()) : b.left();
+                leaveVisual();
+                int first = b.lines().get(0);
+                int lineEnd = VimText.lineEnd(text(), first);
+                int at = column < 0 ? lineEnd : first + column;
+                if (at > lineEnd) {
+                    // Die erste Zeile ist zu kurz: wie Vim mit Leerzeichen auffuellen
+                    noteChange();
+                    host.replace(lineEnd, lineEnd, " ".repeat(at - lineEnd));
+                }
+                blockInsert = new BlockInsert(first, b.lines().size(), column, append);
+                startInsert(at, 1);
+            }
+            case "r" -> {
+                String c = next();
+                if (incomplete || c.length() != 1) return;
+                leaveVisual();
+                replaceParts(t, parts, s -> c.repeat(s.length()));
+                host.move(topLeft);
+            }
+            case "~", "u", "U" -> {
+                leaveVisual();
+                String how = k;
+                replaceParts(t, parts, s -> "~".equals(how) ? toggleCase(s) : "u".equals(how) ? s.toLowerCase(java.util.Locale.ROOT) : s.toUpperCase(java.util.Locale.ROOT));
+                host.move(topLeft);
+            }
+            default -> {
+                Move m = motion(k, 1, false, head, false);
+                if (incomplete) return;
+                if (m != NONE) {
+                    toEol = false;
+                    go(m.to);
+                } else {
+                    shared(k, 1, 0);
+                }
+            }
+        }
+    }
+
+    /** Nach "I", "A" oder "c": Was in der ersten Zeile getippt wurde, kommt in alle anderen Zeilen des Blocks. */
+    private void spreadBlockInsert(BlockInsert b, String typed) {
+        if (typed.isEmpty() || typed.contains("\n") || b.lineCount() < 2) return;
+        String t = text();
+        int first = VimText.lineEnd(t, b.firstLine()) + 1;
+        if (first > t.length()) return;
+        int last = first;
+        for (int i = 2; i < b.lineCount() && VimText.lineEnd(t, last) < t.length(); i++) last = VimText.lineEnd(t, last) + 1;
+        int end = VimText.lineEnd(t, last);
+        StringBuilder out = new StringBuilder();
+        for (int s = first; ; s = VimText.lineEnd(t, s) + 1) {
+            String line = t.substring(s, VimText.lineEnd(t, s));
+            int column = b.column() < 0 ? line.length() : b.column();
+            if (line.length() < column) {
+                if (b.pad()) line = line + " ".repeat(column - line.length());
+                else column = -1; // "I" laesst zu kurze Zeilen aus
+            }
+            out.append(column < 0 ? line : line.substring(0, column) + typed + line.substring(column));
+            if (s >= last) break;
+            out.append('\n');
+        }
+        int keep = host.caret();
+        host.replace(first, end, out.toString());
+        host.move(keep);
+    }
+
+    /** Ein Block aus dem Register: Zeile fuer Zeile an derselben Spalte, fehlende Zeilen kommen dazu. */
+    private void pasteBlock(Register r, boolean after) {
+        String t = text();
+        int p = host.caret();
+        int start = VimText.lineStart(t, p);
+        int column = p - start + (after && VimText.lineEnd(t, p) > p ? 1 : 0);
+        String[] pieces = r.text().split("\n", -1);
+        int width = 0;
+        for (String piece : pieces) width = Math.max(width, piece.length());
+        int s = start;
+        int end = start;
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < pieces.length; i++) {
+            boolean exists = s <= t.length() && (i == 0 || s > end);
+            String line = exists ? t.substring(s, VimText.lineEnd(t, s)) : "";
+            if (line.length() < column) line = line + " ".repeat(column - line.length());
+            String piece = pieces[i];
+            // Kuerzere Stuecke bekommen Leerzeichen, solange rechts davon noch Text steht
+            if (line.length() > column && piece.length() < width) piece = piece + " ".repeat(width - piece.length());
+            out.append(i == 0 ? "" : "\n").append(line, 0, column).append(piece).append(line.substring(column));
+            if (exists) end = VimText.lineEnd(t, s);
+            s = exists && VimText.lineEnd(t, s) < t.length() ? VimText.lineEnd(t, s) + 1 : t.length() + 1;
+        }
+        noteChange();
+        host.replace(start, Math.min(end, t.length()), out.toString());
+        host.move(start + column);
+    }
+
     // ---------------------------------------------------------------- Einfuegen, Punkt, Rueckgaengig
 
     private void startInsert(int at, int n) {
@@ -1165,7 +1426,11 @@ final class Vim {
 
     private void insertKey(String k) {
         if ("<Esc>".equals(k) || "<C-[>".equals(k)) {
+            BlockInsert b = blockInsert;
+            blockInsert = null;
+            String typed = b == null ? "" : inserted(insertBefore, text(), insertAt);
             finishInsert();
+            if (b != null) spreadBlockInsert(b, typed);
         } else if (mode == Mode.REPLACE && k.length() == 1) {
             int p = host.caret();
             host.replace(p, Math.min(VimText.lineEnd(text(), p), p + 1), k);

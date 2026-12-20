@@ -482,7 +482,7 @@ public final class MainWindow extends StackPane implements Workspace {
             List<GimbalTab> own = tabs.stream().filter(t -> space.equals(spaces.of(t))).toList();
             return new SpaceRail.State(own.size(), own.stream().anyMatch(t -> t.busyProperty().get()),
                     own.stream().anyMatch(t -> t.modifiedProperty().get()), spaceGit.of(space).orElse(null),
-                    failedRuns.containsKey(space) ? failedRuns.get(space).command : "");
+                    failedRuns.containsKey(space) ? failedRuns.get(space).command : "", spaceGit.repos(space));
         });
     }
 
@@ -572,6 +572,7 @@ public final class MainWindow extends StackPane implements Workspace {
         add("companion.settings", "Companion: settings", "fth-sliders", "", () -> openSettings("Companion"));
         add("explorer.toggle", "Toggle explorer", "fth-sidebar", "Ctrl+Shift+E", () -> showLeft(Left.EXPLORER, true));
         add("git.panel", "Toggle Git panel", "fth-git-branch", "Ctrl+Shift+G", this::toggleGit);
+        add("git.resolve", "Git: resolve conflicts in this file", "fth-git-merge", "", this::resolveConflicts);
         add("git.branch", "Git: switch branch", "fth-git-merge", "Ctrl+Shift+B", () -> {
             if (app.git.status() == null) toast("This is not a Git repository.", Tone.INFO);
             else openPalette("Choose branch", quickOpen.branches(app.git.status()));
@@ -589,6 +590,7 @@ public final class MainWindow extends StackPane implements Workspace {
         add("group.close", "Project group: close", "fth-x-square", "", () -> groupCommands.close());
         add("group.edit", "Project group: edit file", "fth-edit-3", "", () -> groupCommands.editFile());
         add("group.runAll", "Project group: run all", "fth-play-circle", "", () -> groupCommands.runAll());
+        add("group.pullAll", "Project group: pull all repositories", "fth-download", "", () -> groupCommands.pullAll());
         add("run.run", "Run: start project", "fth-play", "Shift+F10", () -> runner.run(Kind.RUN));
         add("run.build", "Run: build project", "fth-package", "Ctrl+F9", () -> runner.run(Kind.BUILD));
         add("run.test", "Run: test project", "fth-check-circle", "Ctrl+Shift+F10", () -> runner.run(Kind.TEST));
@@ -1309,6 +1311,22 @@ public final class MainWindow extends StackPane implements Workspace {
     public void refreshShown() {
         app.groups.reloadChanged();
         for (GimbalTab t : shown) if (t != null) t.reloadIfChanged();
+    }
+
+    /** Die Datei im Editor hat Konfliktmarken: die Ansicht zum Aufloesen oeffnen. */
+    private void resolveConflicts() {
+        if (!(active.get() instanceof EditorTab e)) {
+            toast("Open a file with merge conflicts first, or click it in the Git panel.", Tone.INFO);
+            return;
+        }
+        Path file = e.file();
+        if (!dev.gimbal.git.Conflicts.hasConflicts(e.text().orElse(""))) {
+            toast(Texts.name(file) + " has no merge conflicts.", Tone.INFO);
+            return;
+        }
+        if (e.modifiedProperty().get() && !e.save()) return;
+        Path root = dev.gimbal.git.GitService.findRoot(file.getParent()).orElse(file.getParent());
+        openTab(new dev.gimbal.git.ConflictTab(app, root, file));
     }
 
     /** Gruppen geoeffnet oder geschlossen: Tabs, Kacheln und Explorer neu ordnen. */

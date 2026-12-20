@@ -29,7 +29,11 @@ final class SpaceRail extends VBox {
      * @param git    null = kein Repository oder noch nicht bekannt
      * @param failed Befehl des letzten Laufs, wenn er fehlschlug; sonst leer
      */
-    record State(int tabs, boolean running, boolean unsaved, GitStatus git, String failed) {}
+    record State(int tabs, boolean running, boolean unsaved, GitStatus git, String failed, List<GitStatus> repos) {
+        State(int tabs, boolean running, boolean unsaved, GitStatus git, String failed) {
+            this(tabs, running, unsaved, git, failed, List.of());
+        }
+    }
 
     private final VBox tiles = new VBox(6);
     private final Consumer<Path> onSelect;
@@ -72,6 +76,22 @@ final class SpaceRail extends VBox {
         return text.toString();
     }
 
+    /** Unter der Kachel einer Gruppe: der gemeinsame Branch, sonst wie viele Repositorys es sind. */
+    static String groupLabel(List<GitStatus> repos) {
+        String first = repos.get(0).branch();
+        return repos.stream().allMatch(r -> r.branch().equals(first)) ? shortBranch(first) : repos.size() + " repos";
+    }
+
+    /** Je Repository eine Zeile, etwa "frontend: Branch main · clean". */
+    static String describeAll(List<GitStatus> repos) {
+        StringBuilder text = new StringBuilder();
+        for (GitStatus r : repos) {
+            if (!text.isEmpty()) text.append("\n");
+            text.append(Texts.name(r.root())).append(": ").append(describe(r));
+        }
+        return text.toString();
+    }
+
     private Node tile(Path space, boolean active, String color, State s) {
         boolean home = Spaces.HOME.equals(space);
         Node face;
@@ -108,7 +128,8 @@ final class SpaceRail extends VBox {
         StackPane row = new StackPane(box, marker);
         StackPane.setAlignment(marker, Pos.CENTER_LEFT);
         if (s.git() != null) {
-            Label branch = Ui.label(shortBranch(s.git().branch()), "space-branch");
+            boolean group = s.repos().size() > 1;
+            Label branch = Ui.label(group ? groupLabel(s.repos()) : shortBranch(s.git().branch()), "space-branch");
             branch.setEllipsisString("…");
             StackPane.setAlignment(box, Pos.TOP_CENTER);
             StackPane.setAlignment(branch, Pos.BOTTOM_CENTER);
@@ -121,7 +142,7 @@ final class SpaceRail extends VBox {
         String tip = home ? "Home: everything outside a project" : Spaces.name(space) + "\n" + space;
         javafx.scene.control.Tooltip.install(row, Ui.tooltip(tip + "\n" + s.tabs() + (s.tabs() == 1 ? " tab" : " tabs")
                 + (s.running() ? " · a command is running" : "") + (s.unsaved() ? " · unsaved changes" : "")
-                + (s.git() == null ? "" : "\n" + describe(s.git()))
+                + (s.git() == null ? "" : "\n" + (s.repos().size() > 1 ? describeAll(s.repos()) : describe(s.git())))
                 + (s.failed().isEmpty() ? "" : "\nLast run failed: " + Texts.shorten(s.failed(), 60))));
         row.setAccessibleText(Spaces.name(space) + (s.failed().isEmpty() ? "" : ", last run failed"));
         row.setOnMouseClicked(e -> {

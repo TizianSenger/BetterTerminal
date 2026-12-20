@@ -40,6 +40,22 @@ Der Prompt zeigt den Stand, als er gezeichnet wurde. `Enter` aktualisiert ihn.
 - Der Branch-Name öffnet die Liste zum Wechseln und Anlegen. Schneller geht `Ctrl+Shift+B`.
 - Unten steht der Verlauf. Noch nicht hochgeladene Commits sind mit „local only“ markiert.
 
+## Merge-Konflikte
+
+Nach einem `git merge` oder `git pull` mit Konflikten stehen die Dateien im Git-Panel unter **Conflicts**. Ein Klick öffnet die Ansicht zum Auflösen:
+
+- Je Konflikt stehen beide Seiten nebeneinander, **Ours** (dein Branch) und **Theirs** (was hereinkommt), mit ein paar Zeilen davor und danach.
+- **Take ours**, **Take theirs**, **Take both** oder **Both, theirs first** übernimmt die Seite. Mit der Einstellung `merge.conflictStyle=diff3` gibt es auch **Take base**. **Change** nimmt die Wahl zurück.
+- Unten: **Take all ours** oder **Take all theirs** für alle offenen Konflikte.
+- **Save and mark resolved** speichert und meldet die Datei Git als gelöst (`git add`). Ist noch etwas offen, speichert der Knopf nur; die offenen Konflikte behalten ihre Marken.
+- **Open in editor**, wenn du lieber von Hand mischst. Liegt eine Datei mit Konflikten schon im Editor, öffnet **Git: resolve conflicts in this file** die Ansicht.
+
+Den Merge abschließen (`git commit`) oder abbrechen (`git merge --abort`) tust du danach wie gewohnt im Panel oder Terminal.
+
+## Ohne Git
+
+Ist Git auf dem Rechner nicht zu finden, sagt das Git-Panel das, statt jeden Ordner als „kein Repository“ zu zeigen. Unter Windows installiert **Install in terminal** Git mit winget, auf dem Mac mit `xcode-select --install`; unter Linux nennt Gimbal das Paket.
+
 ## Automatischer Abruf
 
 Alle fünf Minuten holt Gimbal mit `git fetch` den Stand vom Server, damit du von neuen Commits erfährst. Deine Dateien ändert das nicht. Ausgelassen werden Repositorys, deren eigene Einstellungen in `.git/config` beim Abrufen Programme starten könnten, etwa `core.sshCommand` oder ein eigener `credential.helper`. Dort holst du den Stand über den Knopf im Git-Panel. Abschaltbar unter **Settings → Git**.
@@ -54,7 +70,7 @@ Die Liste vertrauter Ordner ist dieselbe wie für die Sprachserver. Zurücksetze
 
 ## Was es nicht gibt
 
-Merge-Konflikte löst du im Editor von Hand. Für Rebase und Ähnliches nimmst du das Terminal.
+Für Rebase, Cherry-Pick und Ähnliches nimmst du das Terminal.
 
 ## Wenn der Pfad zu lang ist
 

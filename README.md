@@ -17,7 +17,7 @@ Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in e
 - **Einzelne Tests** per Klick neben dem Test starten (JUnit, pytest, unittest, Go, Vitest, Jest, node:test)
 - **Companion**: ein Roboter auf dem Desktop, der bei Builds schraubt, bei Fehlern erschrickt und bei Musik Kopfhörer aufsetzt
 - **Eigene Tastenkürzel** für jeden Befehl
-- **Git**: stagen, committen, verwerfen, Stash, pushen, Branches, Diffs
+- **Git**: stagen, committen, verwerfen, Stash, pushen, Branches, Diffs, Merge-Konflikte per Klick auflösen
 - **Ansehen**: Markdown, PDF, Bilder (auch SVG), Video; erzeugte Berichte laden von selbst neu
 - **Startseite** mit deinen Projekten und Widgets, die du selbst anordnest
 - **Nichts passiert heimlich**: Die Leiste unten zeigt leise, was Gimbal von sich aus tut, etwa eine Datei neu laden oder einen Sprachserver neu starten

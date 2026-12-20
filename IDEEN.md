@@ -8,7 +8,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 
 - **17.12.:** Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil, Vim-Modus, Debugger für Java, alle Ideen für Terminal und Editor.
 - **18.12.:** Projekten vertrauen, auch für Git; einzelne Tests aus dem Editor starten; Debugger für Python, JavaScript, TypeScript und Go.
-- **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys.
+- **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys; danach Merge-Konflikte auflösen, Blockauswahl im Vim-Modus (`Ctrl+V`), Git-Stand aller Repositorys einer Gruppe auf der Kachel, alle auf einmal pullen und ein Hinweis, wenn Git fehlt.
 
 ## Meine Empfehlungen
 
@@ -37,20 +37,18 @@ In dieser Reihenfolge würde ich weitermachen:
 | Git-Infos im Prompt von WSL | mittel | Blöcke gibt es dort, die Angaben hinter dem Pfad noch nicht |
 | Blöcke auch für zsh und fish | klein | In WSL und Linux meldet sich bisher nur Bash |
 
-## Editor
+## Medien
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Vim: Blockauswahl mit `Ctrl+V` | mittel | Der Editor kann bisher nur einen zusammenhängenden Bereich markieren |
+| **Bilder, Videos und Audio bearbeiten** | groß | Ausgearbeitet in [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md), wartet auf deine Freigabe |
 
-## Projekte und Git
+## Git
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Projektgruppen: Git-Stand aller Repositorys auf der Kachel | klein | Heute zeigt sie den Branch des ersten Ordners, die anderen stehen im Git-Panel |
-| Projektgruppen: alle Repositorys auf einmal pullen | klein | Bei Frontend und Backend praktisch vor dem Start |
-| Merge-Konflikte lösen | groß | Gimbal zeigt sie an, auflösen muss man sie von Hand |
-| Hinweis, wenn Git fehlt | klein | Heute sieht ein Rechner ohne Git aus wie ein Ordner ohne Repository |
+| Konflikte direkt im Editor markieren | klein | Heute öffnet ein Befehl die Ansicht zum Auflösen; ein Hinweis beim Öffnen der Datei wäre bequemer |
+| Rebase und Cherry-Pick im Git-Panel | mittel | Heute nur im Terminal |
 
 ## Weitergeben
 

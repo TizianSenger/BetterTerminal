@@ -160,6 +160,10 @@ public final class GitPanel extends BorderPane {
                 lists.getChildren().add(trustNotice(untrusted));
                 return;
             }
+            if (!GitService.installed()) {
+                lists.getChildren().add(gitMissing());
+                return;
+            }
             Label title = Ui.label("No repository here", "empty-title");
             Label text = Ui.label("Create one to see changes, commit and compare versions. Your files stay as they are.", "muted", "wrap");
             lists.getChildren().add(new VBox(10, title, text,
@@ -202,6 +206,24 @@ public final class GitPanel extends BorderPane {
         }, t -> app.workspace().toast(Texts.message(t), Tone.ERROR));
     }
 
+    /** Ohne Git auf dem Rechner: sagen, was fehlt, statt so zu tun, als gaebe es hier kein Repository. */
+    private Node gitMissing() {
+        Label title = Ui.label("Git is not installed", "empty-title");
+        Label text = Ui.label("Gimbal uses the Git on your computer for changes, commits and branches. After installing it, restart Gimbal.", "muted", "wrap");
+        VBox box = new VBox(10, title, text);
+        String install = GitService.installCommand();
+        if (install.isEmpty()) {
+            box.getChildren().add(Ui.label("Install the package \u201cgit\u201d with your package manager, for example: sudo apt install git", "muted", "wrap"));
+        } else {
+            box.getChildren().add(Ui.button("Install in terminal", "fth-download", () -> {
+                if (app.workspace().confirm("Install Git", "This runs: " + install, "Install")) {
+                    app.workspace().runInTerminal(Path.of(System.getProperty("user.home")), shell -> install);
+                }
+            }, "primary"));
+        }
+        return box;
+    }
+
     /** Liegt das Repository in einer Projektgruppe, stehen oben alle ihre Ordner; ein Klick zeigt deren Stand. */
     private void showRepos(GitStatus s) {
         Optional<ProjectGroup> group = s == null ? Optional.empty() : ProjectGroups.containing(s.root());
@@ -219,6 +241,9 @@ public final class GitPanel extends BorderPane {
             b.setOnAction(e -> app.git.setDirectory(folder));
             repos.getChildren().add(b);
         }
+        Button pullAll = Ui.iconButton("fth-download", "Pull all repositories of " + group.get().name(), () -> app.commands.run("group.pullAll"));
+        pullAll.getStyleClass().add("git-pull-all");
+        repos.getChildren().addAll(Ui.spacer(), pullAll);
     }
 
     private void updateCommitButton() {
@@ -317,6 +342,11 @@ public final class GitPanel extends BorderPane {
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("file-row");
         row.setOnMouseClicked(e -> {
+            // Ein Konflikt oeffnet die Ansicht zum Aufloesen statt des Unterschieds
+            if (c.kind() == GitStatus.Kind.CONFLICT && !staged) {
+                app.workspace().openTab(new ConflictTab(app, root, root.resolve(c.path())));
+                return;
+            }
             if (e.getClickCount() == 2) app.workspace().openFile(root.resolve(c.path()));
             else app.workspace().openTab(new DiffTab(app, name.getText() + (staged ? " (staged)" : " (diff)"),
                     root + ":" + c.path() + ":" + staged, root, () -> GitService.diff(root, c, staged)));

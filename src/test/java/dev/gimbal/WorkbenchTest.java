@@ -652,6 +652,55 @@ class WorkbenchTest {
         }
     }
 
+    private static void git(Path in, String... args) throws Exception {
+        java.util.List<String> c = new java.util.ArrayList<>(java.util.List.of("git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"));
+        c.addAll(java.util.List.of(args));
+        Process p = new ProcessBuilder(c).directory(in.toFile()).redirectErrorStream(true).start();
+        p.getInputStream().readAllBytes();
+        p.waitFor();
+    }
+
+    @Test
+    void mergeConflictsAreResolvedInTheirOwnView() throws Exception {
+        Path repo = Files.createDirectories(dir.toRealPath().resolve("konflikt"));
+        Path f = repo.resolve("farbe.txt");
+        git(repo, "init", "-q");
+        Files.writeString(f, "kopf\nrot\nende\n");
+        git(repo, "add", ".");
+        git(repo, "commit", "-q", "-m", "start");
+        git(repo, "checkout", "-q", "-b", "feature");
+        Files.writeString(f, "kopf\nblau\nende\n");
+        git(repo, "commit", "-q", "-am", "blau");
+        git(repo, "checkout", "-q", "main");
+        Files.writeString(f, "kopf\ngruen\nende\n");
+        git(repo, "commit", "-q", "-am", "gruen");
+        git(repo, "merge", "feature"); // endet mit einem Konflikt
+        assertTrue(Files.readString(f).contains("<<<<<<<"), "Konflikt angelegt");
+
+        Fx.run(() -> {
+            window.navigateTo(repo);
+            if (window.lookup(".git-panel") == null || !window.lookup(".git-panel").isVisible()) app.commands.run("git.panel");
+        });
+        Fx.await("Konflikt im Git-Panel", 20, () -> app.git.status() != null && app.git.status().conflicts().size() == 1
+                && window.lookupAll(".file-row").stream().anyMatch(n -> TestApp.text(n).contains("farbe.txt")));
+        Fx.run(() -> {
+            javafx.scene.Node row = window.lookupAll(".file-row").stream().filter(n -> TestApp.text(n).contains("farbe.txt")).findFirst().orElseThrow();
+            TestApp.mouse(row, javafx.scene.input.MouseEvent.MOUSE_CLICKED, 0, 0);
+        });
+        Fx.await("Konfliktansicht", 10, () -> active() instanceof dev.gimbal.git.ConflictTab c && c.open() == 1);
+        Fx.run(() -> {
+            assertTrue(TestApp.text(active().content()).contains("gruen") && TestApp.text(active().content()).contains("blau"), "beide Seiten zu sehen");
+            ((dev.gimbal.git.ConflictTab) active()).resolve(0, dev.gimbal.git.Conflicts.Choice.THEIRS);
+            javafx.scene.control.Button save = (javafx.scene.control.Button) active().content().lookupAll(".button").stream()
+                    .filter(b -> b instanceof javafx.scene.control.Button x && "Save and mark resolved".equals(x.getText())).findFirst().orElseThrow();
+            save.fire();
+        });
+        Fx.await("geloest", 20, () -> app.git.status() != null && app.git.status().conflicts().isEmpty() && !(active() instanceof dev.gimbal.git.ConflictTab));
+        assertEquals("kopf\nblau\nende\n", Files.readString(f).replace("\r\n", "\n"));
+        Fx.run(() -> app.commands.run("git.panel"));
+    }
+
     @Test
     void explorerCreatesRenamesAndNavigates() throws Exception {
         Path folder = Files.createDirectories(dir.toRealPath().resolve("explorer"));

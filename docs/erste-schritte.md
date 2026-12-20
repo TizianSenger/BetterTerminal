@@ -56,7 +56,8 @@ Danach gilt:
 - **Search in project** (`Ctrl+Shift+F`) sucht in beiden, die Treffer stehen mit `frontend/…` oder `backend/…` da.
 - **Project group: run all** oder im Menü des Projekts oben rechts **Run all of Shop** startet jeden Teil in seinem eigenen Terminal, etwa `npm run dev` und `mvn spring-boot:run`. **Stop** hält alle an.
 - Das Git-Panel zeigt oben je Repository einen Knopf. Jedes Repository behält seinen Branch, seine Commits und seinen Sprachserver.
-- Die Kachel zeigt den Branch des ersten Ordners.
+- Die Kachel zeigt den gemeinsamen Branch, sonst „2 repos“; die Maus darauf zeigt jedes Repository mit Branch und Änderungen.
+- **Project group: pull all repositories** oder der Pfeil in der Repo-Zeile des Git-Panels holt in allen Repositorys die neuen Commits. Schlägt eines fehl, laufen die anderen trotzdem.
 
 Ein Klick auf eine Datei `*.gimbal.json` im Explorer öffnet die Gruppe. Weitere Befehle: **Project group: open …**, **add folder …**, **edit file** (ändert man die Datei, liest Gimbal sie von selbst neu), **close** (die Ordner sind dann wieder einzelne Projekte, die Datei bleibt). Offene Gruppen sind nach einem Neustart wieder da.
 

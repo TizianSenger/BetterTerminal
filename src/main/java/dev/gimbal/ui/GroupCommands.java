@@ -168,6 +168,46 @@ final class GroupCommands {
                 () -> app.workspace().toast("You are not in a project group. Create one with “Project group: create”.", Tone.INFO));
     }
 
+    /** Holt in jedem Repository der Gruppe die neuen Commits, etwa vor dem Start von Frontend und Backend. */
+    void pullAll() {
+        Optional<ProjectGroup> g = current();
+        if (g.isEmpty()) {
+            app.workspace().toast("You are not in a project group.", Tone.INFO);
+            return;
+        }
+        if (!app.workspace().saveAll()) return;
+        dev.gimbal.core.Activity.Task task = app.activity.start("Pulling all of " + g.get().name() + " …");
+        dev.gimbal.core.Async.run(() -> pull(g.get().folders()), result -> {
+            app.git.refresh();
+            if (result.failed().isEmpty()) {
+                task.done(result.pulled().isEmpty() ? "Nothing to pull in " + g.get().name() + ": no repository has a remote"
+                        : "Pulled " + String.join(", ", result.pulled()));
+            } else {
+                task.failed("Pull failed in " + String.join(", ", result.failed().keySet()));
+                result.failed().forEach((name, why) -> app.workspace().toast("Pull in " + name + " failed: " + why, Tone.ERROR));
+            }
+        }, t -> task.failed("Pull failed: " + Texts.message(t)));
+    }
+
+    record PullResult(List<String> pulled, java.util.Map<String, String> failed) {}
+
+    /** Blockiert. Repositorys ohne Remote werden uebersprungen, ein Fehler haelt die anderen nicht auf. */
+    static PullResult pull(List<Path> folders) {
+        List<String> pulled = new ArrayList<>();
+        java.util.Map<String, String> failed = new java.util.LinkedHashMap<>();
+        for (Path folder : folders) {
+            Optional<Path> root = dev.gimbal.git.GitService.findRoot(folder);
+            if (root.isEmpty() || !dev.gimbal.git.GitService.hasRemote(root.get())) continue;
+            try {
+                dev.gimbal.git.GitService.pull(root.get());
+                pulled.add(Texts.name(folder));
+            } catch (IOException e) {
+                failed.put(Texts.name(folder), Texts.shorten(Texts.message(e).lines().findFirst().orElse(""), 120));
+            }
+        }
+        return new PullResult(pulled, failed);
+    }
+
     /** Fuer den Explorer: Die Datei einer Gruppe oeffnet die Gruppe, nicht den Text. */
     static boolean opensAsGroup(Path file) {
         return ProjectGroup.isGroupFile(file) && Files.isRegularFile(file);

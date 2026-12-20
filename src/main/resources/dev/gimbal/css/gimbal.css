@@ -585,3 +585,18 @@
 .git-repos .git-repo { -fx-padding: 2 8 2 8; -fx-font-size: 12px; -fx-text-fill: -gimbal-muted; -fx-background-radius: 4; }
 .git-repos .git-repo:hover { -fx-text-fill: -gimbal-text; -fx-background-color: -gimbal-raised; }
 .git-repos .git-repo.current { -fx-text-fill: -gimbal-text; -fx-background-color: -gimbal-raised; }
+.code-area .vim-column { -fx-fill: -gimbal-selection; -fx-highlight-fill: -gimbal-selection; }
+
+/* Merge-Konflikte aufloesen: je Konflikt eine Karte, beide Seiten nebeneinander */
+.conflict-cards { -fx-padding: 16 20 16 20; }
+.conflict-scroll { -fx-background-color: transparent; }
+.conflict-card { -fx-background-color: -gimbal-surface; -fx-background-radius: 6; -fx-border-color: -gimbal-danger; -fx-border-width: 0 0 0 3; -fx-padding: 12; }
+.conflict-card.resolved { -fx-border-color: -gimbal-success; }
+.conflict-title { -fx-font-weight: bold; }
+.conflict-side-title { -fx-font-size: 11px; -fx-text-fill: -gimbal-muted; }
+.conflict-code { -fx-font-family: "Cascadia Mono"; -fx-font-size: 12px; -fx-padding: 6 8 6 8; -fx-background-radius: 4; -fx-text-fill: -gimbal-text; -fx-background-color: -gimbal-raised; }
+.conflict-code.conflict-context { -fx-text-fill: -gimbal-muted; -fx-background-color: transparent; -fx-padding: 0 8 0 8; }
+.conflict-code.conflict-ours { -fx-border-color: -gimbal-info; -fx-border-width: 0 0 0 2; }
+.conflict-code.conflict-theirs { -fx-border-color: -gimbal-warning; -fx-border-width: 0 0 0 2; }
+.conflict-code.conflict-result { -fx-border-color: -gimbal-success; -fx-border-width: 0 0 0 2; }
+.conflict-bar { -fx-padding: 8 16 8 16; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-background-color: -gimbal-surface; }

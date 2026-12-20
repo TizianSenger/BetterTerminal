@@ -27,6 +27,19 @@ import java.util.function.Predicate;
  * Anmeldedaten und Hooks des Nutzers. Alle Methoden blockieren, also nie auf dem JavaFX-Thread aufrufen.
  */
 public final class GitService {
+    /** Ist Git auf diesem Rechner zu finden? Ohne Git sieht jeder Ordner aus wie einer ohne Repository. */
+    public static boolean installed() {
+        String exe = dev.gimbal.terminal.ShellRegistry.isWindows() ? "git.exe" : "git";
+        return dev.gimbal.terminal.ShellRegistry.findOnPath(exe).isPresent();
+    }
+
+    /** Befehl, der Git installiert; leer, wenn Gimbal keinen kennt. */
+    public static String installCommand() {
+        if (dev.gimbal.terminal.ShellRegistry.isWindows()) return "winget install --id Git.Git -e";
+        if (System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).startsWith("mac")) return "xcode-select --install";
+        return "";
+    }
+
     private static final int LOCAL_TIMEOUT = 30;
     private static final int NETWORK_TIMEOUT = 180;
 
