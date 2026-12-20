@@ -1,6 +1,6 @@
 # Konzept: Bilder, Videos und Audio bearbeiten
 
-Stand 20.12.2026. Entwurf zum Freigeben, noch nichts davon ist gebaut. Am Ende stehen die Punkte, die du entscheiden musst.
+Stand 21.12.2026. **Freigegeben** mit den Entscheidungen ganz unten; gebaut wird in der Reihenfolge Bilder, Video, Audio.
 
 ## Worum es geht
 
@@ -15,7 +15,7 @@ Gimbal zeigt Bilder, PDFs, Videos und Audio schon an. Bearbeiten kann man sie bi
 
 ## Grundsätze für alle drei
 
-1. **Das Original bleibt.** Gespeichert wird ab Werk als Kopie, etwa `aufnahme-bearbeitet.mp4`. Wer das Original überschreiben will, wird gefragt; der alte Stand landet im Papierkorb, wie beim Verwerfen im Git-Panel.
+1. **Speichern fragt nach.** **Save** überschreibt das Original erst nach einer Rückfrage; der alte Stand landet zur Sicherheit im Papierkorb. **Save as** legt eine Kopie an, etwa `aufnahme-bearbeitet.mp4`.
 2. **Rückgängig ohne Grenze.** Bis zum Speichern ist jede Änderung nur eine Liste von Schritten. `Ctrl+Z` und `Ctrl+Y` gehen beliebig weit zurück, und die Vorschau zeigt immer das Ergebnis.
 3. **Offen, was passiert.** Längeres wie Export oder Komprimieren läuft im Hintergrund und steht mit Fortschritt in der Leiste unten (die Aktivitätsanzeige gibt es schon). Bei Video und Audio zeigt **Show command** den genauen FFmpeg-Befehl zum Kopieren. Das passt zu „nichts passiert heimlich“, und man lernt nebenbei FFmpeg.
 4. **Gleiche Bedienung wie jetzt:** Die Werkzeuge stehen in der Leiste unten am Betrachter, wie heute Zoom und Drehen. Kein neues Fenster, keine Seitenleisten voller Symbole. Mit **Edit** wechselt der Betrachter in den Bearbeiten-Modus.
@@ -111,7 +111,15 @@ Jede Stufe ist für sich nutzbar und kommt mit Tests:
 
 Danach kommen Doku und ein Eintrag in UMBAU.
 
-## Was du entscheiden musst
+## Entscheidungen vom 21.12.2026
+
+1. **FFmpeg wird mitgeliefert** (LGPL-Version).
+2. **Save** überschreibt das Original nach einer Rückfrage, **Save as** legt eine Kopie an.
+3. Reihenfolge ist egal; ich fange mit Bildern an, weil sie nichts Neues brauchen.
+4. **Keine Wiederherstellung:** Was nicht gespeichert ist, ist weg. Beim Schließen mit ungespeicherten Änderungen fragt Gimbal nach.
+5. Etwas professioneller als zuerst gedacht: kein Photoshop, aber gut genug für alles, was man „schnell mal“ machen will.
+
+## Ursprüngliche Fragen
 
 1. **Woher kommt FFmpeg?**
    - **a) Mitliefern** (mein Vorschlag): rund 80 MB mehr im Paket. Läuft sofort, auch offline und vom USB-Stick. Ich nehme eine LGPL-Version, die man frei weitergeben darf. H.264 kodiert sie über den Encoder des Systems (Windows Media Foundation, macOS VideoToolbox) oder über OpenH264 von Cisco.
@@ -122,3 +130,43 @@ Danach kommen Doku und ein Eintrag in UMBAU.
 4. **Bearbeitungen merken:** Soll Gimbal eine angefangene Bearbeitung nach einem Neustart wiederherstellen, etwa als Datei `.gimbal-edit.json` neben dem Video? Mein Vorschlag: zunächst nein. Bis zum Speichern hält Gimbal die Schritte im Speicher und warnt beim Schließen, wie bei ungespeichertem Text.
 
 Wenn du die vier Punkte beantwortest oder sagst „wie vorgeschlagen“, fange ich mit Stufe 1 an.
+
+## Stand der Umsetzung und nächste Schritte (21.12.2026)
+
+So halten wir es fest, damit es morgen nahtlos weitergeht.
+
+**Aus dem Gespräch vom 21.12.:** Das Konzept ist freigegeben. Du wünschst dir die Bearbeitung „etwas professioneller“: kein Photoshop, aber gut genug für alles, was man schnell machen will. Deine Antworten auf die vier Fragen stehen oben unter „Entscheidungen“: FFmpeg mitliefern, **Save** überschreibt nach Rückfrage, Reihenfolge egal, keine Wiederherstellung ungespeicherter Bearbeitungen.
+
+**Fertig und getestet:**
+
+- `media/ImageOps`: alle Bildfunktionen ohne Oberfläche, mit `ImageOpsTest`:
+  - zuschneiden, drehen, spiegeln, Größe ändern
+  - Helligkeit, Kontrast, Sättigung, Belichtung, Farbtemperatur, Graustufen, Sepia, Invertieren, Schärfen
+  - schwärzen, verpixeln, weichzeichnen
+  - Pfeil, Linie, Rahmen, Ellipse, Textmarker, Stift, Text, nummerierte Schritte
+  - Rahmen mit Hintergrund, runden Ecken und Schatten für Screenshots
+  - Farbwert an einer Stelle
+- Beim Testen gefunden und behoben: Verpixeln und Weichzeichnen ließen bei durchsichtigen Bildern das Original durchschimmern.
+- Neues Paket `media`. Laut `ArchitectureTest` darf es nur `core`, `ext`, `files` und `ui` benutzen, und `viewer` darf `media` benutzen. Der Test prüft jetzt auch voll ausgeschriebene Klassennamen, nicht nur Imports.
+- Dabei aufgeräumt: `viewer/ImageTab` griff über einen solchen Namen auf den Editor zu. Jetzt geht das über `Workspace.openAsText`.
+
+**Als Nächstes, in dieser Reihenfolge:**
+
+1. **`media/ImageEdit`:** das Modell. Ein Originalbild, eine Liste von Schritten mit Undo und Redo, das Ergebnis im Hintergrund berechnet (das Bild vor dem letzten Schritt zwischengespeichert, damit Regler flüssig bleiben).
+   - **Speichern:** PNG, JPEG mit Qualität oder BMP über ImageIO.
+   - **Save** fragt „Overwrite …? The original is replaced“ und legt den alten Stand in den Papierkorb (`core/Trash`).
+   - **Save as** legt eine Kopie an. WebP und SVG lassen sich nur lesen, dort geht nur **Save as** PNG.
+2. **`media/ImageEditor`:** die Oberfläche. Im Bildbetrachter wechselt **Edit** in den Bearbeiten-Modus.
+   - **Leiste unten:**
+     - Form: Zuschneiden mit Seitenverhältnissen, Drehen, Spiegeln, Größe
+     - **Adjust:** Regler in einem schmalen Feld rechts
+     - Markieren und Schwärzen
+     - Farbe und Strichstärke
+     - Undo und Redo, **Compare** (gedrückt halten zeigt das Original), Cancel, Save, Save as
+   - **Tasten:** `Ctrl+Z` und `Ctrl+Y`, `Enter` übernimmt den Zuschnitt, `Esc` bricht das Werkzeug ab, `Ctrl+S` speichert, `Ctrl+Shift+S` speichert als Kopie.
+   - Beim Schließen mit ungespeicherten Änderungen fragt Gimbal nach (`Dialogs.askSave`).
+   - Pipette: Klick kopiert `#RRGGBB`.
+   - Bild aus der Zwischenablage als neue Datei.
+3. **Symbolgrößen:** ICO und PNG in mehreren Größen.
+4. **FFmpeg:** eine LGPL-Version für Windows, Linux und Mac mit Prüfsumme in `scripts/servers/` aufnehmen, ins Paket legen (wie netcoredbg) und über `Bundle.resolve` oder den PATH finden. Dann der Videoeditor nach dem Abschnitt „Videos“ oben, danach Audio.
+5. Doku in `docs/dateien.md`, Eintrag in UMBAU, Tests für die Oberfläche.

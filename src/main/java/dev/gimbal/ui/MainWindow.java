@@ -1568,6 +1568,11 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     @Override
+    public void openAsText(Path file) {
+        openTab(new EditorTab(app, file));
+    }
+
+    @Override
     public Optional<String> promptSecret(String title, String message) {
         return Dialogs.promptSecret(getScene(), title, message);
     }

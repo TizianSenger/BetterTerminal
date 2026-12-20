@@ -157,7 +157,7 @@ public final class ImageTab extends FileTab {
         Path f = file();
         if (!"svg".equals(FileTypes.extension(f))) return;
         app.workspace().closeTab(this);
-        app.workspace().openTab(new dev.gimbal.editor.EditorTab(app, f));
+        app.workspace().openAsText(f);
     }
 
     private void keepFitted() {

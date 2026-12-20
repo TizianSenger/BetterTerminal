@@ -97,6 +97,11 @@ public interface Workspace {
     /** Einzeilige Eingabe; leer = abgebrochen. */
     Optional<String> prompt(String title, String message, String initial);
 
+    /** Oeffnet die Datei im Texteditor, auch wenn sonst ein Betrachter zustaendig waere, etwa fuer SVG. */
+    default void openAsText(Path file) {
+        openFile(file);
+    }
+
     /** Abfrage mit verdecktem Feld, etwa fuer ein Passwort. */
     default Optional<String> promptSecret(String title, String message) {
         return prompt(title, message, "");
