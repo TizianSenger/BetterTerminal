@@ -220,9 +220,16 @@ final class TabStrip extends HBox {
             close = Ui.iconButton("fth-x", "Close", () -> onClose.accept(tab));
             close.getStyleClass().add("tab-close");
             close.setMinWidth(USE_PREF_SIZE);
+            // Ungespeichert: ein gefuellter Punkt statt des Kreuzes, unter der Maus wieder das Kreuz
+            javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(4);
+            dot.getStyleClass().add("tab-dot");
+            dot.setMouseTransparent(true);
+            close.setGraphic(new StackPane(close.getGraphic(), dot));
             tab.modifiedProperty().addListener((o, a, modified) -> {
                 getStyleClass().remove("modified");
                 if (modified) getStyleClass().add("modified");
+                close.getTooltip().setText(modified ? "Unsaved changes. Close" : "Close");
+                close.setAccessibleText(close.getTooltip().getText());
                 showClose();
             });
             getChildren().addAll(symbol, title, close);

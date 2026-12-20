@@ -556,8 +556,14 @@ class AppTest {
         Fx.run(() -> {
             code().insertText(0, "// neu\n");
             assertTrue(active().modifiedProperty().get());
+            Node dot = stage.getScene().getRoot().lookup(".tab.modified .tab-dot");
+            assertNotNull(dot, "gefuellter Punkt fuer Ungespeichertes");
+            stage.getScene().getRoot().applyCss();
+            assertTrue(dot.isVisible());
             assertTrue(((EditorTab) active()).save());
             assertFalse(active().modifiedProperty().get());
+            stage.getScene().getRoot().applyCss();
+            assertFalse(dot.isVisible(), "nach dem Speichern wieder das Kreuz");
             window.openFile(f);
             assertEquals(1, window.tabs().stream().filter(EditorTab.class::isInstance).count(), "gleiche Datei nur einmal");
         });

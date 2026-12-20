@@ -180,8 +180,11 @@
 .tab .tab-close { -fx-padding: 3; -fx-opacity: 0; }
 .tab:hover .tab-close, .tab.active .tab-close, .tab.modified .tab-close { -fx-opacity: 1; }
 .tab .tab-close .ikonli-font-icon { -fx-icon-size: 12; }
-.tab.modified .tab-close .ikonli-font-icon { -fx-icon-code: "fth-circle"; -fx-icon-size: 9; -fx-icon-color: -gimbal-text; }
-.tab.modified .tab-close:hover .ikonli-font-icon { -fx-icon-code: "fth-x"; -fx-icon-size: 12; }
+.tab .tab-close .tab-dot { -fx-fill: -gimbal-text; visibility: hidden; }
+.tab.modified .tab-close .tab-dot { visibility: visible; }
+.tab.modified .tab-close .ikonli-font-icon { visibility: hidden; }
+.tab.modified .tab-close:hover .tab-dot { visibility: hidden; }
+.tab.modified .tab-close:hover .ikonli-font-icon { visibility: visible; }
 .tab-spinner { -fx-pref-width: 14; -fx-pref-height: 14; -fx-max-width: 14; -fx-max-height: 14; }
 
 .side-panel { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border; }
