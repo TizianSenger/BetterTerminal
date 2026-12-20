@@ -260,7 +260,9 @@ class DapSessionTest {
         List<Variable> v = session.variables(0).get(10, TimeUnit.SECONDS);
         Variable guests = variable(v, "gaeste");
         assertNotNull(guests.handle(), "Liste laesst sich aufklappen: " + guests);
-        List<Variable> inner = session.expand(guests).get(10, TimeUnit.SECONDS);
+        List<Variable> inner = new java.util.ArrayList<>(session.expand(guests).get(10, TimeUnit.SECONDS));
+        // netcoredbg zeigt eine List mit ihrem Innenleben, die Eintraege stehen eine Ebene tiefer in _items
+        for (Variable x : List.copyOf(inner)) if (x.handle() != null && x.name().startsWith("_items")) inner.addAll(session.expand(x).get(10, TimeUnit.SECONDS));
         assertTrue(inner.stream().anyMatch(x -> x.value().contains("Linus")), "Inhalt: " + inner);
         if (lengthOfGuests != null) assertEquals("2", evaluate(lengthOfGuests), "Ausdruck");
 
@@ -336,6 +338,8 @@ class DapSessionTest {
     @Test
     void cSharp() throws Exception {
         drive("Probe.cs", CSHARP, "41", "gaeste.Count");
+        // Ueber die Bruecke: Was das Programm ausgibt, steht trotzdem im Terminal
+        assertTrue(output().contains("fertig 41"), "Ausgabe im Terminal: " + output());
     }
 
     @Test

@@ -238,7 +238,9 @@ final class CompiledLaunch {
                 "-p:GenerateFullPaths=true"), target.getParent(), "The program did not build");
         Path dll = builtDll(lines).orElseThrow(() -> new IOException("dotnet build did not say where the program is:\n" + tail(lines)));
         int port = DapLaunch.freePort();
-        List<String> terminal = List.of(dbg.toString(), "--interpreter=vscode", "--server=" + port);
+        // netcoredbg stuerzt unter Windows im Server-Modus ab (3.1 und 3.2); ueber stdin/stdout laeuft es, die Bruecke
+        // im Terminal haengt es an einen Port und schreibt die Ausgabe des Programms dorthin
+        List<String> terminal = relay(port, List.of(dbg.toString(), "--interpreter=vscode"));
         Map<String, Object> launch = new LinkedHashMap<>();
         launch.put("request", "launch");
         launch.put("name", "Gimbal");
@@ -248,6 +250,28 @@ final class CompiledLaunch {
         launch.put("justMyCode", true);
         launch.put("console", "internalConsole");
         return new DapLaunch("C#", "coreclr", List.of(), port, 30, launch, DapLaunch.CSHARP, terminal, folder, List.of());
+    }
+
+    /** Befehlszeile fuer {@link DapRelay}: dasselbe Java wie Gimbal, Klassenpfad nur mit dem Noetigsten, damit er kurz bleibt. */
+    static List<String> relay(int port, List<String> adapter) {
+        Path runtime = Path.of(System.getProperty("java.home"), "bin", exe("java"));
+        java.util.LinkedHashSet<String> path = new java.util.LinkedHashSet<>();
+        for (Class<?> c : new Class<?>[]{DapRelay.class, com.fasterxml.jackson.databind.ObjectMapper.class,
+                com.fasterxml.jackson.core.JsonFactory.class, com.fasterxml.jackson.annotation.JsonAutoDetect.class}) {
+            path.add(location(c));
+        }
+        List<String> c = new ArrayList<>(List.of(runtime.toString(), "-cp", String.join(java.io.File.pathSeparator, path),
+                DapRelay.class.getName(), String.valueOf(port)));
+        c.addAll(adapter);
+        return c;
+    }
+
+    private static String location(Class<?> c) {
+        try {
+            return Path.of(c.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
+        } catch (java.net.URISyntaxException | RuntimeException e) {
+            return System.getProperty("java.class.path");
+        }
     }
 
     /** Die Zeile "Name -> C:\...\Name.dll" aus der Ausgabe von dotnet build. */

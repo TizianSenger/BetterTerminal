@@ -12,7 +12,7 @@ Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, wa
 | Go | Go und Delve. Fehlt Delve, bietet Gimbal an, es zu installieren |
 | C, C++ | clang oder gcc und lldb-dap. Windows: beides in llvm-mingw, Mac: die Xcode Command Line Tools, Linux: die Pakete `clang` und `lldb`. Fehlt etwas, bietet Gimbal an, es zu installieren |
 | Rust | Rust (rustup) und lldb-dap wie bei C. Vec, String und Co. zeigt Gimbal mit den Darstellungen, die Rust für lldb mitbringt |
-| C# | das .NET SDK und netcoredbg (liegt unter Windows bei). **Noch nicht nutzbar:** netcoredbg 3.2 stürzt unter Windows nach dem Verbinden ab, siehe UMBAU |
+| C# | das .NET SDK; der Debugger (netcoredbg) liegt unter Windows bei, sonst muss er im PATH stehen. Die Ausgabe des Programms steht im Terminal, Eingaben mit `Console.ReadLine` gehen beim Debuggen aber nicht |
 
 Bei Python, JavaScript, TypeScript, Go, C, C++, Rust und C# startet Gimbal die offene Datei. Bei Java siehe [Was gestartet wird](#was-gestartet-wird).
 
