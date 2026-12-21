@@ -196,6 +196,11 @@ class DapSessionTest {
 
     /** Startet das Programm wie im Terminal und verbindet sich. */
     private DapLaunch start(String name, String source, String... marks) throws Exception {
+        return start(name, source, java.util.Arrays.stream(marks).collect(java.util.stream.Collectors.toMap(m -> m, m -> "")));
+    }
+
+    /** @param conditions Stelle und Bedingung */
+    private DapLaunch start(String name, String source, Map<String, String> conditions) throws Exception {
         Path file = dir.resolve(name);
         Files.writeString(file, source);
         DapLaunch launch;
@@ -205,8 +210,8 @@ class DapSessionTest {
             assumeTrue(false, e.getMessage());
             throw e;
         }
-        Set<Integer> lines = new java.util.HashSet<>();
-        for (String m : marks) lines.add(line(source, m));
+        Map<Integer, String> lines = new java.util.HashMap<>();
+        conditions.forEach((m, condition) -> lines.put(line(source, m), condition));
         process = new ProcessBuilder(launch.program()).directory(launch.directory().toFile()).redirectErrorStream(true)
                 .redirectOutput(dir.resolve("out.txt").toFile()).start();
         session = DapSession.connect(launch, listener, Map.of(file, lines), process::isAlive);
@@ -292,7 +297,7 @@ class DapSessionTest {
         int back = s.frames().get(0).line() - line(source, "ergebnis = rechne");
         assertTrue(back == 0 || back == 1, "zurueck beim Aufrufer: " + s.frames().get(0));
 
-        session.updateBreakpoints(Map.of(file, Set.of()));
+        session.updateBreakpoints(Map.of(file, Map.of()));
         session.resume();
         s = stop();
         // Delve liest den Wert eines panic nicht bei jeder Go-Version; dann steht dort nur "panic"
@@ -310,6 +315,12 @@ class DapSessionTest {
     void python() throws Exception {
         assumeTrue(Bundle.resolve("debug", "debugpy").isPresent(), "debugpy fehlt");
         drive("probe.py", PYTHON, "41", "len(gaeste)");
+    }
+
+    @Test
+    void pythonStopsOnlyWhenTheConditionHolds() throws Exception {
+        start("bedingt.py", PYTHON, Map.of("return b + 1", "a == 19", "print(\"fertig\"", "ergebnis == 41"));
+        assertEquals(line(PYTHON, "print(\"fertig\""), stop().frames().get(0).line());
     }
 
     @Test

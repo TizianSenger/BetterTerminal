@@ -171,6 +171,36 @@ final class Values {
 
     static Optional<Variable> evaluate(ThreadReference thread, int index, String expression) {
         String text = expression.strip();
+        return value(thread, index, text).map(v -> variable(text, v[0]));
+    }
+
+    /** Fuer Bedingungen: Zahl, Text oder Wahrheitswert als Java-Objekt, null als {@link Condition#NULL}, anderes als Objekt des Programms. */
+    static Optional<Object> plain(ThreadReference thread, String expression) {
+        return value(thread, 0, expression).map(v -> switch (v[0]) {
+            case null -> Condition.NULL;
+            case com.sun.jdi.StringReference s -> s.value();
+            case com.sun.jdi.BooleanValue b -> b.value();
+            case com.sun.jdi.CharValue c -> String.valueOf(c.value());
+            case com.sun.jdi.FloatValue f -> (Object) f.doubleValue();
+            case com.sun.jdi.DoubleValue d -> d.value();
+            case com.sun.jdi.PrimitiveValue p -> p.longValue();
+            default -> boxed(v[0]);
+        });
+    }
+
+    /** Aus einem Integer wird seine Zahl, sonst waere {@code box == 5} nie wahr. */
+    private static Object boxed(Value v) {
+        if (v instanceof ObjectReference o && o.referenceType().name().matches("java\\.lang\\.(Integer|Long|Short|Byte|Double|Float|Boolean|Character)")) {
+            Value inner = o.getValue(o.referenceType().fieldByName("value"));
+            if (inner instanceof com.sun.jdi.BooleanValue b) return b.value();
+            if (inner instanceof com.sun.jdi.CharValue c) return String.valueOf(c.value());
+            if (inner instanceof com.sun.jdi.PrimitiveValue p) return p.doubleValue();
+        }
+        return v;
+    }
+
+    /** Der Wert darf null sein, deshalb im Feld verpackt. */
+    private static Optional<Value[]> value(ThreadReference thread, int index, String text) {
         if (!isExpression(text)) return Optional.empty();
         Matcher m = PART.matcher(text);
         if (!m.find()) return Optional.empty();
@@ -195,7 +225,7 @@ final class Values {
                     v = o.getValue(f);
                 }
             }
-            return Optional.of(variable(text, v));
+            return Optional.of(new Value[]{v});
         } catch (IncompatibleThreadStateException e) {
             return Optional.empty();
         }

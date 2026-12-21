@@ -63,8 +63,11 @@ final class DebugSession implements Backend {
     /** In Bibliotheken hineinzugehen, hilft fast nie. */
     private static final String[] NOT_INTO = {"java.*", "javax.*", "jdk.*", "sun.*", "com.sun.*", "org.junit.*"};
 
-    /** Haltepunkte einer Datei. @param source wie bei {@link Frame} @param lines ab 1 */
-    record Lines(String source, Set<Integer> lines) {}
+    /** Haltepunkte einer Datei. @param source wie bei {@link Frame} @param lines Zeile ab 1 und Bedingung, leer = immer */
+    record Lines(String source, Map<Integer, String> lines) {}
+
+    /** Unter diesem Namen haengt die Bedingung am Haltepunkt. */
+    private static final String CONDITION = "condition";
 
     private final Listener listener;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("debugger").factory());
@@ -194,9 +197,11 @@ final class DebugSession implements Backend {
             } else if (e instanceof ExceptionEvent x) {
                 stop = e;
                 reason = describe(x);
-            } else if (e instanceof BreakpointEvent) {
+            } else if (e instanceof BreakpointEvent b) {
+                String now = reached(b);
+                if (now.isEmpty()) continue;
                 stop = e;
-                reason = "Breakpoint";
+                reason = now;
             } else if (e instanceof StepEvent && stop == null) {
                 stop = e;
                 reason = Stop.STEP;
@@ -210,6 +215,18 @@ final class DebugSession implements Backend {
         current = ((LocatableEvent) stop).thread();
         paused = true;
         listener.stopped(new Stop(current.name(), reason, frames()));
+    }
+
+    /** @return warum hier angehalten wird; leer = die Bedingung stimmt nicht, also weiter */
+    private static String reached(BreakpointEvent e) {
+        Object condition = e.request().getProperty(CONDITION);
+        if (condition == null) return Stop.BREAKPOINT;
+        try {
+            return Condition.holds(condition.toString(), name -> Values.plain(e.thread(), name)) ? Stop.BREAKPOINT : "";
+        } catch (IllegalArgumentException x) {
+            // Lieber einmal zu viel anhalten als einen Tippfehler verschweigen
+            return Stop.BREAKPOINT + ", the condition doesn't work: " + x.getMessage();
+        }
     }
 
     private static String describe(ExceptionEvent e) {
@@ -251,7 +268,7 @@ final class DebugSession implements Backend {
     // ---------------------------------------------------------------- Haltepunkte
 
     @Override
-    public void updateBreakpoints(Map<Path, Set<Integer>> points) {
+    public void updateBreakpoints(Map<Path, Map<Integer, String>> points) {
         run(() -> {
             breakpoints = Breakpoints.forSession(points);
             if (vm != null) install();
@@ -284,11 +301,12 @@ final class DebugSession implements Backend {
     private void install(ReferenceType type) {
         for (Lines file : breakpoints) {
             if (!belongsTo(type, file.source)) continue;
-            for (int line : file.lines) {
+            for (Map.Entry<Integer, String> point : file.lines.entrySet()) {
                 try {
-                    for (Location l : type.locationsOfLine(line)) {
+                    for (Location l : type.locationsOfLine(point.getKey())) {
                         BreakpointRequest r = vm.eventRequestManager().createBreakpointRequest(l);
                         r.setSuspendPolicy(EventRequest.SUSPEND_ALL);
+                        if (!point.getValue().isEmpty()) r.putProperty(CONDITION, point.getValue());
                         r.enable();
                         break; // eine Zeile kann mehrere Stellen haben, anhalten soll sie einmal
                     }

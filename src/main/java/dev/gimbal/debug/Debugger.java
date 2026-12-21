@@ -378,7 +378,7 @@ public final class Debugger {
                 state.set(State.PAUSED);
                 stop.set(now);
                 // Der erste Aufruf mit eigener Quelle; darueber liegt oft Code aus Bibliotheken
-                choose(now, 0, "Breakpoint".equals(now.reason()) || now.step(), projectTop());
+                choose(now, 0, now.reason().startsWith(Backend.Stop.BREAKPOINT) || now.step(), projectTop());
                 if (!now.step()) app.workspace().bringToFront(null); // bei Schritten ist man schon da
             });
         }

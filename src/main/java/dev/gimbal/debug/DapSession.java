@@ -40,7 +40,7 @@ final class DapSession implements Backend {
     private Channel main;
     /** Wo das Programm wirklich laeuft. Bei js-debug eine zweite Verbindung, die der Adapter selbst anfordert. */
     private volatile Channel target;
-    private Map<Path, Set<Integer>> points;
+    private Map<Path, Map<Integer, String>> points;
     private volatile boolean paused;
     /** Absturz in nativem Code unter Windows: lldb fuehrt die Anweisung beim Weiterlaufen nur erneut aus, also endet das Programm. */
     private volatile boolean fatal;
@@ -81,7 +81,7 @@ final class DapSession implements Backend {
         }
     }
 
-    private DapSession(DapLaunch launch, Listener listener, Map<Path, Set<Integer>> points, Process adapter) {
+    private DapSession(DapLaunch launch, Listener listener, Map<Path, Map<Integer, String>> points, Process adapter) {
         this.launch = launch;
         this.listener = listener;
         this.points = points;
@@ -94,7 +94,7 @@ final class DapSession implements Backend {
      *
      * @param alive false = nicht weiter warten, etwa weil das Programm im Terminal schon zu Ende ist
      */
-    static DapSession connect(DapLaunch launch, Listener listener, Map<Path, Set<Integer>> points, BooleanSupplier alive) throws IOException {
+    static DapSession connect(DapLaunch launch, Listener listener, Map<Path, Map<Integer, String>> points, BooleanSupplier alive) throws IOException {
         Process adapter = null;
         if (!launch.adapter().isEmpty()) {
             adapter = new ProcessBuilder(launch.adapter()).directory(launch.directory().toFile())
@@ -303,7 +303,7 @@ final class DapSession implements Backend {
     // ---------------------------------------------------------------- Haltepunkte
 
     @Override
-    public void updateBreakpoints(Map<Path, Set<Integer>> now) {
+    public void updateBreakpoints(Map<Path, Map<Integer, String>> now) {
         run(() -> {
             points = now;
             for (Channel c : channels()) if (c.configured) sendBreakpoints(c);
@@ -320,9 +320,10 @@ final class DapSession implements Backend {
         Set<Path> files = new HashSet<>(now);
         files.addAll(c.sent);
         for (Path file : files) {
-            List<Integer> lines = now.contains(file) ? points.get(file).stream().sorted().toList() : List.of();
+            Map<Integer, String> own = now.contains(file) ? points.get(file) : Map.of();
+            List<Integer> lines = own.keySet().stream().sorted().toList();
             Map<String, Object> args = Map.of("source", Map.of("path", file.toString(), "name", file.getFileName().toString()),
-                    "breakpoints", lines.stream().map(l -> Map.of("line", l)).toList(),
+                    "breakpoints", lines.stream().map(l -> own.get(l).isEmpty() ? Map.of("line", l) : Map.of("line", l, "condition", own.get(l))).toList(),
                     "lines", lines, "sourceModified", false);
             all.add(c.client.request("setBreakpoints", args));
         }

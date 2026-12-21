@@ -607,6 +607,7 @@ public final class MainWindow extends StackPane implements Workspace {
         add("debug.start", "Debug: start program", "fth-crosshair", "Shift+F9",
                 () -> app.debug.start(active.get() instanceof EditorTab e && Debugger.canDebug(e.file()) ? e.file() : null));
         add("debug.breakpoint", "Debug: toggle breakpoint", "fth-circle", "F9", Scope.EDITOR, () -> code("breakpoint"));
+        add("debug.condition", "Debug: stop here only if …", "fth-filter", "Alt+F9", Scope.EDITOR, () -> code("condition"));
         add("debug.clear", "Debug: remove all breakpoints", "fth-x-circle", "", app.breakpoints::clear);
         add("debug.continue", "Debug: continue", "fth-play", "Ctrl+F8", app.debug::resume);
         add("debug.over", "Debug: step over", "fth-corner-up-right", "F10", app.debug::over);

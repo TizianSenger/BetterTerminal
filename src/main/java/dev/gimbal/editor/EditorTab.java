@@ -23,6 +23,7 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
@@ -468,12 +469,18 @@ public final class EditorTab extends FileTab {
     private Node breakpointDot(int line) {
         Region dot = new Region();
         dot.getStyleClass().add("breakpoint");
+        String condition = app.breakpoints.condition(file(), line + 1);
         if (app.breakpoints.has(file(), line + 1)) dot.getStyleClass().add("set");
         StackPane hit = new StackPane(dot);
+        if (!condition.isEmpty()) {
+            dot.getStyleClass().add("conditional");
+            Tooltip.install(hit, Ui.tooltip("Stops when " + condition));
+        }
         hit.getStyleClass().add("breakpoint-area");
         hit.setOnMousePressed(e -> {
             e.consume();
             if (e.getButton() == MouseButton.PRIMARY) toggleBreakpoint(line);
+            else if (e.getButton() == MouseButton.SECONDARY) breakpointMenu(line).show(hit, e.getScreenX(), e.getScreenY());
         });
         return hit;
     }
@@ -483,8 +490,31 @@ public final class EditorTab extends FileTab {
         else app.workspace().toast("Breakpoints work in Java, Python, JavaScript, TypeScript and Go files.", Tone.INFO);
     }
 
+    private ContextMenu breakpointMenu(int line) {
+        boolean set = app.breakpoints.has(file(), line + 1);
+        ContextMenu menu = new ContextMenu(Ui.menuItem("Stop only if …", "fth-filter", () -> askCondition(line)));
+        if (!app.breakpoints.condition(file(), line + 1).isEmpty()) {
+            menu.getItems().add(Ui.menuItem("Always stop", "fth-circle", () -> app.breakpoints.setCondition(file(), line + 1, "")));
+        }
+        menu.getItems().add(Ui.menuItem(set ? "Remove breakpoint" : "Add breakpoint", set ? "fth-x" : "fth-plus", () -> toggleBreakpoint(line)));
+        return menu;
+    }
+
+    private void askCondition(int line) {
+        if (!debuggable()) {
+            toggleBreakpoint(line); // sagt, wo Haltepunkte gehen
+            return;
+        }
+        app.workspace().prompt("Stop only if …", "Condition, for example  i == 100", app.breakpoints.condition(file(), line + 1))
+                .ifPresent(c -> app.breakpoints.setCondition(file(), line + 1, c));
+    }
+
     private void showBreakpoints() {
         Set<Integer> now = app.breakpoints.of(file());
+        now.forEach(n -> {
+            // Eine andere Bedingung aendert nur, wie der Punkt aussieht
+            if (shownBreakpoints.contains(n) && n <= area.getParagraphs().size()) area.recreateParagraphGraphic(n - 1);
+        });
         Set<Integer> changed = new HashSet<>(now);
         changed.addAll(shownBreakpoints);
         changed.removeIf(n -> now.contains(n) && shownBreakpoints.contains(n) || n > area.getParagraphs().size());
@@ -641,6 +671,7 @@ public final class EditorTab extends FileTab {
             case "duplicate" -> typing.duplicateLine();
             case "comment" -> typing.toggleComment();
             case "breakpoint" -> toggleBreakpoint(area.getCurrentParagraph());
+            case "condition" -> askCondition(area.getCurrentParagraph());
             case "fold" -> toggleFold(area.getCurrentParagraph());
             case "foldAll" -> foldAll(true);
             case "unfoldAll" -> foldAll(false);

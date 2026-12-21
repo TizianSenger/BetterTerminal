@@ -618,6 +618,8 @@
 .breakpoint { -fx-min-width: 10; -fx-pref-width: 10; -fx-max-width: 10; -fx-min-height: 10; -fx-pref-height: 10; -fx-max-height: 10; -fx-background-radius: 5; }
 .breakpoint-area:hover .breakpoint { -fx-background-color: -gimbal-danger; -fx-opacity: 0.4; }
 .breakpoint-area .breakpoint.set { -fx-background-color: -gimbal-danger; -fx-opacity: 1; }
+/* Ein Ring: haelt nur manchmal an */
+.breakpoint-area .breakpoint.conditional { -fx-background-color: -gimbal-danger, -gimbal-bg; -fx-background-insets: 0, 3; }
 .code-area .execution-line { -fx-background-color: -gimbal-selection; }
 .debug-bar { -fx-padding: 4 8 4 8; -fx-border-color: transparent transparent -gimbal-border transparent; }
 .debug-bar .text-field { -fx-font-size: 12px; -fx-padding: 3 6 3 6; }

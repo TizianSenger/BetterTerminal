@@ -103,7 +103,7 @@ class DebugSessionTest {
     }
 
     private static List<Lines> breakpoints(int... lines) {
-        return List.of(new Lines("demo/Probe.java", Set.copyOf(java.util.Arrays.stream(lines).boxed().toList())));
+        return List.of(new Lines("demo/Probe.java", java.util.Arrays.stream(lines).boxed().collect(java.util.stream.Collectors.toMap(l -> l, l -> ""))));
     }
 
     private Object next() throws InterruptedException {
@@ -187,6 +187,25 @@ class DebugSessionTest {
         assertEquals("ended ", end);
         assertTrue(process.waitFor(10, TimeUnit.SECONDS));
         assertTrue(Files.readString(dir.resolve("out.txt")).contains("fertig 41"));
+    }
+
+    @Test
+    void stopsOnlyWhenTheConditionHolds() throws Exception {
+        start(line("Farbe farbe"));
+        stop();
+        session.setBreakpoints(List.of(new Lines("demo/Probe.java", java.util.Map.of(
+                line("int innen"), "1 == 2",
+                line("return b"), "a == 19 || b > 100",
+                line("Runnable r"), "ergebnis == 41 && leer == null && box == 5 && zahlen[1] == 4 && gaeste.size() == 2 && farbe.name() == \"ROT\"",
+                line("System.out.println(\"fertig"), "gibtsNicht > 3"))));
+        session.resume();
+        Stop s = stop();
+        assertEquals("Breakpoint", s.reason());
+        assertEquals(line("Runnable r"), s.frames().get(0).line(), "die Zeile davor wurde uebersprungen");
+        session.resume();
+        s = stop();
+        assertEquals(line("System.out.println(\"fertig"), s.frames().get(0).line());
+        assertTrue(s.reason().contains("gibtsNicht"), "ein Tippfehler haelt an und sagt warum: " + s.reason());
     }
 
     @Test

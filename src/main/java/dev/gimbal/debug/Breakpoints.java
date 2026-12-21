@@ -1,6 +1,6 @@
 package dev.gimbal.debug;
 
-import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Json;
 import dev.gimbal.core.Texts;
@@ -14,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Level;
@@ -22,13 +22,14 @@ import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Haltepunkte aller Dateien, auch ueber einen Neustart hinweg. Zeilen ab 1. Nur auf dem JavaFX-Thread benutzen. */
+/** Haltepunkte aller Dateien samt ihren Bedingungen, auch ueber einen Neustart hinweg. Zeilen ab 1. Nur auf dem JavaFX-Thread benutzen. */
 public final class Breakpoints {
     private static final Logger LOG = Logger.getLogger(Breakpoints.class.getName());
     private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\p{L}\\p{N}_$.]+)\\s*;");
 
     private final Path store;
-    private final Map<Path, TreeSet<Integer>> lines = new LinkedHashMap<>();
+    /** Zeile und Bedingung; leer = immer anhalten. */
+    private final Map<Path, TreeMap<Integer, String>> lines = new LinkedHashMap<>();
     private final List<Runnable> listeners = new ArrayList<>();
     private final AtomicLong version = new AtomicLong();
     private final ReentrantLock writing = new ReentrantLock();
@@ -37,28 +38,44 @@ public final class Breakpoints {
         this.store = store;
         if (!Files.isRegularFile(store)) return;
         try {
-            Map<String, List<Integer>> saved = Json.MAPPER.readValue(store.toFile(), new TypeReference<>() { });
-            if (saved == null) return; // die Datei enthaelt nur "null"
-            saved.forEach((file, list) -> {
-                if (list != null) lines.put(Path.of(file), new TreeSet<>(list.stream().filter(n -> n != null && n > 0).toList()));
-            });
+            JsonNode saved = Json.MAPPER.readTree(store.toFile());
+            for (Map.Entry<String, JsonNode> file : saved.properties()) {
+                TreeMap<Integer, String> own = new TreeMap<>();
+                // Ohne Bedingung steht nur die Zeile da, wie frueher bei allen
+                for (JsonNode n : file.getValue()) {
+                    int line = n.isObject() ? n.path("line").asInt() : n.asInt();
+                    if (line > 0) own.put(line, n.path("condition").asText(""));
+                }
+                if (!own.isEmpty()) lines.put(Path.of(file.getKey()), own);
+            }
         } catch (IOException | InvalidPathException e) {
             LOG.log(Level.WARNING, "Haltepunkte nicht lesbar", e);
         }
     }
 
     public Set<Integer> of(Path file) {
-        return lines.containsKey(file) ? Set.copyOf(lines.get(file)) : Set.of();
+        return lines.containsKey(file) ? Set.copyOf(lines.get(file).keySet()) : Set.of();
     }
 
     public boolean has(Path file, int line) {
-        return lines.containsKey(file) && lines.get(file).contains(line);
+        return lines.containsKey(file) && lines.get(file).containsKey(line);
     }
 
     public void toggle(Path file, int line) {
-        TreeSet<Integer> own = lines.computeIfAbsent(file, f -> new TreeSet<>());
-        if (!own.remove(line)) own.add(line);
+        TreeMap<Integer, String> own = lines.computeIfAbsent(file, f -> new TreeMap<>());
+        if (own.remove(line) == null) own.put(line, "");
         if (own.isEmpty()) lines.remove(file);
+        changed();
+    }
+
+    /** Leer = haelt immer an. */
+    public String condition(Path file, int line) {
+        return has(file, line) ? lines.get(file).get(line) : "";
+    }
+
+    /** Haelt nur noch an, wenn die Bedingung stimmt; fehlt der Haltepunkt, entsteht er dabei. */
+    public void setCondition(Path file, int line, String condition) {
+        lines.computeIfAbsent(file, f -> new TreeMap<>()).put(line, condition.strip());
         changed();
     }
 
@@ -80,14 +97,14 @@ public final class Breakpoints {
      * @param inserted neue Umbrueche
      */
     public void edited(Path file, int line, boolean atStart, int removed, int inserted) {
-        TreeSet<Integer> own = lines.get(file);
+        TreeMap<Integer, String> own = lines.get(file);
         if (own == null || removed == inserted && removed == 0) return;
-        TreeSet<Integer> moved = new TreeSet<>();
-        for (int n : own) {
-            if (n < line || n == line && !(atStart && removed == 0)) moved.add(n);
-            else if (n <= line + removed && removed > 0) moved.add(line);
-            else moved.add(n - removed + inserted);
-        }
+        TreeMap<Integer, String> moved = new TreeMap<>();
+        own.forEach((n, condition) -> {
+            if (n < line || n == line && !(atStart && removed == 0)) moved.put(n, condition);
+            else if (n <= line + removed && removed > 0) moved.putIfAbsent(line, condition);
+            else moved.put(n - removed + inserted, condition);
+        });
         if (moved.equals(own)) return;
         lines.put(file, moved);
         changed();
@@ -100,15 +117,19 @@ public final class Breakpoints {
     }
 
     private void changed() {
-        Map<String, List<Integer>> now = new LinkedHashMap<>();
-        lines.forEach((f, l) -> now.put(f.toString(), List.copyOf(l)));
+        Map<String, List<Object>> now = new LinkedHashMap<>();
+        lines.forEach((f, l) -> {
+            List<Object> all = new ArrayList<>();
+            l.forEach((line, condition) -> all.add(condition.isEmpty() ? line : Map.of("line", line, "condition", condition)));
+            now.put(f.toString(), all);
+        });
         long mine = version.incrementAndGet();
         Async.run(() -> save(now, mine));
         List.copyOf(listeners).forEach(Runnable::run);
     }
 
     /** Zwei schnelle Klicks duerfen sich nicht ueberholen: Geschrieben wird nur der neueste Stand. */
-    private void save(Map<String, List<Integer>> now, long mine) {
+    private void save(Map<String, List<Object>> now, long mine) {
         writing.lock();
         try {
             if (mine == version.get()) Json.write(store, now);
@@ -120,14 +141,14 @@ public final class Breakpoints {
     }
 
     /** Der jetzige Stand, um ihn im Hintergrund mit {@link #forSession} umzurechnen. */
-    Map<Path, Set<Integer>> snapshot() {
-        Map<Path, Set<Integer>> copy = new LinkedHashMap<>();
-        lines.forEach((file, l) -> copy.put(file, Set.copyOf(l)));
+    Map<Path, Map<Integer, String>> snapshot() {
+        Map<Path, Map<Integer, String>> copy = new LinkedHashMap<>();
+        lines.forEach((file, l) -> copy.put(file, Map.copyOf(l)));
         return copy;
     }
 
     /** In der Form, die ein Java-Programm kennt. Liest die Pakete aus den Dateien. */
-    static List<DebugSession.Lines> forSession(Map<Path, Set<Integer>> snapshot) {
+    static List<DebugSession.Lines> forSession(Map<Path, Map<Integer, String>> snapshot) {
         List<DebugSession.Lines> all = new ArrayList<>();
         snapshot.forEach((file, l) -> {
             if (file.toString().endsWith(".java")) all.add(new DebugSession.Lines(sourceOf(file), l));

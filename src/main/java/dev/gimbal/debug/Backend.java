@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -25,6 +24,7 @@ interface Backend {
     /** @param reason Ueberschrift, z. B. "Breakpoint" oder die Ausnahme */
     record Stop(String thread, String reason, List<Frame> frames) {
         static final String STEP = "Step";
+        static final String BREAKPOINT = "Breakpoint";
 
         boolean step() {
             return STEP.equals(reason);
@@ -42,8 +42,8 @@ interface Backend {
         void ended(String reason);
     }
 
-    /** Alle Haltepunkte, wie {@link Breakpoints} sie fuehrt. Darf im Hintergrund Dateien lesen. */
-    void updateBreakpoints(Map<Path, Set<Integer>> points);
+    /** Alle Haltepunkte, wie {@link Breakpoints} sie fuehrt: Zeile und Bedingung. Darf im Hintergrund Dateien lesen. */
+    void updateBreakpoints(Map<Path, Map<Integer, String>> points);
 
     void resume();
 
