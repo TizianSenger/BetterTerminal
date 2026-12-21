@@ -1,7 +1,6 @@
 package dev.gimbal.viewer;
 
 import dev.gimbal.core.Texts;
-import java.util.Locale;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.FileStamp;
 import dev.gimbal.ext.AppContext;
@@ -25,13 +24,11 @@ import javafx.scene.image.Image;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 
 import java.awt.image.BufferedImage;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 /** Bildbetrachter: Mausrad zoomt, Ziehen verschiebt, Pfeiltasten blaettern durch den Ordner. "Edit" bearbeitet das Bild. */
 public final class ImageTab extends FileTab implements MediaCommands.Target {
@@ -39,6 +36,10 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
     private final BorderPane root = new BorderPane(stage);
     private final Label info = Ui.label("", "muted");
     private final HBox bar;
+    private final Filmstrip strip = new Filmstrip(this::choose);
+    /** Was unter dem Bild steht, solange nicht bearbeitet wird. */
+    private final VBox below = new VBox(strip);
+    private boolean stripWanted = true;
     /** Solange bearbeitet wird; sonst null. */
     private ImageEditor editor;
     private boolean opening;
@@ -58,6 +59,7 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
                 Ui.iconButton("fth-chevron-left", "Previous image (←)", () -> step(-1)),
                 Ui.iconButton("fth-chevron-right", "Next image (→)", () -> step(1)),
                 info, Ui.spacer(),
+                Ui.iconButton("fth-film", "Show or hide the other images in this folder (T)", this::toggleStrip),
                 Ui.iconButton("fth-zoom-out", "Zoom out (−)", () -> stage.zoomCentered(1 / 1.25)),
                 Ui.iconButton("fth-zoom-in", "Zoom in (+)", () -> stage.zoomCentered(1.25)),
                 Ui.iconButton("fth-maximize", "Fit (0)", stage::fitToWindow),
@@ -70,7 +72,8 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         bar.getChildren().add(editAsText);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("viewer-bar");
-        root.setBottom(bar);
+        below.getChildren().add(bar);
+        root.setBottom(below);
 
         stage.enablePanning();
         stage.setOnLayout(this::showInfo);
@@ -86,6 +89,7 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
             case MINUS, SUBTRACT -> stage.zoomCentered(1 / 1.25);
             case DIGIT0, NUMPAD0 -> stage.fitToWindow();
             case R -> rotate();
+            case T -> toggleStrip();
             default -> {
                 return;
             }
@@ -95,8 +99,21 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
 
     private record Loaded(Image image, FileStamp stamp) {}
 
+    private void toggleStrip() {
+        stripWanted = !stripWanted;
+        if (stripWanted) strip.show(file());
+        else strip.setVisible(false);
+    }
+
+    private void choose(Path image) {
+        if (editing() || opening || image.equals(file())) return;
+        load(image);
+        stage.requestFocus();
+    }
+
     private void load(Path f) {
         show(f);
+        if (stripWanted) strip.show(f);
         stamp = null;
         boolean svg = "svg".equals(FileTypes.extension(f));
         editAsText.setVisible(svg);
@@ -128,6 +145,7 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
             if (loaded == null || editing() || !f.equals(file()) || stamp != known) return;
             stamp = loaded.stamp();
             stage.replace(loaded.image());
+            strip.forget(f);
             app.activity.note("Reloaded " + Texts.name(f) + ", it changed on disk");
         }, t -> checking = false);
     }
@@ -185,7 +203,8 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         modifiedProperty().set(false);
         editor = null;
         root.setCenter(stage);
-        root.setBottom(bar);
+        root.setBottom(below);
+        strip.forget(file());
         load(file());
         stage.requestFocus();
     }
@@ -204,11 +223,8 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         if (editing() || opening) return;
         Path current = file();
         Async.run(() -> {
-            try (Stream<Path> s = Files.list(current.getParent())) {
-                List<Path> images = s.filter(FileTypes::isImage)
-                        .sorted(Comparator.comparing(p -> Texts.name(p).toLowerCase(Locale.ROOT))).toList();
-                return images.isEmpty() ? current : images.get(Math.floorMod(images.indexOf(current) + by, images.size()));
-            }
+            List<Path> images = Filmstrip.images(current.getParent());
+            return images.isEmpty() ? current : images.get(Math.floorMod(images.indexOf(current) + by, images.size()));
         }, next -> {
             if (!next.equals(current)) load(next);
         });

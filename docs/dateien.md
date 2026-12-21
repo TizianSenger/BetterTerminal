@@ -19,7 +19,7 @@ Programme wie `.exe` startet Gimbal nie per Klick.
 |---|---|---|
 | Markdown | `.md` | **Source**, **Split** oder **Preview** oben rechts |
 | PDF | `.pdf` | blättern mit `Bild auf/ab`, suchen mit `Ctrl+F`, Zoom mit `Ctrl+Mausrad` |
-| Bilder | PNG, JPG, GIF, BMP, WebP, SVG, TIFF; mit FFmpeg auch HEIC (iPhone), AVIF, JPEG XL, PSD, ICO, TGA, JPEG 2000, EXR und weitere | Mausrad zoomt, Ziehen verschiebt, `←` `→` blättert im Ordner, `R` dreht. Fotos vom Handy stehen richtig herum. SVG öffnet sich als Bild, **Edit as text** öffnet es im Editor. **Edit** [bearbeitet](#bilder-bearbeiten) das Bild |
+| Bilder | PNG, JPG, GIF, BMP, WebP, SVG, TIFF; mit FFmpeg auch HEIC (iPhone), AVIF, JPEG XL, PSD, ICO, TGA, JPEG 2000, EXR und weitere | Mausrad zoomt, Ziehen verschiebt, `←` `→` blättert im Ordner, `R` dreht, `T` zeigt alle Bilder des Ordners als Streifen. Fotos vom Handy stehen richtig herum. SVG öffnet sich als Bild, **Edit as text** öffnet es im Editor. **Edit** [bearbeitet](#bilder-bearbeiten) das Bild |
 | Video | MP4, MOV, MKV, WebM, AVI, WMV, MPG, VOB, MTS, M2TS, FLV, 3GP, OGV, MXF und weitere | Leertaste startet und hält an, **Edit** [bearbeitet](#videos-bearbeiten) |
 | Audio | MP3, AAC, M4A, M4B, WAV, AIFF, OGG, Opus, FLAC, WMA, AMR, AC3, APE und weitere | wie Video, **Edit** [bearbeitet](#ton-bearbeiten) |
 

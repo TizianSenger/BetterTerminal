@@ -9,7 +9,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 - **17.12.:** Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil, Vim-Modus, Debugger für Java, alle Ideen für Terminal und Editor.
 - **18.12.:** Projekten vertrauen, auch für Git; einzelne Tests aus dem Editor starten; Debugger für Python, JavaScript, TypeScript und Go.
 - **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys; danach Merge-Konflikte auflösen, Blockauswahl im Vim-Modus (`Ctrl+V`), Git-Stand aller Repositorys einer Gruppe auf der Kachel, alle auf einmal pullen und ein Hinweis, wenn Git fehlt.
-- **21.12.:** Bilder, Videos und Ton bearbeiten (FFmpeg liegt bei), Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter; Looks und Farbregler, Text und Musik im Video, Klangregler, Umwandeln und Zusammenfügen.
+- **21.12.:** Bilder, Videos und Ton bearbeiten (FFmpeg liegt bei), Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter; Looks und Farbregler, Text und Musik im Video, Klangregler, Umwandeln und Zusammenfügen; Bearbeitung wie im Studio mit Kurve, Farbrädern, Bereichen, 4K und Zwischenbildern; Filmstreifen im Bildbetrachter; Haltepunkte mit Bedingung.
 
 ## Meine Empfehlungen
 
@@ -26,7 +26,6 @@ In dieser Reihenfolge würde ich weitermachen:
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Haltepunkte mit Bedingung | mittel | Nur anhalten, wenn etwa `i == 100` |
 | Eingaben beim Debuggen von C# | mittel | `Console.ReadLine` geht nicht, weil netcoredbg stdin selbst braucht. Ginge über eine eigene Eingabezeile, die Gimbal an das Programm weiterreicht |
 | C und C++ mit CMake oder Makefile | mittel | Heute übersetzt Gimbal nur die eine Datei |
 | Kotlin, Groovy, PowerShell | mittel | Kotlin und Groovy laufen auf der JVM und können den Java-Debugger mitbenutzen, PowerShell über PowerShellEditorServices |

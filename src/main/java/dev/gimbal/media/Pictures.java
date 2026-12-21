@@ -3,8 +3,10 @@ package dev.gimbal.media;
 import dev.gimbal.core.Texts;
 import dev.gimbal.files.FileTypes;
 import dev.gimbal.ui.Images;
+import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.image.Image;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,6 +35,13 @@ public final class Pictures {
                 throw e;
             }
         }
+    }
+
+    /** Klein und schnell zu zeichnen. @param side laengere Seite in Bildpunkten */
+    public static Image thumbnail(Path file, int side) throws IOException {
+        BufferedImage image = SwingFXUtils.fromFXImage(read(file), null);
+        double f = Math.min(1, (double) side / Math.max(image.getWidth(), image.getHeight()));
+        return SwingFXUtils.toFXImage(ImageOps.resize(image, (int) Math.round(image.getWidth() * f), (int) Math.round(image.getHeight() * f)), null);
     }
 
     private static Image decode(Path file) throws IOException {

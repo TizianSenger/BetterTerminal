@@ -776,9 +776,21 @@ class AppTest {
             for (KeyCode k : new KeyCode[]{KeyCode.PLUS, KeyCode.MINUS, KeyCode.R, KeyCode.DIGIT0, KeyCode.RIGHT}) {
                 Event.fireEvent(stage.getScene().getFocusOwner() != null ? stage.getScene().getFocusOwner() : content, key(k));
             }
+            // Zweimal "T": Der Streifen geht zu und wieder auf
             // "Convert" oeffnet einen Dialog und wartet auf eine Antwort, siehe ConvertDialogTest
             content.lookupAll(".button").stream().map(javafx.scene.control.ButtonBase.class::cast).filter(b -> !"Convert".equals(b.getText()))
                     .forEach(javafx.scene.control.ButtonBase::fire);
+        });
+        Fx.run(() -> window.openFile(bilder.resolve("a.png")));
+        Fx.run(() -> {
+            // Zu oder auf, je nachdem, was die Knoepfe oben hinterlassen haben
+            if (!active().content().lookup(".filmstrip").isVisible()) Event.fireEvent(stage.getScene().getFocusOwner(), key(KeyCode.T));
+        });
+        Fx.await("Streifen mit beiden Bildern", 10, () -> active().content().lookup(".filmstrip") instanceof javafx.scene.control.ListView<?> l && l.isVisible() && l.getItems().size() == 2);
+        Fx.run(() -> {
+            javafx.scene.control.ListView<?> l = (javafx.scene.control.ListView<?>) active().content().lookup(".filmstrip");
+            l.getSelectionModel().select(l.getSelectionModel().getSelectedIndex() == 0 ? 1 : 0);
+            assertTrue(((ImageTab) active()).file().getFileName().toString().equals(l.getSelectionModel().getSelectedItem().toString().replaceAll(".*[\\\\/]", "")));
         });
         Path kaputt = Files.writeString(Files.createDirectories(dir.resolve("kaputt")).resolve("kaputt.png"), "kein Bild");
         Fx.run(() -> window.openFile(kaputt));

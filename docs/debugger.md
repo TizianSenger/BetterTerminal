@@ -25,6 +25,7 @@ Bei Python, JavaScript, TypeScript, Go, C, C++, Rust und C# startet Gimbal die o
 | Aktion | Kürzel |
 |---|---|
 | Haltepunkt setzen oder entfernen | `F9` |
+| Nur anhalten, wenn eine Bedingung stimmt | `Alt+F9` oder Rechtsklick auf den Punkt |
 | Starten | `Shift+F9` |
 | Weiterlaufen | `F5` oder `Ctrl+F8` |
 | Zur nächsten Zeile | `F10` |
@@ -68,6 +69,7 @@ Für alles, was Gimbal nicht selbst startet, etwa Tests mit Maven oder ein Serve
 
 ## Gut zu wissen
 
+- **Bedingungen** wie `i == 100` oder `name == "Ada"` machen aus dem Punkt einen Ring. In Java gehen Vergleiche, `&&`, `||`, `!` und Klammern, aber keine Rechnungen; Texte vergleicht `==` dort nach Inhalt. In den anderen Sprachen gilt deren eigene Schreibweise. Lässt sich eine Bedingung nicht prüfen, hält das Programm an und sagt, warum.
 - Haltepunkte wandern beim Tippen mit und bleiben nach einem Neustart. **Debug: remove all breakpoints** entfernt alle.
 - Änderst du den Code, während das Programm läuft, gilt das erst nach dem nächsten Start.
 - Steht in den Variablen „compiled without debug information“, wurde die Klasse ohne Variablennamen übersetzt.
