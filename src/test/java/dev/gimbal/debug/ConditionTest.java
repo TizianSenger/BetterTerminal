@@ -58,7 +58,7 @@ class ConditionTest {
         assertEquals("i == 3", b.condition(file, 7), "wandert mit");
         assertEquals("", b.condition(file, 5));
         assertEquals(Map.of(7, "i == 3", 11, ""), b.snapshot().get(file));
-        for (int n = 0; n < 100 && !(Files.exists(store) && Files.readString(store).contains("11")); n++) Thread.sleep(20);
+        awaitSaved(store, 11);
         Breakpoints again = new Breakpoints(store);
         assertEquals("i == 3", again.condition(file, 7));
         assertTrue(again.has(file, 11));
@@ -67,7 +67,15 @@ class ConditionTest {
         again.toggle(file, 7);
         again.toggle(file, 7);
         assertEquals("", again.condition(file, 7), "neu gesetzt heisst ohne Bedingung");
+        again.toggle(file, 20);
+        awaitSaved(store, 20); // sonst schriebe es noch, waehrend der Ordner schon geloescht wird
         Files.writeString(store, "{\"" + file.toString().replace("\\", "\\\\") + "\": [3, null, -1, {\"line\": 4, \"condition\": \"an\"}, {}]}");
         assertEquals(Map.of(3, "", 4, "an"), new Breakpoints(store).snapshot().get(file));
+    }
+
+    /** Der Haltepunkt mit der hoechsten Zeile steht zuletzt; die Zahl allein koennte auch im Pfad vorkommen. */
+    private static void awaitSaved(Path store, int line) throws Exception {
+        String wanted = "(?s).*\\b" + line + "\\s*].*";
+        for (int n = 0; n < 250 && !(Files.exists(store) && Files.readString(store).matches(wanted)); n++) Thread.sleep(20);
     }
 }

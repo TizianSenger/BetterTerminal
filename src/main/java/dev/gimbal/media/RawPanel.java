@@ -28,9 +28,9 @@ final class RawPanel {
 
     Node node() {
         return Studio.sheet("RAW", Ui.label("Develops the photo again from what the sensor measured. Bright skies and dark corners still hold details here that are gone in a JPEG.", "muted", "wrap"),
-                MediaUi.slider("Exposure of the photo", exposure, 0, v -> String.format(Locale.ROOT, "%+.1f EV", v)),
-                MediaUi.slider("White balance", temperature, 0, RawPanel::percent),
-                MediaUi.slider("White balance tint", tint, 0, RawPanel::percent),
+                MediaUi.slider("Exposure", exposure, 0, v -> String.format(Locale.ROOT, "%+.1f EV", v)),
+                MediaUi.slider("Temperature", temperature, 0, RawPanel::percent),
+                MediaUi.slider("Tint", tint, 0, RawPanel::percent),
                 Ui.label("Everything on the other pages is applied after this.", "muted", "wrap"));
     }
 

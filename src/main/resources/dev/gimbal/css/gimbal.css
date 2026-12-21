@@ -629,9 +629,9 @@
 /* Ein Ring: haelt nur manchmal an */
 .breakpoint-area .breakpoint.conditional { -fx-background-color: -gimbal-danger, -gimbal-bg; -fx-background-insets: 0, 3; }
 .code-area .conflict-marker { -fx-background-color: -gimbal-raised; }
-.code-area .conflict-ours-line { -fx-background-color: linear-gradient(to right, -gimbal-info 0, -gimbal-info 3px, -gimbal-surface 3px); }
-.code-area .conflict-base-line { -fx-background-color: linear-gradient(to right, -gimbal-muted 0, -gimbal-muted 3px, -gimbal-bg 3px); }
-.code-area .conflict-theirs-line { -fx-background-color: linear-gradient(to right, -gimbal-warning 0, -gimbal-warning 3px, -gimbal-surface 3px); }
+.code-area .conflict-ours-line { -fx-background-color: -gimbal-info, -gimbal-surface; -fx-background-insets: 0, 0 0 0 3; }
+.code-area .conflict-base-line { -fx-background-color: -gimbal-muted, -gimbal-bg; -fx-background-insets: 0, 0 0 0 3; }
+.code-area .conflict-theirs-line { -fx-background-color: -gimbal-warning, -gimbal-surface; -fx-background-insets: 0, 0 0 0 3; }
 .conflict-hint .label { -fx-text-fill: -gimbal-text; }
 .code-area .execution-line { -fx-background-color: -gimbal-selection; }
 .debug-bar { -fx-padding: 4 8 4 8; -fx-border-color: transparent transparent -gimbal-border transparent; }

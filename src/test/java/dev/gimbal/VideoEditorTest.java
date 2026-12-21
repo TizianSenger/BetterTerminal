@@ -340,23 +340,26 @@ class VideoEditorTest {
         command("text");
         click("Name tag");
         assertShows("0:00.0 to 0:03.0");
-        // Spur unter Zeitmarken und Vorschaubildern; die Bilder kommen aus dem Hintergrund
-        double y = Fx.get(() -> {
+        drag(".wave-view", 0.3, textRow(), 0.5, textRow());
+        assertShows("0:00.8 to 0:03.8");
+        drag(".wave-view", 0.948, textRow(), 0.7, textRow());
+        assertShows("0:00.8 to 0:02.8");
+        command("undo");
+        assertShows("0:00.8 to 0:03.8");
+    }
+
+    /** Wo der Balken mit dem Text liegt: unter Zeitmarken und Vorschaubildern. Die kommen spaeter und schieben ihn tiefer. */
+    private static double textRow() throws Exception {
+        return Fx.get(() -> {
             Node wave = find(".wave-view");
             double h = wave.getLayoutBounds().getHeight();
             for (double at = 0.02; at < 1; at += 0.02) {
                 var b = wave.localToScene(wave.getLayoutBounds());
-                TestApp.mouse(wave, MouseEvent.MOUSE_MOVED, b.getMinX() + 0.3 * b.getWidth(), b.getMinY() + at * h);
+                TestApp.mouse(wave, MouseEvent.MOUSE_MOVED, b.getMinX() + 0.45 * b.getWidth(), b.getMinY() + at * h);
                 if (wave.getCursor() == javafx.scene.Cursor.OPEN_HAND) return at + 0.02;
             }
             throw new AssertionError("kein Balken in der Zeitleiste");
         });
-        drag(".wave-view", 0.3, y, 0.5, y);
-        assertShows("0:00.8 to 0:03.8");
-        drag(".wave-view", 0.948, y, 0.7, y);
-        assertShows("0:00.8 to 0:02.8");
-        command("undo");
-        assertShows("0:00.8 to 0:03.8");
     }
 
     @Test

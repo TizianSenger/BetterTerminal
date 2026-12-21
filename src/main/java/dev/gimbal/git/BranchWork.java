@@ -16,7 +16,6 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -71,17 +70,18 @@ final class BranchWork {
         Label title = Ui.label(s.operation() + " in progress", "group-title");
         Label hint = Ui.label(open == 0 ? "Everything is resolved. Continue to finish it."
                 : "Resolve " + Texts.count(open, "file", "files") + " under Conflicts, then continue.", "muted", "wrap");
-        Button next = Ui.button("Continue", "fth-play", () -> step(s, Step.CONTINUE), "primary");
+        Button next = Ui.button("Continue", null, () -> step(s, Step.CONTINUE), "primary");
         next.setDisable(open > 0);
         HBox buttons = new HBox(6, next);
         if (!"Merge".equals(s.operation())) {
-            Button skip = Ui.button("Skip", "fth-skip-forward", () -> step(s, Step.SKIP));
+            Button skip = Ui.button("Skip", null, () -> step(s, Step.SKIP));
             skip.setTooltip(Ui.tooltip("Leave out the commit it stopped at"));
             buttons.getChildren().add(skip);
         }
-        Button abort = Ui.button("Abort", "fth-x", () -> step(s, Step.ABORT));
+        Button abort = Ui.button("Abort", null, () -> step(s, Step.ABORT));
         abort.setTooltip(Ui.tooltip("Go back to how it was before"));
         buttons.getChildren().add(abort);
+        for (Node b : buttons.getChildren()) ((Button) b).setMinWidth(Button.USE_PREF_SIZE);
         VBox box = new VBox(8, title, hint, buttons);
         box.getStyleClass().add("git-operation");
         return box;

@@ -130,7 +130,7 @@ public final class Vision {
             return failed == null && code != 0 ? "The calculation stopped with code " + code : failed;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new CancellationException();
+            throw (CancellationException) new CancellationException().initCause(e);
         } finally {
             p.destroyForcibly();
             LIVE.remove(p);

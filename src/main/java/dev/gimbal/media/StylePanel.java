@@ -169,7 +169,9 @@ final class StylePanel implements AreaHandles.Subject {
             long now = System.nanoTime();
             boolean amend = dragging == s || pressed == s && now - pressedAt < TOGETHER_NANOS;
             dragging = s.isValueChanging() ? s : null;
-            pressed = s.isFocused() && dragging == null ? s : null;
+            // Nicht isFocused: Das gilt nur, solange das ganze Fenster vorn liegt
+            boolean typing = s.getScene() != null && s.getScene().getFocusOwner() == s;
+            pressed = typing && dragging == null ? s : null;
             pressedAt = now;
             own = true;
             subject.change(next.apply(v), amend);
