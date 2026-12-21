@@ -48,7 +48,10 @@ final class ActionRecorder implements WorkEvents.Listener {
         activity = app.activity.recent();
         activity.addListener((ListChangeListener<Activity.Entry>) c -> {
             while (c.next()) {
-                for (Activity.Entry e : c.getAddedSubList()) log("Gimbal: " + e.text() + (e.failed() ? " (failed)" : ""));
+                for (Activity.Entry e : c.getAddedSubList()) {
+                    if (c.wasReplaced() && e.running()) continue; // nur ein Zwischenstand in Prozent
+                    log("Gimbal: " + e.text() + (e.failed() ? " (failed)" : ""));
+                }
             }
         });
         settings = tree(app.prefs());

@@ -1,7 +1,7 @@
 package dev.gimbal.media;
 
 import dev.gimbal.media.ImageOps.Mark;
-import dev.gimbal.ui.ImageStage;
+import dev.gimbal.ui.Surface;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.layout.Pane;
@@ -18,10 +18,10 @@ final class ImageOverlay {
     private static final Color SHADE = Color.color(0, 0, 0, 0.5);
     private static final double HANDLE = 8;
 
-    private final ImageStage stage;
+    private final Surface stage;
     private final Pane layer = new Pane();
 
-    ImageOverlay(ImageStage stage) {
+    ImageOverlay(Surface stage) {
         this.stage = stage;
         layer.setMouseTransparent(true);
         stage.overlay(layer);
@@ -101,9 +101,10 @@ final class ImageOverlay {
     }
 
     private Rectangle rectangle(double x, double y, double w, double h) {
+        // Ueber beide Ecken, denn ein gedrehtes Video vertauscht Breite und Hoehe
         Point2D p = stage.toStage(x, y);
-        double zoom = stage.zoomProperty().get();
-        return new Rectangle(p.getX(), p.getY(), w * zoom, h * zoom);
+        Point2D q = stage.toStage(x + w, y + h);
+        return new Rectangle(Math.min(p.getX(), q.getX()), Math.min(p.getY(), q.getY()), Math.abs(q.getX() - p.getX()), Math.abs(q.getY() - p.getY()));
     }
 
     static Cursor cursor(CropBox.Grip grip) {

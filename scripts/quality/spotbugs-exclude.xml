@@ -19,7 +19,7 @@
   <Match><Class name="~dev\.gimbal\.companion\.CompanionMenu.*"/><Bug pattern="SE_BAD_FIELD_INNER_CLASS"/></Match>
   <!-- JavaFX gibt abgespielte Dateien erst nach einer Speicherbereinigung frei; ohne sie laesst sich eine WAV-Datei nicht ersetzen -->
   <Match>
-    <Class name="dev.gimbal.media.AudioEdit"/>
+    <Class name="dev.gimbal.media.MediaFiles"/>
     <Bug pattern="DM_GC"/>
   </Match>
 </FindBugsFilter>

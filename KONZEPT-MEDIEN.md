@@ -154,19 +154,12 @@ So halten wir es fest, damit es morgen nahtlos weitergeht.
 - **Audioeditor für WAV** (`AudioEdit`, `AudioEditor`): schneiden, blenden, teilen, Lautstärke, Lautheit angleichen, Pausen kürzen. Geht ohne FFmpeg.
 - **Protokoll der Bedienschritte** (`core/ActionLog`, `ui/ActionRecorder`), siehe [docs/probleme-loesen.md](docs/probleme-loesen.md).
 
-**Offen: FFmpeg, und damit Video und alle anderen Tonformate**
+- **FFmpeg** (`media/Ffmpeg`): LGPL-Fassung im Paket, Quelle und Prüfsummen in `scripts/servers/ffmpeg.json`. Kodiert wird mit OpenH264, das läuft auf jedem Rechner gleich. Quelle ist `FFmpeg-Builds/FFmpeg-Builds`, das frühere `BtbN/FFmpeg-Builds`, auf das ffmpeg.org verweist (im November 2026 in eine Organisation umgezogen, gleiche GitHub-ID).
+- **Videoeditor** (`VideoEdit`, `VideoEditor`): alles aus der Tabelle „Videos“.
+- **Andere Tonformate:** MP3, M4A, OGG und FLAC lesen und schreiben, AIFF und AAC nur lesen.
 
-Noch nichts davon ist gebaut. Ausgesucht ist:
+**Noch offen**
 
-- Quelle: `FFmpeg-Builds/FFmpeg-Builds` auf GitHub. Das ist das frühere `BtbN/FFmpeg-Builds`, auf das ffmpeg.org verweist; es ist im November 2026 in eine Organisation umgezogen (gleiche GitHub-ID, 292087234).
-- Stand `autobuild-2026-11-30-12-45`: Monatsstände bleiben länger liegen, Tagesstände werden bald gelöscht.
-- Fassung **lgpl-shared**, sie ist mit 83 MB halb so groß wie die normale. Prüfsummen (SHA-256) laut GitHub:
-  - `ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-shared-9.1.zip`: `6a8af335105d39a89a4314b03d913e5e2d37a54301ba3c88e9d4a02b04fdced7`
-  - `ffmpeg-n9.1-7-gb19b76de55-linux64-lgpl-shared-9.1.tar.xz`: `aa4a7da5ba80ffa819dd4eed785a40a5b3e28b513d72e48670208ec8f2afbbfc`
-- Für den Mac gibt es dort nichts, da bleibt FFmpeg aus dem PATH (Homebrew).
-
-Reihenfolge:
-
-1. FFmpeg laden, prüfen und ins Paket legen (`fetch-bundle.ps1`, `build-app.sh`), über `Bundle.resolve` oder den PATH finden. Zuerst nachsehen, welche H.264-Encoder die LGPL-Fassung unter Windows wirklich hat.
-2. Videoeditor nach dem Abschnitt „Videos“. `CutList` (Schnittliste) und `CropBox` (Rahmen) sind dafür schon da.
-3. MP3, M4A, OGG und FLAC im Audioeditor öffnen und speichern.
+- Das Linux-Paket mit FFmpeg ist nie gebaut worden, für den Mac gibt es keins zum Mitliefern.
+- Stufe 4: Clips zusammenfügen, Text einblenden, Tempo nur für Teile.
+- Encoder der Grafikkarte (NVENC, AMF, Quick Sync) wären bei langen Videos schneller.

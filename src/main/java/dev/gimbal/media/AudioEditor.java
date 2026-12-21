@@ -6,6 +6,7 @@ import dev.gimbal.core.Texts;
 import dev.gimbal.core.Trash;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
+import dev.gimbal.files.FileTypes;
 import dev.gimbal.media.AudioEdit.State;
 import dev.gimbal.ui.Dialogs;
 import dev.gimbal.ui.Ui;
@@ -32,7 +33,7 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 /** Die Oberflaeche zum Bearbeiten von Tonaufnahmen: Wellenform, darunter die Werkzeuge. */
-public final class AudioEditor extends BorderPane {
+public final class AudioEditor extends BorderPane implements MediaEditor {
     private static final double SKIP_SECONDS = 5;
     /** Laenge einer Blende, wenn nichts ausgewaehlt ist. */
     private static final int FADE_SECONDS = 2;
@@ -61,10 +62,34 @@ public final class AudioEditor extends BorderPane {
     private final Label decibels = Ui.label(db(0), "slider-value");
     private final Button undo = Ui.iconButton("fth-corner-up-left", "Undo (Ctrl+Z)", () -> command("undo"));
     private final Button redo = Ui.iconButton("fth-corner-up-right", "Redo (Ctrl+Y)", () -> command("redo"));
-    private final Button cut = tool("Delete", "fth-scissors", "Cut the selection out (Del)", () -> command("delete"));
-    private final Button keep = tool("Keep only", "fth-crop", "Keep the selection, drop the rest", this::keepSelection);
-    private final Button parts = tool("Save parts …", null, "One file per part between the split marks", this::saveParts);
-    private final Button save = tool("Save", "fth-save", "Save (Ctrl+S)", this::save);
+    private final Button cut = MediaUi.button("Delete", "fth-scissors", "Cut the selection out (Del)", () -> command("delete"));
+    private final Button keep = MediaUi.button("Keep only", "fth-crop", "Keep the selection, drop the rest", this::keepSelection);
+    private final Button parts = MediaUi.button("Save parts …", null, "One file per part between the split marks", this::saveParts);
+    private final Button save = MediaUi.button("Save", "fth-save", "Save (Ctrl+S)", this::save);
+
+    /** Die Aufnahme fuer die Zeitleiste. */
+    private record Track(AudioEdit edit) implements WaveView.Model {
+        @Override
+        public long length() {
+            return edit.length();
+        }
+
+        @Override
+        public List<Long> joints() {
+            return edit.now().cuts().joints();
+        }
+
+        @Override
+        public List<Long> splits() {
+            return edit.splitPositions();
+        }
+
+        @Override
+        public WaveView.Peaks peaks() {
+            Take take = edit.take();
+            return (from, length, width) -> WaveView.peaks(take, from, length, width);
+        }
+    }
 
     /** Eine gelesene Aufnahme, bereit zum Bearbeiten. */
     public static final class Recording {
@@ -75,9 +100,9 @@ public final class AudioEditor extends BorderPane {
         }
     }
 
-    /** Liest die Datei. Blockiert. */
-    public static Recording read(Path file) throws IOException {
-        Sound sound = Sound.read(file);
+    /** Liest die Datei. Blockiert. @param temp Ordner fuer Zwischendateien */
+    public static Recording read(Path file, Path temp) throws IOException {
+        Sound sound = MediaFiles.readSound(file, temp);
         if (sound.frames() == 0) throw new IOException("The recording is empty");
         return new Recording(sound);
     }
@@ -88,7 +113,7 @@ public final class AudioEditor extends BorderPane {
         this.file = file;
         this.leave = leave;
         edit = new AudioEdit(recording.sound);
-        wave = new WaveView(edit, app.themes, this::moved);
+        wave = new WaveView(new Track(edit), app.themes, this::moved);
         player = new AudioPlayer(reason -> Platform.runLater(() -> app.workspace().toast(reason, Tone.WARNING)));
         getStyleClass().addAll("viewer", "audio-editor");
         setCenter(wave);
@@ -104,13 +129,6 @@ public final class AudioEditor extends BorderPane {
         moved();
     }
 
-    private static Button tool(String text, String icon, String tooltip, Runnable action) {
-        Button b = Ui.button(text, icon, action, "flat");
-        b.setTooltip(Ui.tooltip(tooltip));
-        b.setFocusTraversable(false);
-        return b;
-    }
-
     private Node bar() {
         volume.setPrefWidth(110);
         volume.setFocusTraversable(false);
@@ -118,30 +136,32 @@ public final class AudioEditor extends BorderPane {
         save.getStyleClass().remove("flat");
         save.getStyleClass().add("primary");
         FlowPane bar = new FlowPane(4, 4, play, time, MediaUi.separator(), cut, keep,
-                tool("Fade in", "fth-trending-up", "The selection, otherwise the first " + FADE_SECONDS + " seconds", () -> fade(true)),
-                tool("Fade out", "fth-trending-down", "The selection, otherwise the last " + FADE_SECONDS + " seconds", () -> fade(false)),
-                tool("Split", "fth-columns", "Set or remove a split mark here (S)", () -> command("split")), parts,
+                MediaUi.button("Fade in", "fth-trending-up", "The selection, otherwise the first " + FADE_SECONDS + " seconds", () -> fade(true)),
+                MediaUi.button("Fade out", "fth-trending-down", "The selection, otherwise the last " + FADE_SECONDS + " seconds", () -> fade(false)),
+                MediaUi.button("Split", "fth-columns", "Set or remove a split mark here (S)", () -> command("split")), parts,
                 MediaUi.separator(), Ui.icon("fth-volume-2"), volume, decibels,
-                tool("Normalize", "fth-bar-chart-2", "Bring the recording to a usual loudness", this::normalize),
-                tool("Shorten pauses", "fth-minimize-2", "Cut long silence down to " + PAUSE_SECONDS + " seconds", this::shortenPauses),
+                MediaUi.button("Normalize", "fth-bar-chart-2", "Bring the recording to a usual loudness", this::normalize),
+                MediaUi.button("Shorten pauses", "fth-minimize-2", "Cut long silence down to " + PAUSE_SECONDS + " seconds", this::shortenPauses),
                 MediaUi.separator(), undo, redo, MediaUi.separator(),
-                tool("Cancel", null, "Stop editing", this::cancel), save,
-                tool("Save as …", null, "Save a copy (Ctrl+Shift+S)", this::chooseName));
+                MediaUi.button("Cancel", null, "Stop editing", this::cancel), save,
+                MediaUi.button("Save as …", null, "Save a copy (Ctrl+Shift+S)", this::chooseName));
         bar.getStyleClass().addAll("viewer-bar", "media-bar");
         return bar;
     }
 
     // ---------------------------------------------------------------- Zustand
 
+    @Override
     public ReadOnlyBooleanProperty modifiedProperty() {
         return modified.getReadOnlyProperty();
     }
 
+    @Override
     public void focus() {
         wave.requestFocus();
     }
 
-    /** Haelt das Abspielen an. */
+    @Override
     public void dispose() {
         pause();
     }
@@ -232,6 +252,7 @@ public final class AudioEditor extends BorderPane {
 
     // ---------------------------------------------------------------- Befehle
 
+    @Override
     public void command(String command) {
         switch (command) {
             case "play" -> {
@@ -241,8 +262,8 @@ public final class AudioEditor extends BorderPane {
             case "pause" -> pause();
             case "back" -> skip(-SKIP_SECONDS);
             case "forward" -> skip(SKIP_SECONDS);
-            case "start" -> wave.select(wave.cursor(), wave.selectionTo() > wave.cursor() ? wave.selectionTo() : edit.length());
-            case "end" -> wave.select(wave.selectionFrom() < wave.cursor() ? wave.selectionFrom() : 0, wave.cursor());
+            case "start" -> wave.selectFromCursor();
+            case "end" -> wave.selectToCursor();
             case "cancel" -> wave.select(0, 0);
             case "delete" -> deleteSelection();
             case "split" -> change(() -> edit.split(wave.cursor()));
@@ -331,16 +352,29 @@ public final class AudioEditor extends BorderPane {
 
     private void save() {
         if (!modified.get()) return;
+        if (!overwritable()) {
+            chooseName();
+            return;
+        }
         String kept = Trash.available() ? "The original goes to the recycle bin." : "There is no recycle bin here, the original will be gone.";
         if (app.workspace().confirm("Save recording", "Overwrite " + Texts.name(file) + "? " + kept, "Overwrite")) write(file);
+    }
+
+    /** Manche Formate kann Gimbal nur lesen, etwa AIFF. */
+    private boolean overwritable() {
+        return MediaFiles.writable().contains(FileTypes.extension(file));
     }
 
     private void chooseName() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Save recording as");
         chooser.setInitialDirectory(ImageFiles.folder(file).toFile());
-        chooser.setInitialFileName(Texts.name(ImageFiles.copyName(file, "wav")));
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("WAV", "*.wav"));
+        chooser.setInitialFileName(Texts.name(ImageFiles.copyName(file, overwritable() ? FileTypes.extension(file) : "wav")));
+        for (String e : MediaFiles.writable()) {
+            FileChooser.ExtensionFilter filter = new FileChooser.ExtensionFilter(e.toUpperCase(Locale.ROOT), "*." + e);
+            chooser.getExtensionFilters().add(filter);
+            if (e.equals(FileTypes.extension(file))) chooser.setSelectedExtensionFilter(filter);
+        }
         File chosen = chooser.showSaveDialog(getScene().getWindow());
         if (chosen != null) write(chosen.toPath());
     }
@@ -348,7 +382,7 @@ public final class AudioEditor extends BorderPane {
     /** Schreibt die Datei; danach zeigt der Betrachter sie. */
     public void write(Path target) {
         State state = edit.now();
-        saving(Texts.name(target), () -> AudioEdit.write(edit.sound, state, target), () -> {
+        saving(Texts.name(target), () -> MediaFiles.writeSound(edit.sound, state, target, file), () -> {
             edit.history.saved(state);
             refresh();
             if (modified.get()) return; // inzwischen weitergearbeitet
@@ -361,12 +395,13 @@ public final class AudioEditor extends BorderPane {
     /** Aus "rede.wav" werden rede-1.wav, rede-2.wav und so weiter. */
     private void saveParts() {
         List<State> all = edit.parts();
+        String extension = overwritable() ? FileTypes.extension(file) : "wav";
         List<Path> targets = new ArrayList<>();
-        for (int i = 1; i <= all.size(); i++) targets.add(file.resolveSibling(ImageFiles.baseName(file) + "-" + i + ".wav"));
+        for (int i = 1; i <= all.size(); i++) targets.add(file.resolveSibling(ImageFiles.baseName(file) + "-" + i + "." + extension));
         int there = (int) targets.stream().filter(Files::exists).count();
         if (there > 0 && !app.workspace().confirm("Save parts", "Overwrite " + Texts.count(there, "existing file", "existing files") + "?", "Overwrite")) return;
         saving(all.size() + " parts", () -> {
-            for (int i = 0; i < all.size(); i++) AudioEdit.write(edit.sound, all.get(i), targets.get(i));
+            for (int i = 0; i < all.size(); i++) MediaFiles.writeSound(edit.sound, all.get(i), targets.get(i), file);
         }, () -> { });
     }
 
@@ -390,7 +425,7 @@ public final class AudioEditor extends BorderPane {
         });
     }
 
-    /** Vor dem Schliessen: fragt bei ungespeicherten Aenderungen. @return false haelt den Tab offen */
+    @Override
     public boolean confirmClose() {
         if (!modified.get()) return true;
         return switch (Dialogs.askSave(app.workspace().scene(), Texts.name(file))) {
@@ -402,8 +437,12 @@ public final class AudioEditor extends BorderPane {
 
     /** Speichert sofort, das Fenster wartet so lange: Danach ist der Tab zu, vielleicht auch Gimbal. */
     private boolean saveNow() {
+        if (!overwritable()) {
+            chooseName();
+            return false;
+        }
         try {
-            AudioEdit.write(edit.sound, edit.now(), file);
+            MediaFiles.writeSound(edit.sound, edit.now(), file, file);
             edit.history.saved(edit.now());
             return true;
         } catch (IOException | RuntimeException e) {

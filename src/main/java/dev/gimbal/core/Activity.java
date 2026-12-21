@@ -31,6 +31,21 @@ public final class Activity {
             this.id = id;
         }
 
+        /** Zwischenstand, etwa "Exporting film.mp4, 40 %". */
+        public void progress(String text) {
+            fx(() -> {
+                if (over) return;
+                for (int i = 0; i < recent.size(); i++) {
+                    Entry e = recent.get(i);
+                    if (e.id() != id) continue;
+                    Entry now = new Entry(id, e.started(), text, true, false);
+                    recent.set(i, now);
+                    if (e.equals(latest.get())) latest.set(now);
+                    return;
+                }
+            });
+        }
+
         public void done() {
             finish(null, false);
         }

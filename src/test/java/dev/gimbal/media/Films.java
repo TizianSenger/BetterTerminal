@@ -1,0 +1,38 @@
+package dev.gimbal.media;
+
+import dev.gimbal.media.Ffmpeg.Info;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+/** Kleine Videos fuer Tests, erzeugt mit FFmpeg. */
+public final class Films {
+    private Films() {}
+
+    public static boolean available() {
+        return Ffmpeg.available();
+    }
+
+    /** 4 s, 320 x 240, links rot, rechts blau, mit leisem Ton. */
+    public static Path film(Path target) throws IOException {
+        run(List.of("-f", "lavfi", "-i", "color=red:s=160x240:r=25:d=4,pad=320:240:0:0:blue", "-f", "lavfi", "-i", "sine=440:d=4,volume=0.05",
+                "-c:v", "libopenh264", "-b:v", "500k", "-g", "25", "-pix_fmt", "yuv420p", "-c:a", "aac", target.toString()));
+        return target;
+    }
+
+    public static Path convert(Path source, Path target) throws IOException {
+        run(List.of("-i", source.toString(), target.toString()));
+        return target;
+    }
+
+    /** Etwa "320x240, 4 s, sound". */
+    public static String describe(Path file) throws IOException {
+        Info i = Ffmpeg.probe(file);
+        return (i.video() ? i.width() + "x" + i.height() + ", " : "") + Math.round(i.seconds()) + " s, " + (i.sound() ? "sound" : "silent");
+    }
+
+    static void run(List<String> arguments) throws IOException {
+        Ffmpeg.run(arguments, new Ffmpeg.Job(), s -> { });
+    }
+}

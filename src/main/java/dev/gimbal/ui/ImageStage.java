@@ -14,7 +14,7 @@ import javafx.scene.shape.Rectangle;
  * Zeigt ein Bild, das sich zoomen und verschieben laesst: Mausrad zoomt auf die Maus, Doppelklick wechselt zwischen
  * Einpassen und Originalgroesse. Betrachter und Bearbeitung benutzen dieselbe Flaeche.
  */
-public final class ImageStage extends Pane {
+public final class ImageStage extends Pane implements Surface {
     private static final double MARGIN = 32;
     private static final double MIN_ZOOM = 0.02;
     private static final double MAX_ZOOM = 40;
@@ -105,6 +105,7 @@ public final class ImageStage extends Pane {
         return angle;
     }
 
+    @Override
     public ReadOnlyDoubleProperty zoomProperty() {
         return zoom.getReadOnlyProperty();
     }
@@ -159,17 +160,19 @@ public final class ImageStage extends Pane {
         applyZoom();
     }
 
-    /** Punkt auf der Flaeche -> Bildpunkt. Gilt nur ungedreht. */
+    /** Gilt nur ungedreht. */
+    @Override
     public Point2D toImage(double x, double y) {
         return new Point2D((x - view.getX()) / zoom.get(), (y - view.getY()) / zoom.get());
     }
 
-    /** Bildpunkt -> Punkt auf der Flaeche. Gilt nur ungedreht. */
+    /** Gilt nur ungedreht. */
+    @Override
     public Point2D toStage(double x, double y) {
         return new Point2D(view.getX() + x * zoom.get(), view.getY() + y * zoom.get());
     }
 
-    /** Legt etwas ueber das Bild, etwa den Rahmen zum Zuschneiden. */
+    @Override
     public void overlay(Node node) {
         node.setManaged(false);
         getChildren().add(node);

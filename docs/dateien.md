@@ -20,10 +20,12 @@ Programme wie `.exe` startet Gimbal nie per Klick.
 | Markdown | `.md` | **Source**, **Split** oder **Preview** oben rechts |
 | PDF | `.pdf` | blättern mit `Bild auf/ab`, suchen mit `Ctrl+F`, Zoom mit `Ctrl+Mausrad` |
 | Bilder | PNG, JPG, GIF, BMP, WebP, SVG | Mausrad zoomt, Ziehen verschiebt, `←` `→` blättert im Ordner, `R` dreht. Fotos vom Handy stehen richtig herum. SVG öffnet sich als Bild, **Edit as text** öffnet es im Editor. **Edit** [bearbeitet](#bilder-bearbeiten) das Bild |
-| Video | MP4 mit H.264 | Leertaste startet und hält an |
-| Audio | MP3, AAC, WAV | wie Video; WAV lässt sich [bearbeiten](#ton-bearbeiten) |
+| Video | MP4, MOV, MKV, WebM, AVI, WMV | Leertaste startet und hält an, **Edit** [bearbeitet](#videos-bearbeiten) |
+| Audio | MP3, AAC, M4A, WAV, AIFF, OGG, FLAC | wie Video, **Edit** [bearbeitet](#ton-bearbeiten) |
 
-Alles andere, etwa Word-Dateien oder MKV, öffnet das dafür installierte Programm.
+Alles andere, etwa Word-Dateien, öffnet das dafür installierte Programm.
+
+MP4 mit H.264, MP3, AAC und WAV spielt Gimbal direkt. Für alles andere legt FFmpeg erst eine Vorschau an, das dauert bei langen Videos einen Moment. Die Datei selbst bleibt unberührt. FFmpeg liegt im Windows- und Linux-Paket bei; auf dem Mac nimmt Gimbal das installierte, etwa von Homebrew.
 
 ![Markdown](bilder/markdown.png)
 
@@ -55,9 +57,21 @@ Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts, das beim Tippe
 - Beim Speichern fallen Angaben aus der Kamera weg, etwa Ort und Datum der Aufnahme.
 - Ungespeichertes ist nach dem Schließen weg, Gimbal fragt vorher nach.
 
+## Videos bearbeiten
+
+**Edit** zeigt unter dem Video eine Zeitleiste mit Vorschaubildern und Tonspur. Auswählen, schneiden und abspielen geht mit denselben Tasten wie beim [Ton](#ton-bearbeiten); die Vorschau überspringt Herausgeschnittenes. Dazu kommen:
+
+- **Zuschneiden:** Knopf mit dem Rahmen drücken und im Bild ziehen. **Remove crop** nimmt den Rahmen wieder weg.
+- **Drehen**, **Tempo** von 0,5× bis 4×, **stumm** und **Lautstärke**.
+- **Kamera:** speichert das Bild an dieser Stelle als PNG und öffnet es, dort lässt es sich gleich beschriften.
+
+**Save** überschreibt MP4-Dateien nach einer Rückfrage, die alte Fassung kommt in den Papierkorb. **Export** schreibt eine Kopie: MP4 in guter Qualität, MP4 bis zu einer Größe in MB, GIF oder nur den Ton. Den Fortschritt zeigt die Leiste unten, **Stop export** bricht ab. **Copy command** kopiert den genauen FFmpeg-Befehl.
+
+Wer nur Anfang oder Ende kürzt, bekommt das in Sekunden und ohne Verlust, der Schnitt kann aber etwa eine Sekunde danebenliegen. **Exact cut** im Feld **Export** schneidet genau und kodiert dafür neu.
+
 ## Ton bearbeiten
 
-Geht mit WAV bis etwa 50 Minuten. **Edit** zeigt die Wellenform.
+**Edit** zeigt die Wellenform, bis etwa 50 Minuten Länge in CD-Qualität. Speichern geht als WAV, MP3, M4A, OGG und FLAC. Alles außer WAV wird dabei neu kodiert und verliert jedes Mal ein wenig Qualität, FLAC ausgenommen.
 
 | Aktion | Kürzel |
 |---|---|

@@ -20,6 +20,12 @@ class CutListTest {
         assertEquals(19, c.source(19));
         assertEquals(30, c.source(20));
         assertEquals(100, c.source(90), "am Ende das Ende der Quelle");
+        assertEquals(30, c.next(25), "herausgeschnitten: weiter beim naechsten Stueck");
+        assertEquals(35, c.next(35));
+        assertEquals(-1, c.next(100));
+        assertEquals(20, c.position(25));
+        assertEquals(25, c.position(35));
+        assertEquals(90, c.position(100));
         assertEquals(List.of(new Piece(10, 20), new Piece(30, 40)), c.only(10, 30).pieces());
         assertEquals(List.of(new Piece(0, 100)), CutList.whole(100).without(50, 50).pieces(), "nichts geschnitten: ein Stueck");
         assertEquals(0, CutList.whole(100).without(0, 100).length());

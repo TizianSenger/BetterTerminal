@@ -53,7 +53,7 @@ import java.util.Map;
  * Die Oberflaeche zum Bearbeiten eines Bildes: oben das Bild, unten die Werkzeuge. Was getan wird, merkt sich
  * {@link ImageEdit}; gerechnet wird im Hintergrund, das Fenster bleibt auch bei grossen Fotos bedienbar.
  */
-public final class ImageEditor extends BorderPane {
+public final class ImageEditor extends BorderPane implements MediaEditor {
     /** Ein Werkzeug fuer die Maus. Hoechstens eins von shape und redaction ist gesetzt. */
     enum Tool {
         MOVE("fth-mouse-pointer", "Select and move marks, drag the image", null, null),
@@ -217,10 +217,12 @@ public final class ImageEditor extends BorderPane {
 
     // ---------------------------------------------------------------- Zustand
 
+    @Override
     public ReadOnlyBooleanProperty modifiedProperty() {
         return modified.getReadOnlyProperty();
     }
 
+    @Override
     public void focus() {
         stage.requestFocus();
     }
@@ -510,6 +512,7 @@ public final class ImageEditor extends BorderPane {
 
     // ---------------------------------------------------------------- Befehle
 
+    @Override
     public void command(String command) {
         switch (command) {
             case "undo", "redo" -> {
@@ -603,7 +606,7 @@ public final class ImageEditor extends BorderPane {
         });
     }
 
-    /** Vor dem Schliessen: fragt bei ungespeicherten Aenderungen. @return false haelt den Tab offen */
+    @Override
     public boolean confirmClose() {
         commitText();
         if (!modified.get()) return true;

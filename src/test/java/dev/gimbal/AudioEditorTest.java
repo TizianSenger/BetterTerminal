@@ -238,13 +238,15 @@ class AudioEditorTest {
     }
 
     @Test
-    void otherFormatsSayWhyNot() throws Exception {
+    void brokenFilesSayWhyNot() throws Exception {
         Path mp3 = Files.writeString(dir.resolve("lied.mp3"), "kein Ton");
         Fx.run(() -> {
             test.window.openFile(mp3);
             test.app.commands.run("media.edit");
-            assertFalse(((MediaTab) test.active()).editing());
         });
+        // Ohne FFmpeg heisst es, dass es fehlt, mit FFmpeg, dass die Datei kaputt ist
+        Fx.await("Meldung", 10, () -> TestApp.text(test.stage.getScene().getRoot()).matches("(?s).*(FFmpeg is missing|Can't edit lied.mp3).*"));
+        assertFalse(Fx.get(() -> ((MediaTab) test.active()).editing()));
         Path broken = Files.writeString(dir.resolve("kaputt.wav"), "kein Ton");
         Fx.run(() -> {
             test.window.openFile(broken);

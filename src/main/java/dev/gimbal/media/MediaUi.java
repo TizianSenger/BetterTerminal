@@ -4,6 +4,7 @@ import dev.gimbal.ui.Ui;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
@@ -31,6 +32,14 @@ final class MediaUi {
         b.setFocusTraversable(false); // Enter und Leertaste gehoeren der Bearbeitung, nicht dem letzten Knopf
         b.setToggleGroup(group);
         b.setOnAction(e -> selected.run());
+        return b;
+    }
+
+    /** Flacher Knopf fuer die Leiste unten. Nimmt nie den Fokus, damit die Tasten der Bearbeitung gehoeren. */
+    static Button button(String text, String icon, String tooltip, Runnable action) {
+        Button b = Ui.button(text, icon, action, "flat");
+        b.setTooltip(Ui.tooltip(tooltip));
+        b.setFocusTraversable(false);
         return b;
     }
 

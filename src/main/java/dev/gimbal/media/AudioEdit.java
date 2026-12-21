@@ -2,19 +2,14 @@ package dev.gimbal.media;
 
 import dev.gimbal.media.CutList.Piece;
 
-import com.sun.nio.file.ExtendedOpenOption;
-
 import javax.sound.sampled.AudioFileFormat;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,7 +23,6 @@ final class AudioEdit {
     static final double TARGET_LOUDNESS = -16;
     /** Hoechster Ausschlag nach dem Angleichen, in dB; etwas Luft, damit nichts uebersteuert. */
     static final double CEILING = -1;
-    private static final int RELEASE_TRIES = 40;
     /** Leiser gilt als Stille, in dB. */
     static final double SILENCE = -45;
 
@@ -186,34 +180,9 @@ final class AudioEdit {
             try (AudioInputStream in = new AudioInputStream(new Bytes(take, format), format, take.length())) {
                 AudioSystem.write(in, AudioFileFormat.Type.WAVE, temp.toFile());
             }
-            release(target);
-            ImageFiles.replace(target, temp);
+            MediaFiles.replace(target, temp);
         } finally {
             Files.deleteIfExists(temp);
-        }
-    }
-
-    /**
-     * JavaFX gibt eine abgespielte Datei auch nach dispose() erst frei, wenn die Speicherbereinigung laeuft; unter Windows
-     * laesst sie sich bis dahin nicht ersetzen. Stoesst sie an und wartet kurz. Klappt es nicht, meldet das Ersetzen den Grund.
-     */
-    @SuppressWarnings("PMD.DoNotCallGarbageCollectionExplicitly") // der einzige Weg, siehe oben
-    private static void release(Path file) {
-        if (File.separatorChar != '\\') return; // anderswo sperrt eine offene Datei nichts
-        for (int i = 0; i < RELEASE_TRIES && Files.exists(file); i++) {
-            try {
-                // Nur exklusiv: Sonst gelingt das Oeffnen, obwohl sich die Datei noch nicht ersetzen laesst
-                FileChannel.open(file, StandardOpenOption.WRITE, ExtendedOpenOption.NOSHARE_READ, ExtendedOpenOption.NOSHARE_WRITE, ExtendedOpenOption.NOSHARE_DELETE).close();
-                return;
-            } catch (IOException e) {
-                System.gc();
-            }
-            try {
-                Thread.sleep(50);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
         }
     }
 

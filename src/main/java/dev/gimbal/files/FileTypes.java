@@ -32,8 +32,11 @@ public final class FileTypes {
     }
 
     public static boolean isImage(Path p) { return IMAGES.contains(extension(p)); }
-    public static boolean isVideo(Path p) { return VIDEOS.contains(extension(p)); }
-    public static boolean isMedia(Path p) { return isVideo(p) || AUDIO.contains(extension(p)); }
+    public static boolean isVideo(Path p) { return VIDEOS.contains(extension(p)) || OTHER_VIDEOS.contains(extension(p)); }
+    public static boolean isMedia(Path p) { return isVideo(p) || AUDIO.contains(extension(p)) || OTHER_AUDIO.contains(extension(p)); }
+
+    /** Ton oder Video, das JavaFX nicht selbst abspielt; dafuer braucht es FFmpeg. */
+    public static boolean needsConversion(Path p) { return OTHER_VIDEOS.contains(extension(p)) || OTHER_AUDIO.contains(extension(p)); }
 
     public static boolean isPdf(Path p) { return "pdf".equals(extension(p)); }
 
@@ -43,7 +46,7 @@ public final class FileTypes {
     /** Dateien, die das System mit einem anderen Programm oeffnen soll. */
     public static boolean isForeign(Path p) {
         String e = extension(p);
-        return BINARY.contains(e) || ARCHIVES.contains(e) && !"jar".equals(e) || OTHER_VIDEOS.contains(e) || OTHER_AUDIO.contains(e);
+        return BINARY.contains(e) || ARCHIVES.contains(e) && !"jar".equals(e);
     }
 
     public static String icon(Path p) {

@@ -19,7 +19,7 @@ In WSL geht das nur mit Bash, nicht mit zsh oder fish. Sonst prüfen: **Settings
 Siehe [Offline und Firmennetz](offline-und-firmennetz.md#eigenes-jdk-und-firmen-zertifikate).
 
 **Ein Video startet nicht.**
-Gimbal spielt nur MP4 mit H.264.
+Gimbal spielt MP4 mit H.264 direkt, alles andere über FFmpeg. Fehlt FFmpeg, bietet Gimbal an, die Datei mit einem anderen Programm zu öffnen. Es liegt dem Paket bei; aus den Quellen gestartet holt es `scripts\fetch-bundle.ps1`, sonst zählt eins im PATH.
 
 **Etwas klappt nicht, und es steht nirgends warum.**
 Gimbal schreibt ein Protokoll nach `C:\Users\<du>\.gimbal\logs\gimbal-0.log`. Bei einem Fehler hilft es, das Ende dieser Datei mitzuschicken.

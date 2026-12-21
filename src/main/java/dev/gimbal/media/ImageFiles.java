@@ -209,7 +209,12 @@ public final class ImageFiles {
 
     /** Freier Name fuer eine Kopie, etwa "foto-edited.png", dann "foto-edited-2.png". */
     public static Path copyName(Path file, String extension) {
-        String base = baseName(file) + "-edited";
+        return freeName(file, "-edited", extension);
+    }
+
+    /** Freier Name neben der Datei, etwa "film-frame.png". */
+    static Path freeName(Path file, String addition, String extension) {
+        String base = baseName(file) + addition;
         Path p = file.resolveSibling(base + "." + extension);
         for (int i = 2; Files.exists(p); i++) p = file.resolveSibling(base + "-" + i + "." + extension);
         return p;

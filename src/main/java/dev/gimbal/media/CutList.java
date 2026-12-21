@@ -69,6 +69,22 @@ record CutList(List<Piece> pieces) {
         return pieces.isEmpty() ? 0 : pieces.get(pieces.size() - 1).to;
     }
 
+    /** Dieselbe Stelle der Quelle, wenn sie noch da ist, sonst der Anfang des naechsten Stuecks; -1 = danach kommt nichts mehr. */
+    long next(long source) {
+        for (Piece p : pieces) if (source < p.to) return Math.max(source, p.from);
+        return -1;
+    }
+
+    /** Stelle in der Quelle -> Stelle im Schnitt; Herausgeschnittenes zaehlt zum naechsten Stueck. */
+    long position(long source) {
+        long at = 0;
+        for (Piece p : pieces) {
+            if (source < p.to) return at + Math.max(0, source - p.from);
+            at += p.length();
+        }
+        return at;
+    }
+
     /** Stellen im Schnitt, an denen etwas herausgeschnitten wurde. */
     List<Long> joints() {
         List<Long> out = new ArrayList<>();

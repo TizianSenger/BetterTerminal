@@ -1,11 +1,16 @@
 package dev.gimbal.viewer;
 
+import dev.gimbal.core.Activity;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Texts;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.files.FileTypes;
 import dev.gimbal.media.AudioEditor;
+import dev.gimbal.media.Ffmpeg;
+import dev.gimbal.media.MediaEditor;
+import dev.gimbal.media.MediaFiles;
+import dev.gimbal.media.VideoEditor;
 import dev.gimbal.ui.FileTab;
 import dev.gimbal.ui.MediaCommands;
 import dev.gimbal.ui.Ui;
@@ -20,6 +25,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaException;
 import javafx.scene.media.MediaPlayer;
@@ -27,10 +33,14 @@ import javafx.scene.media.MediaPlayer.Status;
 import javafx.scene.media.MediaView;
 import javafx.util.Duration;
 
+import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Locale;
+import java.util.function.Supplier;
 
-/** Spielt Videos (MP4/H.264) und Audio ab. Pausiert, sobald ein anderer Tab vorne ist. WAV laesst sich mit "Edit" bearbeiten. */
+/**
+ * Spielt Videos und Audio ab und bearbeitet sie mit "Edit". Pausiert, sobald ein anderer Tab vorne ist. Was JavaFX nicht
+ * kennt, etwa MKV, wandelt FFmpeg vorher in eine Vorschau um; die Datei selbst bleibt unberuehrt.
+ */
 public final class MediaTab extends FileTab implements MediaCommands.Target {
     private final AppContext app;
     private final BorderPane root = new BorderPane();
@@ -42,7 +52,9 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
     private final HBox bar;
     private MediaPlayer player;
     /** Solange bearbeitet wird; sonst null. */
-    private AudioEditor editor;
+    private MediaEditor editor;
+    /** Umgewandelte Fassung zum Abspielen; null = JavaFX spielt die Datei selbst. */
+    private Path preview;
     private boolean opening;
     private boolean disposed;
 
@@ -56,7 +68,7 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
         time.setMinWidth(Label.USE_PREF_SIZE);
         HBox.setHgrow(seek, Priority.ALWAYS);
         bar = new HBox(12, play, time, seek, Ui.icon("fth-volume-2", "muted-icon"), volume);
-        if (editable()) bar.getChildren().add(Ui.button("Edit", "fth-edit-2", this::edit, "flat"));
+        bar.getChildren().add(Ui.button("Edit", "fth-edit-2", this::edit, "flat"));
         bar.setAlignment(Pos.CENTER);
         bar.getStyleClass().add("viewer-bar");
         screen.setMinSize(0, 0);
@@ -76,7 +88,34 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
             screen.requestFocus();
             toggle();
         });
-        start(true);
+        if (FileTypes.needsConversion(file)) convert();
+        else start(true);
+    }
+
+    private Path previews() {
+        return app.dirs.root().resolve("preview");
+    }
+
+    private void convert() {
+        if (!Ffmpeg.available()) {
+            cannotPlay();
+            return;
+        }
+        screen.getChildren().setAll(Ui.label("Preparing a preview …", "muted"));
+        Activity.Task task = app.activity.start("Preparing a preview of " + Texts.name(file()) + " …");
+        Async.run(() -> MediaFiles.preview(file(), previews()), made -> {
+            task.done("Prepared a preview of " + Texts.name(file()));
+            if (disposed) {
+                MediaFiles.discard(made);
+                return;
+            }
+            preview = made;
+            screen.getChildren().clear();
+            if (!editing()) start(true);
+        }, t -> {
+            task.failed("Couldn't prepare a preview of " + Texts.name(file()));
+            cannotPlay();
+        });
     }
 
     private void start(boolean autoPlay) {
@@ -89,10 +128,6 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
 
     // ---------------------------------------------------------------- Bearbeiten
 
-    private boolean editable() {
-        return "wav".equals(FileTypes.extension(file()));
-    }
-
     @Override
     public boolean editing() {
         return editor != null;
@@ -101,18 +136,21 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
     @Override
     public void edit() {
         if (editing() || opening) return;
-        if (!editable()) {
-            app.workspace().toast("Only WAV recordings can be edited so far, not " + FileTypes.extension(file()).toUpperCase(Locale.ROOT) + ".", Tone.INFO);
+        if (!"wav".equals(FileTypes.extension(file())) && !Ffmpeg.available()) {
+            app.workspace().toast(Ffmpeg.MISSING, Tone.INFO);
             return;
         }
         opening = true;
         closePlayer(); // er haelt die Datei offen, dann liesse sie sich nicht ersetzen
-        Async.run(() -> AudioEditor.read(file()), recording -> {
+        Async.run(this::prepare, ready -> {
             opening = false;
-            if (disposed) return;
-            editor = new AudioEditor(app, file(), recording, this::leaveEditor);
+            if (disposed) {
+                if (preview != null) MediaFiles.discard(preview);
+                return;
+            }
+            editor = ready.get();
             modifiedProperty().bind(editor.modifiedProperty());
-            root.setCenter(editor);
+            root.setCenter((Node) editor);
             root.setBottom(null);
             editor.focus();
         }, t -> {
@@ -123,13 +161,29 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
         });
     }
 
+    /** Liest die Datei im Hintergrund. @return baut danach auf dem JavaFX-Thread die Oberflaeche */
+    private Supplier<MediaEditor> prepare() throws IOException {
+        if (!FileTypes.isVideo(file())) {
+            AudioEditor.Recording recording = AudioEditor.read(file(), previews());
+            return () -> new AudioEditor(app, file(), recording, this::leaveEditor);
+        }
+        VideoEditor.Clip clip = VideoEditor.read(file());
+        if (preview == null && (clip.needsPreview() || FileTypes.needsConversion(file()))) preview = MediaFiles.preview(file(), previews());
+        return () -> new VideoEditor(app, file(), clip, preview == null ? file() : preview, this::leaveEditor);
+    }
+
     private void leaveEditor() {
         modifiedProperty().unbind();
         modifiedProperty().set(false);
+        editor.dispose();
         editor = null;
+        // Nach dem Speichern zeigt die alte Vorschau nicht mehr, was in der Datei steht
+        if (preview != null) MediaFiles.discard(preview);
+        preview = null;
         root.setCenter(screen);
         root.setBottom(bar);
-        start(false);
+        if (FileTypes.needsConversion(file())) convert();
+        else start(false);
         screen.requestFocus();
     }
 
@@ -154,7 +208,7 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
     // ---------------------------------------------------------------- Abspielen
 
     private void open(boolean autoPlay) {
-        Media media = new Media(file().toUri().toString());
+        Media media = new Media((preview == null ? file() : preview).toUri().toString());
         media.setOnError(() -> {
             if (player == null || player.getMedia() == media) fail();
         });
@@ -193,9 +247,22 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
         player.setAutoPlay(autoPlay);
     }
 
+    /** JavaFX kann die Datei nicht abspielen, etwa ein MP4 mit HEVC vom Handy: einmal umwandeln und neu versuchen. */
     private void fail() {
-        screen.getChildren().setAll(Ui.label("This format can't be played. "
-                + "Supported are MP4 with H.264 as well as MP3, AAC and WAV.", "muted", "wrap"));
+        if (disposed || editing() || opening) return;
+        closePlayer();
+        if (preview == null && Ffmpeg.available()) convert();
+        else cannotPlay();
+    }
+
+    private void cannotPlay() {
+        if (disposed) return;
+        VBox box = new VBox(10, Ui.label("This file can't be played." + (Ffmpeg.available() ? "" : " Without FFmpeg, Gimbal plays "
+                + "MP4 with H.264 as well as MP3, AAC and WAV."), "muted", "wrap"),
+                Ui.button("Open with another program", "fth-external-link", () -> app.workspace().openUrl(file().toUri().toString())));
+        box.setAlignment(Pos.CENTER);
+        box.setMaxSize(VBox.USE_PREF_SIZE, VBox.USE_PREF_SIZE);
+        screen.getChildren().setAll(box);
         play.setDisable(true);
         seek.setDisable(true);
     }
@@ -246,5 +313,6 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
         disposed = true;
         if (editing()) editor.dispose();
         closePlayer();
+        if (preview != null) MediaFiles.discard(preview);
     }
 }

@@ -67,3 +67,21 @@ Assert-Ok 'js-debug entpacken'
 # Das Zip enthaelt schon den Ordner netcoredbg
 Expand-Archive -Path ".cache\$($debug.netcoredbg.file)" -DestinationPath "$bundle\debug" -Force
 Write-Host "Debug-Adapter liegen in $bundle\debug"
+
+# FFmpeg zum Bearbeiten von Videos und Ton (LGPL-Fassung); Version und Pruefsummen in scripts/servers/ffmpeg.json
+$ffmpeg = (Get-Content -Raw scripts\servers\ffmpeg.json | ConvertFrom-Json).windows
+$archive = ".cache\$($ffmpeg.file)"
+if (-not (Test-Path $archive)) {
+    Write-Host 'Lade FFmpeg ...'
+    Invoke-WebRequest -UseBasicParsing $ffmpeg.url -OutFile "$archive.part"
+    Move-Item "$archive.part" $archive
+}
+if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $ffmpeg.sha256) { throw "Pruefsumme von $archive stimmt nicht. Datei loeschen und erneut bauen." }
+$unpacked = '.cache\ffmpeg-neu'
+if (Test-Path $unpacked) { Remove-Item -Recurse -Force $unpacked }
+Expand-Archive -Path $archive -DestinationPath $unpacked
+New-Item -ItemType Directory -Force "$bundle\ffmpeg" | Out-Null
+# Ohne ffplay, Header und Doku; die Lizenz muss mit
+Copy-Item "$unpacked\*\bin\ffmpeg.exe", "$unpacked\*\bin\*.dll", "$unpacked\*\LICENSE.txt" "$bundle\ffmpeg"
+Remove-Item -Recurse -Force $unpacked
+Write-Host "FFmpeg liegt in $bundle\ffmpeg"

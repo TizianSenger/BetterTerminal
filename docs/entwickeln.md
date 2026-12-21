@@ -51,7 +51,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`. Ist VS C
 | `lsp` | Sprachserver starten und ansprechen |
 | `editor` | Editor, Farben, Vorschläge, Markdown, Problemliste |
 | `files`, `viewer` | Explorer; Bild, Video, PDF |
-| `media` | Bilder und Ton bearbeiten. Rechnen (`ImageOps`, `ImageEdit`, `AudioEdit`, `CutList`) ist von der Oberfläche getrennt (`ImageEditor`, `AudioEditor`) |
+| `media` | Bilder, Videos und Ton bearbeiten. Rechnen (`ImageEdit`, `VideoEdit`, `AudioEdit`, `CutList`) ist von der Oberfläche getrennt (`ImageEditor`, `VideoEditor`, `AudioEditor`). Nur `Ffmpeg` startet FFmpeg |
 | `companion` | Roboter auf dem Desktop: Fenster in Swing, eigener 3D-Renderer, Musikerkennung. Quelltext der Figur: `scripts/companion` |
 | `search` | Suche im ganzen Projekt und ihr Panel |
 | `run` | Projekte erkennen, Aufgaben starten, bauen, testen |
@@ -69,5 +69,6 @@ Zwei Regeln:
 - **Java**: Version, Adresse und Prüfsumme in `JavaServer.java`. Ab 1.62.0 verlangt der Server Java 25, deshalb steht dort 1.61.0.
 - **Node-Server**: Versionen in `scripts/servers/package.json`, danach dort `npm install` und `npm audit`. TypeScript bleibt bei 5.x, Version 7 passt nicht zu diesem Server.
 - **Node**: Version und Prüfsummen in `scripts/servers/node.json`.
+- **FFmpeg**: Version, Adressen und Prüfsummen in `scripts/servers/ffmpeg.json`. Nur die LGPL-Fassung nehmen, und nur Monatsstände: Tagesstände werden bald gelöscht.
 
 Danach `fetch-bundle.ps1` und `mvn test`.

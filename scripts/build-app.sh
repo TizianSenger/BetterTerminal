@@ -27,6 +27,16 @@ tar -xJf ".cache/$NODE_FILE" -C .cache/bundle/node --strip-components=2 "node-$N
 (cd scripts/servers && npm ci --ignore-scripts --no-audit --no-fund --silent)
 node scripts/servers/pack.js .cache/bundle/servers
 
+# FFmpeg zum Bearbeiten von Videos und Ton (LGPL-Fassung)
+FFMPEG_FILE=$(node -p 'require("./scripts/servers/ffmpeg.json").linux.file')
+FFMPEG_URL=$(node -p 'require("./scripts/servers/ffmpeg.json").linux.url')
+FFMPEG_SHA=$(node -p 'require("./scripts/servers/ffmpeg.json").linux.sha256')
+[ -f ".cache/$FFMPEG_FILE" ] || { curl -fSL -o ".cache/$FFMPEG_FILE.part" "$FFMPEG_URL"; mv ".cache/$FFMPEG_FILE.part" ".cache/$FFMPEG_FILE"; }
+echo "$FFMPEG_SHA  .cache/$FFMPEG_FILE" | sha256sum -c --quiet
+mkdir -p .cache/bundle/ffmpeg
+tar -xJf ".cache/$FFMPEG_FILE" -C .cache/bundle/ffmpeg --strip-components=2 "${FFMPEG_FILE%.tar.xz}/bin/ffmpeg"
+tar -xJf ".cache/$FFMPEG_FILE" -C .cache/bundle/ffmpeg --strip-components=1 "${FFMPEG_FILE%.tar.xz}/LICENSE.txt"
+
 mvn -q -B clean package -Dbuild.dir=build
 
 # Schneller starten (AppCDS), wie in build-app.ps1
