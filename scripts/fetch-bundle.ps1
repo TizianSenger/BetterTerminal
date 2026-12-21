@@ -59,7 +59,10 @@ foreach ($a in $debug.PSObject.Properties) {
 # Das Wheel ist ein Zip; gebraucht wird nur der Ordner debugpy
 $wheel = ".cache\debug-wheel"
 if (Test-Path $wheel) { Remove-Item -Recurse -Force $wheel }
-Expand-Archive -Path ".cache\$($debug.debugpy.file)" -DestinationPath $wheel
+New-Item -ItemType Directory -Force $wheel | Out-Null
+# Nicht mit Expand-Archive: Das nimmt in Windows PowerShell nur Dateien mit der Endung .zip
+& "$env:SystemRoot\System32\tar.exe" -xf ".cache\$($debug.debugpy.file)" -C $wheel
+Assert-Ok 'debugpy entpacken'
 Move-Item "$wheel\debugpy" "$bundle\debug\debugpy"
 Remove-Item -Recurse -Force $wheel
 & "$env:SystemRoot\System32\tar.exe" -xzf ".cache\$($debug.'js-debug'.file)" -C "$bundle\debug"
