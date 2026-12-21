@@ -43,6 +43,7 @@ public class GimbalApp extends Application {
             Font.loadFont(GimbalApp.class.getResourceAsStream("/dev/gimbal/fonts/CascadiaMono-" + style + ".ttf"), 14);
         }
         app = new AppContext(AppDirs.standard());
+        app.actions.log("started Gimbal");
         Ui.setAnimations(app.prefs().appearance.animations);
         app.settings.onChange(s -> Ui.setAnimations(s.appearance.animations));
         ConsoleSignals.enableCtrlC();
@@ -88,7 +89,7 @@ public class GimbalApp extends Application {
         app.activity.note(String.format(java.util.Locale.ROOT, "Started in %.1f s", millis / 1000.0));
         companion = new Companion(app);
         // Haengt das Fenster, schreibt der Waechter auf, woran; danach steht es in der Leiste unten
-        freezeWatch = new FreezeWatch(app.dirs.logs(), app.activity::note);
+        freezeWatch = new FreezeWatch(app.dirs.logs(), app.actions::recent, app.activity::note);
         freezeWatch.start();
         SingleInstance.current().ifPresent(i -> i.ready(shown -> Platform.runLater(() -> {
             window.bringToFront(null);
@@ -134,6 +135,8 @@ public class GimbalApp extends Application {
         app.lsp.shutdown();
         app.prompt.stop();
         app.settings.flush();
+        app.actions.log("quit Gimbal");
+        app.actions.close();
         SingleInstance.current().ifPresent(SingleInstance::release);
         // Eine haengende Hintergrundaufgabe (z. B. ein Netzlaufwerk) soll das Beenden nicht blockieren.
         Thread.ofPlatform().daemon().start(() -> {

@@ -87,6 +87,11 @@ public final class Pages {
                 s -> s.window.openHomeOnStart, (s, v) -> s.window.openHomeOnStart = v),
                 f.toggle("Reopen tabs", "Files and terminals from last time, each in its project. Terminals start fresh in their folder.",
                         s -> s.window.restoreTabs, (s, v) -> s.window.restoreTabs = v));
+        f.section("Troubleshooting", f.toggle("Keep a log of actions", "Which files, commands and settings you used, to trace errors. "
+                        + "Stays on this computer. Never what you type, file contents or terminal commands.",
+                s -> s.logs.actions, (s, v) -> s.logs.actions = v),
+                Form.row("Logs folder", app.dirs.logs().toString(),
+                        Ui.button("Open folder", "fth-folder", () -> app.workspace().openUrl(app.dirs.logs().toUri().toString()))));
         return f;
     }
 
@@ -405,9 +410,11 @@ public final class Pages {
             new KeyGroup("Run and test",id -> id.startsWith("run.") || "file.run".equals(id)),
             new KeyGroup("Debug", id -> id.startsWith("debug.")),
             new KeyGroup("Git", id -> id.startsWith("git.")),
+            new KeyGroup("Images, video and audio", id -> id.startsWith("media.") || id.startsWith("image.")),
             new KeyGroup("Terminal", id -> id.startsWith("terminal.") || id.startsWith("shell.")),
             new KeyGroup("Font size", id -> id.startsWith("font.")),
             new KeyGroup("Companion", id -> id.startsWith("companion.")),
+            new KeyGroup("Help", id -> id.startsWith("help.")),
             new KeyGroup("Extensions", id -> true));
 
     public static Node keys(AppContext app) {
@@ -469,6 +476,7 @@ public final class Pages {
             case GLOBAL -> "";
             case EDITOR -> "Only in the editor";
             case TERMINAL -> "Only in the terminal";
+            case MEDIA -> "Only while editing an image, video or audio file";
         };
     }
 

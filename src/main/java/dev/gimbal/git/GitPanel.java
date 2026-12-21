@@ -436,9 +436,11 @@ public final class GitPanel extends BorderPane {
             return null;
         }, x -> {
             finish();
+            app.actions.log("Git: " + (success == null ? "done" : success));
             if (success != null) app.workspace().toast(success, Tone.SUCCESS);
         }, t -> {
             finish();
+            app.actions.log("Git: failed, " + Texts.message(t));
             app.workspace().toast(t.getMessage(), Tone.ERROR);
         });
     }

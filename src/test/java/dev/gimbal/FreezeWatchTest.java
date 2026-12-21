@@ -23,7 +23,7 @@ class FreezeWatchTest {
     void writesWhereTheWindowHung() throws Exception {
         Fx.start();
         List<String> said = new CopyOnWriteArrayList<>();
-        FreezeWatch watch = new FreezeWatch(logs, said::add);
+        FreezeWatch watch = new FreezeWatch(logs, () -> List.of("12:00:00  opened file Demo.java"), said::add);
         watch.start();
         try {
             Thread.sleep(1_500);
@@ -40,6 +40,7 @@ class FreezeWatchTest {
             String text = Files.readString(reports.get(0));
             assertTrue(text.startsWith("Gimbal: window not responding"), text);
             assertTrue(text.indexOf("JavaFX Application Thread") < text.indexOf("gimbal-freeze-watch"), "der JavaFX-Thread steht vorn");
+            assertTrue(text.contains("Last actions:\n12:00:00  opened file Demo.java"), "zeigt, was davor geschah");
             assertTrue(text.contains("FreezeWatchTest.stuck"), "zeigt, wo es haengt");
         } finally {
             watch.stop();

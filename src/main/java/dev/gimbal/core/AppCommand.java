@@ -10,7 +10,7 @@ package dev.gimbal.core;
  */
 public record AppCommand(String id, String title, String icon, String defaultShortcut, Scope scope, Runnable action) {
     public enum Scope {
-        GLOBAL("Everywhere"), EDITOR("In the editor"), TERMINAL("In the terminal");
+        GLOBAL("Everywhere"), EDITOR("In the editor"), TERMINAL("In the terminal"), MEDIA("While editing media");
 
         private final String title;
 

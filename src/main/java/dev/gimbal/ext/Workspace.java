@@ -91,6 +91,9 @@ public interface Workspace {
 
     void toast(String message, Tone tone);
 
+    /** Die Szene des Hauptfensters, etwa als Besitzer eines Dialogs; ein verdeckter Tab hat selbst keine. */
+    javafx.scene.Scene scene();
+
     /** Rueckfrage mit zwei Knoepfen. */
     boolean confirm(String title, String message, String yes);
 

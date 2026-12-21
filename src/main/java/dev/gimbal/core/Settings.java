@@ -28,6 +28,7 @@ public class Settings {
     public Window window = new Window();
     public Home home = new Home();
     public Companion companion = new Companion();
+    public Logs logs = new Logs();
     /** Befehls-ID -> Tastenkombination (JavaFX-Schreibweise). Nur Abweichungen vom Standard. */
     public Map<String, String> keybindings = new LinkedHashMap<>();
 
@@ -42,6 +43,7 @@ public class Settings {
         editor = d.editor;
         git = d.git;
         companion = d.companion;
+        logs = d.logs;
         keybindings = d.keybindings;
         lsp.enabled = d.lsp.enabled;
         lsp.javaHome = d.lsp.javaHome;
@@ -213,6 +215,12 @@ public class Settings {
         /** Letzter Platz auf dem Desktop; null = noch keiner. */
         public Integer x;
         public Integer y;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Logs {
+        /** Bedienschritte in logs/actions.log mitschreiben, nur auf diesem Rechner. */
+        public boolean actions = true;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

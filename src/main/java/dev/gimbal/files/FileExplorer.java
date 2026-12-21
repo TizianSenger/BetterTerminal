@@ -10,6 +10,7 @@ import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitStatus;
 import dev.gimbal.terminal.ShellRegistry;
+import dev.gimbal.ui.ClipboardImage;
 import dev.gimbal.ui.FileTab;
 import dev.gimbal.ui.Ui;
 import javafx.geometry.Pos;
@@ -17,6 +18,7 @@ import javafx.geometry.Side;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeCell;
@@ -102,6 +104,7 @@ public final class FileExplorer extends BorderPane {
             if (e.getCode() == KeyCode.ENTER && item != null) activate(item.getValue());
             else if (e.getCode() == KeyCode.BACK_SPACE) up();
             else if (e.getCode() == KeyCode.F2 && item != null) rename(item.getValue());
+            else if (e.getCode() == KeyCode.V && e.isShortcutDown() && ClipboardImage.available()) ClipboardImage.paste(app, selectedFolder());
             else if (e.getCode() == KeyCode.DELETE && item != null) delete(item.getValue());
             else return;
             e.consume();
@@ -414,6 +417,12 @@ public final class FileExplorer extends BorderPane {
         }, x -> { }, t -> app.workspace().toast(describe(t), Tone.ERROR));
     }
 
+    private MenuItem pasteImage(Path folder) {
+        MenuItem item = Ui.menuItem("Paste image from clipboard", "fth-clipboard", () -> ClipboardImage.paste(app, folder));
+        item.setDisable(!ClipboardImage.available());
+        return item;
+    }
+
     private ContextMenu menu(Path p) {
         boolean dir = Files.isDirectory(p);
         Path folder = dir ? p : p.getParent();
@@ -426,6 +435,7 @@ public final class FileExplorer extends BorderPane {
                 new SeparatorMenuItem(),
                 Ui.menuItem("New file …", "fth-file-plus", () -> create(folder, false)),
                 Ui.menuItem("New folder …", "fth-folder-plus", () -> create(folder, true)),
+                pasteImage(folder),
                 new SeparatorMenuItem(),
                 Ui.menuItem("Copy path", "fth-copy", () -> Ui.copy(p.toString())),
                 Ui.menuItem("Show in file manager", "fth-search", () -> showInSystem(p)),

@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.font.FontRenderContext;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
@@ -420,6 +421,35 @@ public final class ImageOps {
         return out;
     }
 
+    /** Der Platz einer Markierung ohne Strichstaerke: links, oben, rechts, unten. */
+    static double[] bounds(Mark m) {
+        double[] p = m.points().get(0);
+        if (m.shape() == Shape.STEP) {
+            double r = Math.max(10, m.width()) * 0.8;
+            return new double[]{p[0] - r, p[1] - r, p[0] + r, p[1] + r};
+        }
+        if (m.shape() == Shape.TEXT) {
+            Font font = textFont(Math.max(8, (int) m.width()));
+            FontRenderContext context = new FontRenderContext(null, true, false);
+            String[] lines = m.text() == null ? new String[]{""} : m.text().split("\n", -1);
+            double width = 0;
+            for (String line : lines) width = Math.max(width, font.getStringBounds(line, context).getWidth());
+            return new double[]{p[0], p[1], p[0] + width, p[1] + lines.length * font.getLineMetrics("Ag", context).getHeight()};
+        }
+        double[] out = {p[0], p[1], p[0], p[1]};
+        for (double[] q : m.points()) {
+            out[0] = Math.min(out[0], q[0]);
+            out[1] = Math.min(out[1], q[1]);
+            out[2] = Math.max(out[2], q[0]);
+            out[3] = Math.max(out[3], q[1]);
+        }
+        return out;
+    }
+
+    private static Font textFont(int size) {
+        return new Font(Font.SANS_SERIF, Font.BOLD, size);
+    }
+
     private static Rectangle2D rect(double[] a, double[] b) {
         return new Rectangle2D.Double(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
     }
@@ -440,7 +470,7 @@ public final class ImageOps {
     }
 
     private static void text(Graphics2D g, String text, double[] at, int size, Color color) {
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
+        g.setFont(textFont(size));
         FontMetrics fm = g.getFontMetrics();
         int y = (int) at[1] + fm.getAscent();
         for (String line : text.split("\n", -1)) {
@@ -458,7 +488,7 @@ public final class ImageOps {
         g.setColor(color);
         g.fill(new Ellipse2D.Double(at[0] - d / 2, at[1] - d / 2, d, d));
         g.setColor(luminance(color) > 0.6 ? Color.BLACK : Color.WHITE);
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, (int) Math.round(size)));
+        g.setFont(textFont((int) Math.round(size)));
         FontMetrics fm = g.getFontMetrics();
         g.drawString(label, (float) (at[0] - fm.stringWidth(label) / 2.0), (float) (at[1] + (fm.getAscent() - fm.getDescent()) / 2.0));
     }

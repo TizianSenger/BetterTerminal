@@ -46,7 +46,7 @@ final class QuickOpen {
     }
 
     private PaletteItem command(AppCommand c) {
-        return new PaletteItem(c.title(), "", c.icon(), CommandRegistry.display(app.commands.shortcutOf(c)), c.action());
+        return new PaletteItem(c.title(), "", c.icon(), CommandRegistry.display(app.commands.shortcutOf(c)), () -> app.commands.run(c));
     }
 
     /** Verlauf nach Haeufigkeit, dazu Vervollstaendigung, sobald ein Pfad eingetippt wird. */

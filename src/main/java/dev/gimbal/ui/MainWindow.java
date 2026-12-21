@@ -110,7 +110,7 @@ public final class MainWindow extends StackPane implements Workspace {
     /** Die Tabs des aktiven Space; nur sie stehen in der Leiste. */
     private final FilteredList<GimbalTab> visible = new FilteredList<>(tabs);
     private final Spaces spaces = new Spaces();
-    private Path activeSpace = Spaces.HOME;
+    private final SimpleObjectProperty<Path> activeSpace = new SimpleObjectProperty<>(Spaces.HOME);
     private SpaceRail spaceRail;
     private final SpaceGit spaceGit;
     /** Tabs, deren Zustand die Kacheln schon beobachten. */
@@ -170,6 +170,7 @@ public final class MainWindow extends StackPane implements Workspace {
     private final Runner runner;
     private final GroupCommands groupCommands;
     private final Horizon horizon;
+    private final ActionRecorder recorder;
     private TerminalTab lastTerminal;
 
     public MainWindow(AppContext app, HostServices host) {
@@ -287,7 +288,7 @@ public final class MainWindow extends StackPane implements Workspace {
             if (now != null && !spaces.all(tabs).contains(now.root())) {
                 tabs.forEach(spaces::assign);
                 Path space = active.get() == null ? null : spaces.of(active.get());
-                if (space != null) activeSpace = space;
+                if (space != null) activeSpace.set(space);
                 refreshSpaces();
             }
         });
@@ -302,6 +303,7 @@ public final class MainWindow extends StackPane implements Workspace {
             problemsHolder.setOpen(true, true);
         });
         registerCommands();
+        recorder = new ActionRecorder(app, active, activeSpace);
         addEventFilter(KeyEvent.KEY_PRESSED, this::onShortcut);
         sceneProperty().addListener((o, before, scene) -> {
             if (scene != null) scene.focusOwnerProperty().addListener((x, a, node) -> keepFocus(node));
@@ -388,7 +390,7 @@ public final class MainWindow extends StackPane implements Workspace {
     /** Wo die Projektsuche sucht: im Git-Repository, sonst im aktuellen Ordner. */
     private Path projectRoot() {
         // In einer Projektgruppe sucht die Suche in all ihren Ordnern
-        Optional<ProjectGroup> group = ProjectGroups.byFile(activeSpace).or(() -> ProjectGroups.containing(directory.get()));
+        Optional<ProjectGroup> group = ProjectGroups.byFile(activeSpace.get()).or(() -> ProjectGroups.containing(directory.get()));
         if (group.isPresent()) return group.get().file();
         GitStatus s = app.git.status();
         return s != null ? s.root() : directory.get();
@@ -441,7 +443,7 @@ public final class MainWindow extends StackPane implements Workspace {
 
     /** Zeigt die Tabs eines Space und holt seinen zuletzt benutzten Tab nach vorn. */
     public void selectSpace(Path space) {
-        activeSpace = space;
+        activeSpace.set(space);
         refreshSpaces();
         Optional<GimbalTab> last = recent.stream().filter(t -> tabs.contains(t) && space.equals(spaces.of(t))).findFirst();
         if (last.isPresent()) {
@@ -464,12 +466,12 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     public Path activeSpace() {
-        return activeSpace;
+        return activeSpace.get();
     }
 
     private void refreshSpaces() {
-        if (!spaces.all(tabs).contains(activeSpace)) activeSpace = Spaces.HOME;
-        Path shown = activeSpace;
+        if (!spaces.all(tabs).contains(activeSpace.get())) activeSpace.set(Spaces.HOME);
+        Path shown = activeSpace.get();
         visible.setPredicate(t -> spaces.shows(t, shown));
         spaceGit.watch(spaces.all(tabs));
         refreshRail();
@@ -478,7 +480,7 @@ public final class MainWindow extends StackPane implements Workspace {
     private void refreshRail() {
         if (spaceRail == null) return;
         boolean dark = app.themes.current().dark();
-        spaceRail.show(spaces.all(tabs), activeSpace, space -> app.projectColors.of(space, dark), space -> {
+        spaceRail.show(spaces.all(tabs), activeSpace.get(), space -> app.projectColors.of(space, dark), space -> {
             List<GimbalTab> own = tabs.stream().filter(t -> space.equals(spaces.of(t))).toList();
             return new SpaceRail.State(own.size(), own.stream().anyMatch(t -> t.busyProperty().get()),
                     own.stream().anyMatch(t -> t.modifiedProperty().get()), spaceGit.of(space).orElse(null),
@@ -512,7 +514,7 @@ public final class MainWindow extends StackPane implements Workspace {
     /** Naechster oder voriger Space in der Leiste. */
     private void cycleSpace(int by) {
         List<Path> all = spaces.all(tabs);
-        selectSpace(all.get(Math.floorMod(all.indexOf(activeSpace) + by, all.size())));
+        selectSpace(all.get(Math.floorMod(all.indexOf(activeSpace.get()) + by, all.size())));
     }
 
     private Button shellMenuButton() {
@@ -633,6 +635,10 @@ public final class MainWindow extends StackPane implements Workspace {
             if (active.get() != null) toOtherSide(active.get());
         });
 
+        add("image.paste", "Image: new file from the clipboard", "fth-clipboard", "", () -> ClipboardImage.paste(app, directory.get()));
+        MediaCommands.register(app, active);
+        add("help.actions", "Help: show recent actions", "fth-list", "", this::showActions);
+
         Scope ed = Scope.EDITOR;
         add("editor.save", "Editor: save", "fth-save", "Ctrl+S", ed, () -> code("save"));
         add("editor.find", "Editor: find", "fth-search", "Ctrl+F", ed, () -> code("find"));
@@ -669,6 +675,17 @@ public final class MainWindow extends StackPane implements Workspace {
         add("font.reset", "Reset font size", "fth-type", "Ctrl+0", () -> zoom(0));
     }
 
+    private void showActions() {
+        Path log = app.actions.file();
+        Async.run(() -> {
+            app.actions.flush();
+            return Files.isRegularFile(log);
+        }, there -> {
+            if (there) openAsText(log);
+            else toast("No actions recorded yet. Turn the log on in Settings, Appearance.", Tone.INFO);
+        });
+    }
+
     /** Auf deutschen Tastaturen liegt der Kommentar auf #, sonst auf /. */
     private static String commentKey() {
         return "de".equals(Locale.getDefault().getLanguage()) ? "Ctrl+Number Sign" : "Ctrl+Slash";
@@ -692,7 +709,7 @@ public final class MainWindow extends StackPane implements Workspace {
         if (app.prefs().editor.vim && moveInList(e, focus)) return;
         app.commands.match(e, context(focus)).ifPresent(c -> {
             e.consume();
-            c.action().run();
+            app.commands.run(c);
         });
     }
 
@@ -719,6 +736,8 @@ public final class MainWindow extends StackPane implements Workspace {
         if (tab == null || !inside(focus, tab.content())) return null;
         if (tab instanceof EditorTab) return Scope.EDITOR;
         if (tab instanceof TerminalTab) return Scope.TERMINAL;
+        // In Textfeldern wird getippt, dort sind Buchstaben keine Befehle
+        if (tab instanceof MediaCommands.Target m && m.editing() && !(focus instanceof javafx.scene.control.TextInputControl)) return Scope.MEDIA;
         return null;
     }
 
@@ -901,8 +920,8 @@ public final class MainWindow extends StackPane implements Workspace {
         recent.addFirst(now);
         runner.setFile(now instanceof EditorTab e && e.canRun() ? new Runner.FileRun(Texts.name(e.file()), e.file(), e::run) : null);
         Path space = spaces.of(now);
-        if (space != null && !space.equals(activeSpace)) {
-            activeSpace = space;
+        if (space != null && !space.equals(activeSpace.get())) {
+            activeSpace.set(space);
             refreshSpaces();
         }
         if (now instanceof TerminalTab t) lastTerminal = t;
@@ -1196,6 +1215,7 @@ public final class MainWindow extends StackPane implements Workspace {
             active.set(neighbour(i, tab, null));
         }
         tabs.remove(tab);
+        recorder.closed(tab);
         if (lastTerminal == tab) lastTerminal = null;
         tab.dispose();
         if (tabs.isEmpty()) openTab(new HomeTab(app));
@@ -1334,7 +1354,7 @@ public final class MainWindow extends StackPane implements Workspace {
         for (GimbalTab t : tabs) spaces.assign(t);
         GimbalTab now = active.get();
         Path space = now == null ? null : spaces.of(now);
-        if (space != null) activeSpace = space;
+        if (space != null) activeSpace.set(space);
         refreshSpaces();
         Path dir = directory.get();
         if (dir != null) explore(dir);
@@ -1505,7 +1525,7 @@ public final class MainWindow extends StackPane implements Workspace {
             if (active.get() == tab) setDirectory(d);
             // Wechselt ein Terminal per cd in ein anderes Projekt, zieht es in dessen Space um, und die Ansicht mit
             if (spaces.assign(tab)) {
-                if (active.get() == tab) activeSpace = spaces.of(tab);
+                if (active.get() == tab) activeSpace.set(spaces.of(tab));
                 refreshSpaces();
             }
         });
@@ -1556,6 +1576,9 @@ public final class MainWindow extends StackPane implements Workspace {
 
     @Override
     public void toast(String message, Tone tone) { toasts.show(message, tone); }
+
+    @Override
+    public javafx.scene.Scene scene() { return getScene(); }
 
     @Override
     public boolean confirm(String title, String message, String yes) {

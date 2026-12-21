@@ -144,6 +144,7 @@ public final class SettingsStore {
         s.companion.size = (int) clamp(s.companion.size, 80, 420);
         if (s.companion.sizes == null) s.companion.sizes = d.companion.sizes;
         s.companion.sizes.values().removeIf(Objects::isNull);
+        if (s.logs == null) s.logs = d.logs;
         if (s.keybindings == null) s.keybindings = d.keybindings;
         s.keybindings.values().removeIf(Objects::isNull);
         return s;

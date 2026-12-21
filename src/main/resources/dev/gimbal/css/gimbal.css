@@ -299,6 +299,23 @@
 .viewer { -fx-background-color: -gimbal-bg; }
 .viewer-bar { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-padding: 4 10 4 10; }
 
+/* Bilder, Videos und Audio bearbeiten */
+.media-bar { -fx-alignment: center-left; }
+.media-bar .menu-button { -fx-background-color: transparent; -fx-text-fill: -gimbal-muted; -fx-padding: 0; }
+.media-bar .menu-button:hover, .media-bar .menu-button:showing { -fx-background-color: -gimbal-raised; -fx-background-radius: 4; }
+.media-bar .menu-button .label { -fx-text-fill: -gimbal-muted; }
+.media-bar .menu-button .arrow { -fx-background-color: -gimbal-muted; }
+.media-bar .ikonli-font-icon { -fx-icon-color: -gimbal-muted; }
+.media-bar .primary .ikonli-font-icon { -fx-icon-color: -gimbal-on-accent; }
+.media-tool:selected { -fx-background-color: -gimbal-accent; }
+.media-tool:selected .ikonli-font-icon { -fx-icon-color: -gimbal-on-accent; }
+.media-separator { -fx-padding: 4 3 4 3; }
+.media-separator .line { -fx-border-color: transparent transparent transparent -gimbal-border; }
+.media-color { -fx-color-label-visible: false; -fx-background-color: transparent; -fx-padding: 0; }
+.media-panel { -fx-background-color: -gimbal-surface; -fx-padding: 14; -fx-min-width: 230; -fx-max-width: 230; }
+.media-panel-scroll { -fx-background-color: -gimbal-surface; -fx-border-color: transparent transparent transparent -gimbal-border; }
+.text-field:error { -fx-border-color: -gimbal-danger; }
+
 .editor-scroll, .editor { -fx-background-color: -gimbal-bg; }
 .editor-status { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-padding: 3 12 3 12; }
 .status-link:hover { -fx-text-fill: -gimbal-text; }

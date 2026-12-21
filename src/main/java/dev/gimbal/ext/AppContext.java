@@ -59,6 +59,9 @@ public final class AppContext {
     /** Was Gimbal von sich aus tut; die Leiste unten zeigt es. Erweiterungen duerfen hier auch melden. */
     public final dev.gimbal.core.Activity activity = new dev.gimbal.core.Activity();
 
+    /** Schreibt mit, was der Nutzer tut; hilft, Fehler nachzuvollziehen. */
+    public final dev.gimbal.core.ActionLog actions;
+
     /** Letzter fehlgeschlagener oder aus dem Editor gestarteter Befehl, null am Anfang. */
     public final ObjectProperty<RunResult> lastRun = new SimpleObjectProperty<>();
 
@@ -72,6 +75,7 @@ public final class AppContext {
     public AppContext(AppDirs dirs) {
         this.dirs = dirs;
         settings = new SettingsStore(dirs.settingsFile());
+        actions = new dev.gimbal.core.ActionLog(dirs.logs(), () -> prefs().logs.actions);
         themes = new ThemeManager(settings, dirs.themes());
         projectColors = new ProjectColors(settings);
         commands = new CommandRegistry(settings);

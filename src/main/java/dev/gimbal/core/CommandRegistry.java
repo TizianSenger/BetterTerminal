@@ -11,11 +11,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /** Alle Befehle samt Tastenkuerzeln. */
 public final class CommandRegistry {
     private final Map<String, AppCommand> commands = new LinkedHashMap<>();
     private final SettingsStore settings;
+    private final List<Consumer<AppCommand>> listeners = new ArrayList<>();
     private List<Binding> bindings = List.of();
 
     private record Binding(KeyCombination combo, AppCommand command) {}
@@ -40,7 +42,17 @@ public final class CommandRegistry {
 
     public void run(String id) {
         AppCommand c = commands.get(id);
-        if (c != null) c.action().run();
+        if (c != null) run(c);
+    }
+
+    /** Fuehrt den Befehl aus und sagt es vorher den Zuhoerern. Alle Wege zu einem Befehl gehen hier durch. */
+    public void run(AppCommand c) {
+        listeners.forEach(l -> l.accept(c));
+        c.action().run();
+    }
+
+    public void onRun(Consumer<AppCommand> listener) {
+        listeners.add(listener);
     }
 
     /** Aktives Kuerzel: eigene Belegung, sonst Standard; leer = keins. */

@@ -10,7 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -28,12 +30,17 @@ final class FreezeWatch {
 
     private final Path logs;
     private final Consumer<String> recovered;
+    private final Supplier<List<String>> steps;
     private volatile long lastAnswer = System.nanoTime();
     private volatile boolean running = true;
     private Thread thread;
 
-    /** @param recovered bekommt nach einem Haenger eine kurze Meldung, auf dem JavaFX-Thread */
-    FreezeWatch(Path logs, Consumer<String> recovered) {
+    /**
+     * @param steps     die letzten Bedienschritte; sie stehen im Bericht ueber den Threads
+     * @param recovered bekommt nach einem Haenger eine kurze Meldung, auf dem JavaFX-Thread
+     */
+    FreezeWatch(Path logs, Supplier<List<String>> steps, Consumer<String> recovered) {
+        this.steps = steps;
         this.logs = logs;
         this.recovered = recovered;
     }
@@ -92,12 +99,18 @@ final class FreezeWatch {
         try {
             Files.createDirectories(logs);
             Path file = logs.resolve("freeze-" + LocalDateTime.now().format(FILE_TIME) + ".txt");
-            Files.writeString(file, "Gimbal: window not responding for " + silentMillis / 1000 + " s\n\n" + dump, StandardCharsets.UTF_8);
+            Files.writeString(file, "Gimbal: window not responding for " + silentMillis / 1000 + " s\n\n" + lastSteps() + dump, StandardCharsets.UTF_8);
             return file;
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Thread-Auszug nicht geschrieben", e);
             return null;
         }
+    }
+
+    /** Was der Nutzer vor dem Haenger getan hat; leer, wenn das Protokoll abgeschaltet ist. */
+    private String lastSteps() {
+        List<String> last = steps.get();
+        return last.isEmpty() ? "" : "Last actions:\n" + String.join("\n", last) + "\n\n";
     }
 
     static String dump() {
