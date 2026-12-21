@@ -111,7 +111,7 @@ final class TitlesPanel implements VideoStage.TitleMover {
             ImageView sample = new ImageView(SwingFXUtils.toFXImage(sample(d).layer(180, 76), null));
             sample.setPreserveRatio(true);
             b.prefWidthProperty().bind(cards.widthProperty().subtract(20).divide(3));
-            sample.fitWidthProperty().bind(b.prefWidthProperty().subtract(6));
+            sample.fitWidthProperty().bind(b.prefWidthProperty().subtract(14));
             b.setGraphic(sample);
             b.setOnAction(e -> pick(d));
             designs.put(d, b);
