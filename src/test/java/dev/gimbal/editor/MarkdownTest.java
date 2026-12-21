@@ -1,5 +1,7 @@
 package dev.gimbal.editor;
 
+import dev.gimbal.Fx;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -8,6 +10,12 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MarkdownTest {
+    /** MarkdownView laedt Steuerelemente von JavaFX; ohne gestartetes Toolkit hinge der Test von der Reihenfolge ab. */
+    @BeforeAll
+    static void toolkit() {
+        Fx.start();
+    }
+
     private static double[] widths(double[] min, double[] max, double available) {
         double[] w = MarkdownTable.widths(min, max, available);
         for (int i = 0; i < w.length; i++) assertTrue(w[i] >= min[i] - 0.01, "kein Wort zerrissen: " + Arrays.toString(w));

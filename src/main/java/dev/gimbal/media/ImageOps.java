@@ -74,7 +74,7 @@ public final class ImageOps {
         if (q == 0) return copy(src);
         int w = src.getWidth();
         int h = src.getHeight();
-        boolean swap = q % 2 == 1;
+        boolean swap = q != 2; // 0 ist schon erledigt
         BufferedImage out = new BufferedImage(swap ? h : w, swap ? w : h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
         AffineTransform t = new AffineTransform();

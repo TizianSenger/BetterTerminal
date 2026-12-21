@@ -565,7 +565,7 @@ public final class ImageEditor extends BorderPane {
         commitText();
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Save image as");
-        chooser.setInitialDirectory(file.toAbsolutePath().getParent().toFile());
+        chooser.setInitialDirectory(ImageFiles.folder(file).toFile());
         chooser.setInitialFileName(Texts.name(ImageFiles.copyName(file, format.extension())));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(format.toString(), "*." + format.extension()));
         File chosen = chooser.showSaveDialog(getScene().getWindow());

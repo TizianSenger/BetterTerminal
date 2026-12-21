@@ -32,6 +32,7 @@ Das Paket baut immer für das System, auf dem das Skript läuft. `scripts/build-
 | Oberfläche allgemein | `AppTest`: Einstellungen, Widgets, Markdown, PDF, Bilder, Video, Diff, Terminal, Ausführen |
 | Arbeitsfläche | `WorkbenchTest`: Projektsuche, eigene Kürzel, geteilte Ansicht, Projekte bauen und testen |
 | Projekte und Suche | `ProjectDetectorTest`, `ProjectSearchTest`, `CommandRegistryTest` |
+| Medien | `ImageOpsTest`, `ImageEditTest`, `AudioEditTest` ohne Oberfläche; `ImageEditorTest`, `AudioEditorTest` in der echten App |
 | Aufbau | `ArchitectureTest`: untere Schichten kennen die oberen nicht |
 
 Die Tests starten echte Shells und öffnen kurz Fenster. Tests für Sprachserver laufen nur, wenn der Server da ist, sonst gelten sie als übersprungen. Die mitgelieferten holt `fetch-bundle.ps1`.
@@ -50,6 +51,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`. Ist VS C
 | `lsp` | Sprachserver starten und ansprechen |
 | `editor` | Editor, Farben, Vorschläge, Markdown, Problemliste |
 | `files`, `viewer` | Explorer; Bild, Video, PDF |
+| `media` | Bilder und Ton bearbeiten. Rechnen (`ImageOps`, `ImageEdit`, `AudioEdit`, `CutList`) ist von der Oberfläche getrennt (`ImageEditor`, `AudioEditor`) |
 | `companion` | Roboter auf dem Desktop: Fenster in Swing, eigener 3D-Renderer, Musikerkennung. Quelltext der Figur: `scripts/companion` |
 | `search` | Suche im ganzen Projekt und ihr Panel |
 | `run` | Projekte erkennen, Aufgaben starten, bauen, testen |
@@ -59,7 +61,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`. Ist VS C
 Zwei Regeln:
 
 - Die Oberfläche nur auf dem JavaFX-Thread anfassen, alles Langsame über `Async.run(...)`.
-- Jede Aktion mit Tastenkürzel ist ein `AppCommand`. Kürzel nie im Code abfragen, sonst lassen sie sich nicht ändern. Gilt eins nur im Editor oder Terminal, bekommt der Befehl `Scope.EDITOR` bzw. `Scope.TERMINAL`.
+- Jede Aktion mit Tastenkürzel ist ein `AppCommand`. Kürzel nie im Code abfragen, sonst lassen sie sich nicht ändern. Gilt eins nur im Editor oder Terminal, bekommt der Befehl `Scope.EDITOR` bzw. `Scope.TERMINAL`, beim Bearbeiten von Medien `Scope.MEDIA`.
 - Farben nur als `-gimbal-*` aus dem Theme, nie fest im Code.
 
 ## Sprachserver aktualisieren

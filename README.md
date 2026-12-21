@@ -19,6 +19,7 @@ Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in e
 - **Eigene Tastenkürzel** für jeden Befehl
 - **Git**: stagen, committen, verwerfen, Stash, pushen, Branches, Diffs, Merge-Konflikte per Klick auflösen
 - **Ansehen**: Markdown, PDF, Bilder (auch SVG), Video; erzeugte Berichte laden von selbst neu
+- **Bearbeiten**: Bilder zuschneiden, markieren und schwärzen, WAV-Aufnahmen schneiden
 - **Startseite** mit deinen Projekten und Widgets, die du selbst anordnest
 - **Nichts passiert heimlich**: Die Leiste unten zeigt leise, was Gimbal von sich aus tut, etwa eine Datei neu laden oder einen Sprachserver neu starten
 

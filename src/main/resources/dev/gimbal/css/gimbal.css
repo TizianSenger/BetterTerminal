@@ -312,7 +312,7 @@
 .media-separator { -fx-padding: 4 3 4 3; }
 .media-separator .line { -fx-border-color: transparent transparent transparent -gimbal-border; }
 .media-color { -fx-color-label-visible: false; -fx-background-color: transparent; -fx-padding: 0; }
-.media-panel { -fx-background-color: -gimbal-surface; -fx-padding: 14; -fx-min-width: 230; -fx-max-width: 230; }
+.media-panel { -fx-background-color: -gimbal-surface; -fx-padding: 14; }
 .media-panel-scroll { -fx-background-color: -gimbal-surface; -fx-border-color: transparent transparent transparent -gimbal-border; }
 .text-field:error { -fx-border-color: -gimbal-danger; }
 

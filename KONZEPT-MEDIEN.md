@@ -150,42 +150,23 @@ So halten wir es fest, damit es morgen nahtlos weitergeht.
 - Neues Paket `media`. Laut `ArchitectureTest` darf es nur `core`, `ext`, `files` und `ui` benutzen, und `viewer` darf `media` benutzen. Der Test prüft jetzt auch voll ausgeschriebene Klassennamen, nicht nur Imports.
 - Dabei aufgeräumt: `viewer/ImageTab` griff über einen solchen Namen auf den Editor zu. Jetzt geht das über `Workspace.openAsText`.
 
-**Als Nächstes, in dieser Reihenfolge:**
+- **Bildeditor** (`ImageEdit`, `ImageEditor`): alles aus der Tabelle „Bilder“, dazu Bild aus der Zwischenablage und Symbolgrößen (`.ico` und PNG-Satz). Bedienung in [docs/dateien.md](docs/dateien.md#bilder-bearbeiten).
+- **Audioeditor für WAV** (`AudioEdit`, `AudioEditor`): schneiden, blenden, teilen, Lautstärke, Lautheit angleichen, Pausen kürzen. Geht ohne FFmpeg.
+- **Protokoll der Bedienschritte** (`core/ActionLog`, `ui/ActionRecorder`), siehe [docs/probleme-loesen.md](docs/probleme-loesen.md).
 
-1. **`media/ImageEdit`:** das Modell. Ein Originalbild, eine Liste von Schritten mit Undo und Redo, das Ergebnis im Hintergrund berechnet (das Bild vor dem letzten Schritt zwischengespeichert, damit Regler flüssig bleiben).
-   - **Speichern:** PNG, JPEG mit Qualität oder BMP über ImageIO.
-   - **Save** fragt „Overwrite …? The original is replaced“ und legt den alten Stand in den Papierkorb (`core/Trash`).
-   - **Save as** legt eine Kopie an. WebP und SVG lassen sich nur lesen, dort geht nur **Save as** PNG.
-2. **`media/ImageEditor`:** die Oberfläche. Im Bildbetrachter wechselt **Edit** in den Bearbeiten-Modus.
-   - **Leiste unten:**
-     - Form: Zuschneiden mit Seitenverhältnissen, Drehen, Spiegeln, Größe
-     - **Adjust:** Regler in einem schmalen Feld rechts
-     - Markieren und Schwärzen
-     - Farbe und Strichstärke
-     - Undo und Redo, **Compare** (gedrückt halten zeigt das Original), Cancel, Save, Save as
-   - **Tasten:** `Ctrl+Z` und `Ctrl+Y`, `Enter` übernimmt den Zuschnitt, `Esc` bricht das Werkzeug ab, `Ctrl+S` speichert, `Ctrl+Shift+S` speichert als Kopie.
-   - Beim Schließen mit ungespeicherten Änderungen fragt Gimbal nach (`Dialogs.askSave`).
-   - Pipette: Klick kopiert `#RRGGBB`.
-   - Bild aus der Zwischenablage als neue Datei.
-3. **Symbolgrößen:** ICO und PNG in mehreren Größen.
-4. **FFmpeg:** eine LGPL-Version für Windows, Linux und Mac mit Prüfsumme in `scripts/servers/` aufnehmen, ins Paket legen (wie netcoredbg) und über `Bundle.resolve` oder den PATH finden. Dann der Videoeditor nach dem Abschnitt „Videos“ oben, danach Audio.
-5. Doku in `docs/dateien.md`, Eintrag in UMBAU, Tests für die Oberfläche.
+**Offen: FFmpeg, und damit Video und alle anderen Tonformate**
 
-## Ebenfalls für morgen: Protokoll der Bedienschritte (Wunsch vom 21.12.2026)
+Noch nichts davon ist gebaut. Ausgesucht ist:
 
-Gimbal soll mitschreiben, was der Nutzer tut, damit sich Fehler wie der Hänger vom 21.12. nachvollziehen lassen. Etwa:
+- Quelle: `FFmpeg-Builds/FFmpeg-Builds` auf GitHub. Das ist das frühere `BtbN/FFmpeg-Builds`, auf das ffmpeg.org verweist; es ist im November 2026 in eine Organisation umgezogen (gleiche GitHub-ID, 292087234).
+- Stand `autobuild-2026-11-30-12-45`: Monatsstände bleiben länger liegen, Tagesstände werden bald gelöscht.
+- Fassung **lgpl-shared**, sie ist mit 83 MB halb so groß wie die normale. Prüfsummen (SHA-256) laut GitHub:
+  - `ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-shared-9.1.zip`: `6a8af335105d39a89a4314b03d913e5e2d37a54301ba3c88e9d4a02b04fdced7`
+  - `ffmpeg-n9.1-7-gb19b76de55-linux64-lgpl-shared-9.1.tar.xz`: `aa4a7da5ba80ffa819dd4eed785a40a5b3e28b513d72e48670208ec8f2afbbfc`
+- Für den Mac gibt es dort nichts, da bleibt FFmpeg aus dem PATH (Homebrew).
 
-```
-00:05:12  opened project CodingProject
-00:05:40  opened file src/main/java/dev/gimbal/companion/Companion.java
-00:06:01  started debugging Companion.java, line 42
-00:06:04  Java language server starting
-```
+Reihenfolge:
 
-Vorschlag zum Bauen:
-
-- Ein Ereignisprotokoll in `.gimbal/logs/actions.log`, eine Zeile je Bedienschritt: Projekt oder Datei geöffnet, Befehl ausgeführt (über die Befehlsliste, die jeden Befehl schon kennt), Debuggen gestartet oder beendet (Datei und Zeile), Starten, Bauen, Testen, Git-Aktionen, Einstellungen geändert.
-- Nur auf dem eigenen Rechner, nie ins Netz, abschaltbar in den Einstellungen. Keine Tasteneingaben und keine Dateiinhalte, nur was geschah und wo.
-- Begrenzte Größe mit Rotation wie das normale Protokoll.
-- Der Hänger-Wächter hängt die letzten 50 Schritte an seinen Thread-Auszug an. So steht dort, was direkt vor dem Hänger passiert ist.
-- Später vielleicht im Befehl **Help: show recent actions** anzeigen.
+1. FFmpeg laden, prüfen und ins Paket legen (`fetch-bundle.ps1`, `build-app.sh`), über `Bundle.resolve` oder den PATH finden. Zuerst nachsehen, welche H.264-Encoder die LGPL-Fassung unter Windows wirklich hat.
+2. Videoeditor nach dem Abschnitt „Videos“. `CutList` (Schnittliste) und `CropBox` (Rahmen) sind dafür schon da.
+3. MP3, M4A, OGG und FLAC im Audioeditor öffnen und speichern.

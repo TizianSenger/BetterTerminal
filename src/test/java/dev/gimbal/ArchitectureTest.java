@@ -28,7 +28,7 @@ class ArchitectureTest {
             "theme", Set.of("core"),
             "lsp", Set.of("core", "git", "terminal"),
             "viewer", Set.of("core", "ext", "files", "ui", "media"),
-            "media", Set.of("core", "ext", "files", "ui"),
+            "media", Set.of("core", "ext", "files", "theme", "ui"),
             "search", Set.of("core", "ext", "files", "ui"),
             "run", Set.of("core", "ext", "terminal", "ui"),
             "weather", Set.of("core", "ext", "theme", "ui"));

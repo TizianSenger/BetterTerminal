@@ -52,9 +52,7 @@ public final class ImageEdit {
     private record Rendered(List<Step> steps, BufferedImage image) {}
 
     private final BufferedImage original;
-    private final List<List<Step>> states = new ArrayList<>(List.of(List.of()));
-    private int current;
-    private List<Step> saved = List.of();
+    private final History<List<Step>> history = new History<>(List.of());
     /** Das letzte Ergebnis und das Bild vor dem letzten Schritt; so bleiben Regler auch bei grossen Fotos fluessig. */
     private Rendered result;
     private Rendered before;
@@ -67,14 +65,14 @@ public final class ImageEdit {
         return original;
     }
 
-    public synchronized List<Step> steps() {
-        return states.get(current);
+    public List<Step> steps() {
+        return history.now();
     }
 
     public synchronized void add(Step step) {
         List<Step> next = new ArrayList<>(steps());
         next.add(step);
-        push(next);
+        history.push(List.copyOf(next));
     }
 
     /** Tauscht einen Schritt aus, etwa eine verschobene Markierung. Laesst sich rueckgaengig machen. */
@@ -83,12 +81,12 @@ public final class ImageEdit {
         if (i < 0) return;
         List<Step> next = new ArrayList<>(steps());
         next.set(i, now);
-        push(next);
+        history.push(List.copyOf(next));
     }
 
     public synchronized void remove(Step step) {
         List<Step> next = new ArrayList<>(steps());
-        if (next.remove(step)) push(next);
+        if (next.remove(step)) history.push(List.copyOf(next));
     }
 
     /**
@@ -100,39 +98,33 @@ public final class ImageEdit {
         if (steps.isEmpty() || steps.get(steps.size() - 1) != last) return;
         List<Step> next = new ArrayList<>(steps);
         next.set(next.size() - 1, now);
-        states.set(current, List.copyOf(next));
+        history.amend(List.copyOf(next));
     }
 
-    private void push(List<Step> next) {
-        states.subList(current + 1, states.size()).clear();
-        states.add(List.copyOf(next));
-        current++;
+    public boolean canUndo() {
+        return history.canUndo();
     }
 
-    public synchronized boolean canUndo() {
-        return current > 0;
+    public boolean canRedo() {
+        return history.canRedo();
     }
 
-    public synchronized boolean canRedo() {
-        return current < states.size() - 1;
+    public void undo() {
+        history.undo();
     }
 
-    public synchronized void undo() {
-        if (canUndo()) current--;
-    }
-
-    public synchronized void redo() {
-        if (canRedo()) current++;
+    public void redo() {
+        history.redo();
     }
 
     /** True, wenn das Bild anders ist als zuletzt gespeichert. */
-    public synchronized boolean modified() {
-        return !steps().equals(saved);
+    public boolean modified() {
+        return history.modified();
     }
 
     /** @param steps der gespeicherte Stand; inzwischen kann schon weitergearbeitet worden sein */
-    public synchronized void saved(List<Step> steps) {
-        saved = steps;
+    public void saved(List<Step> steps) {
+        history.saved(steps);
     }
 
     // ---------------------------------------------------------------- Rechnen

@@ -107,7 +107,7 @@ public final class ActionLog {
 
     private void write(String line) {
         try {
-            Files.createDirectories(file.getParent());
+            PathUtil.createParents(file);
             if (Files.exists(file) && Files.size(file) >= maxBytes) {
                 Files.move(file, file.resolveSibling("actions-old.log"), StandardCopyOption.REPLACE_EXISTING);
             }

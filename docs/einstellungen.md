@@ -64,6 +64,6 @@ Alles liegt in `C:\Users\<du>\.gimbal`:
 | `directories.json`, `files.json` | besuchte Ordner und Dateien |
 | `themes`, `languages` | eigene Themes und Sprachen |
 | `lsp` | Arbeitsdaten und Protokolle der Sprachserver |
-| `logs` | Protokoll von Gimbal selbst |
+| `logs` | Protokoll von Gimbal selbst und deine letzten [Bedienschritte](probleme-loesen.md) |
 
 Ordner löschen setzt Gimbal zurück. Ein anderer Ort lässt sich mit der Umgebungsvariable `GIMBAL_HOME` festlegen.

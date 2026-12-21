@@ -1,0 +1,414 @@
+package dev.gimbal.media;
+
+import dev.gimbal.core.Activity;
+import dev.gimbal.core.Async;
+import dev.gimbal.core.Texts;
+import dev.gimbal.core.Trash;
+import dev.gimbal.ext.AppContext;
+import dev.gimbal.ext.Workspace.Tone;
+import dev.gimbal.media.AudioEdit.State;
+import dev.gimbal.ui.Dialogs;
+import dev.gimbal.ui.Ui;
+import javafx.animation.AnimationTimer;
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.stage.FileChooser;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
+
+/** Die Oberflaeche zum Bearbeiten von Tonaufnahmen: Wellenform, darunter die Werkzeuge. */
+public final class AudioEditor extends BorderPane {
+    private static final double SKIP_SECONDS = 5;
+    /** Laenge einer Blende, wenn nichts ausgewaehlt ist. */
+    private static final int FADE_SECONDS = 2;
+    /** Laengere Pausen kuerzt "Shorten pauses" auf dieses Mass. */
+    private static final double PAUSE_SECONDS = 0.7;
+    private static final double MAX_VOLUME = 30;
+
+    private final AppContext app;
+    private final Path file;
+    private final Runnable leave;
+    private final AudioEdit edit;
+    private final WaveView wave;
+    private final AudioPlayer player;
+    private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper();
+    private boolean measuring;
+    private final AnimationTimer follow = new AnimationTimer() {
+        @Override
+        public void handle(long now) {
+            following();
+        }
+    };
+
+    private final Button play = Ui.iconButton("fth-play", "Play or pause (Space)", () -> command("play"));
+    private final Label time = Ui.label("", "muted");
+    private final Slider volume = new Slider(-MAX_VOLUME, MAX_VOLUME, 0);
+    private final Label decibels = Ui.label(db(0), "slider-value");
+    private final Button undo = Ui.iconButton("fth-corner-up-left", "Undo (Ctrl+Z)", () -> command("undo"));
+    private final Button redo = Ui.iconButton("fth-corner-up-right", "Redo (Ctrl+Y)", () -> command("redo"));
+    private final Button cut = tool("Delete", "fth-scissors", "Cut the selection out (Del)", () -> command("delete"));
+    private final Button keep = tool("Keep only", "fth-crop", "Keep the selection, drop the rest", this::keepSelection);
+    private final Button parts = tool("Save parts …", null, "One file per part between the split marks", this::saveParts);
+    private final Button save = tool("Save", "fth-save", "Save (Ctrl+S)", this::save);
+
+    /** Eine gelesene Aufnahme, bereit zum Bearbeiten. */
+    public static final class Recording {
+        private final Sound sound;
+
+        private Recording(Sound sound) {
+            this.sound = sound;
+        }
+    }
+
+    /** Liest die Datei. Blockiert. */
+    public static Recording read(Path file) throws IOException {
+        Sound sound = Sound.read(file);
+        if (sound.frames() == 0) throw new IOException("The recording is empty");
+        return new Recording(sound);
+    }
+
+    /** @param leave beendet die Bearbeitung; der Betrachter zeigt dann wieder die Datei */
+    public AudioEditor(AppContext app, Path file, Recording recording, Runnable leave) {
+        this.app = app;
+        this.file = file;
+        this.leave = leave;
+        edit = new AudioEdit(recording.sound);
+        wave = new WaveView(edit, app.themes, this::moved);
+        player = new AudioPlayer(reason -> Platform.runLater(() -> app.workspace().toast(reason, Tone.WARNING)));
+        getStyleClass().addAll("viewer", "audio-editor");
+        setCenter(wave);
+        setBottom(bar());
+        volume.valueProperty().addListener((o, a, v) -> {
+            decibels.setText(db(v.doubleValue()));
+            if (!volume.isValueChanging()) setVolume(v.doubleValue());
+        });
+        volume.valueChangingProperty().addListener((o, a, changing) -> {
+            if (!changing) setVolume(volume.getValue()); // einmal ziehen ist einmal rueckgaengig
+        });
+        refresh();
+        moved();
+    }
+
+    private static Button tool(String text, String icon, String tooltip, Runnable action) {
+        Button b = Ui.button(text, icon, action, "flat");
+        b.setTooltip(Ui.tooltip(tooltip));
+        b.setFocusTraversable(false);
+        return b;
+    }
+
+    private Node bar() {
+        volume.setPrefWidth(110);
+        volume.setFocusTraversable(false);
+        volume.setAccessibleText("Volume");
+        save.getStyleClass().remove("flat");
+        save.getStyleClass().add("primary");
+        FlowPane bar = new FlowPane(4, 4, play, time, MediaUi.separator(), cut, keep,
+                tool("Fade in", "fth-trending-up", "The selection, otherwise the first " + FADE_SECONDS + " seconds", () -> fade(true)),
+                tool("Fade out", "fth-trending-down", "The selection, otherwise the last " + FADE_SECONDS + " seconds", () -> fade(false)),
+                tool("Split", "fth-columns", "Set or remove a split mark here (S)", () -> command("split")), parts,
+                MediaUi.separator(), Ui.icon("fth-volume-2"), volume, decibels,
+                tool("Normalize", "fth-bar-chart-2", "Bring the recording to a usual loudness", this::normalize),
+                tool("Shorten pauses", "fth-minimize-2", "Cut long silence down to " + PAUSE_SECONDS + " seconds", this::shortenPauses),
+                MediaUi.separator(), undo, redo, MediaUi.separator(),
+                tool("Cancel", null, "Stop editing", this::cancel), save,
+                tool("Save as …", null, "Save a copy (Ctrl+Shift+S)", this::chooseName));
+        bar.getStyleClass().addAll("viewer-bar", "media-bar");
+        return bar;
+    }
+
+    // ---------------------------------------------------------------- Zustand
+
+    public ReadOnlyBooleanProperty modifiedProperty() {
+        return modified.getReadOnlyProperty();
+    }
+
+    public void focus() {
+        wave.requestFocus();
+    }
+
+    /** Haelt das Abspielen an. */
+    public void dispose() {
+        pause();
+    }
+
+    private double seconds(long frames) {
+        return frames / (double) edit.sound.rate();
+    }
+
+    private long frames(double seconds) {
+        return Math.round(seconds * edit.sound.rate());
+    }
+
+    static String clock(double seconds) {
+        long tenths = Math.round(seconds * 10);
+        return String.format(Locale.ROOT, "%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10);
+    }
+
+    private static String db(double value) {
+        return String.format(Locale.ROOT, "%+.1f dB", value);
+    }
+
+    private void moved() {
+        cut.setDisable(!wave.hasSelection());
+        keep.setDisable(!wave.hasSelection());
+        String selection = wave.hasSelection() ? "   ·   selected " + clock(seconds(wave.selectionTo() - wave.selectionFrom())) : "";
+        time.setText(clock(seconds(wave.cursor())) + " / " + clock(seconds(edit.length())) + selection);
+    }
+
+    private void refresh() {
+        modified.set(edit.history.modified());
+        save.setDisable(!modified.get());
+        undo.setDisable(!edit.history.canUndo());
+        redo.setDisable(!edit.history.canRedo());
+        parts.setDisable(edit.splitPositions().isEmpty());
+        volume.setValue(edit.now().decibels());
+    }
+
+    /** Fuehrt eine Aenderung aus und zeigt das Ergebnis; das Abspielen haelt dabei an. */
+    private void change(Runnable work) {
+        pause();
+        long before = edit.length();
+        work.run();
+        refresh();
+        wave.changed(before != edit.length());
+        moved();
+    }
+
+    // ---------------------------------------------------------------- Abspielen
+
+    private void following() {
+        long at = player.position();
+        if (at < 0) {
+            pause();
+            return;
+        }
+        wave.follow(at);
+        moved();
+    }
+
+    private void showPlaying(boolean on) {
+        play.setGraphic(Ui.icon(on ? "fth-pause" : "fth-play"));
+    }
+
+    private void pause() {
+        player.stop();
+        follow.stop();
+        showPlaying(false);
+    }
+
+    /** Spielt die Auswahl, sonst ab der Stelle; am Ende geht es von vorn los. */
+    private void play() {
+        boolean selected = wave.hasSelection();
+        long start = selected ? wave.selectionFrom() : 0;
+        long end = selected ? wave.selectionTo() : edit.length();
+        long from = wave.cursor() < start || wave.cursor() >= end ? start : wave.cursor();
+        player.play(edit.take(), edit.sound.format(), from, end);
+        showPlaying(true);
+        follow.start();
+    }
+
+    private void skip(double seconds) {
+        boolean on = player.playing();
+        pause();
+        wave.setCursor(wave.cursor() + frames(seconds));
+        moved();
+        if (on) play();
+    }
+
+    // ---------------------------------------------------------------- Befehle
+
+    public void command(String command) {
+        switch (command) {
+            case "play" -> {
+                if (player.playing()) pause();
+                else play();
+            }
+            case "pause" -> pause();
+            case "back" -> skip(-SKIP_SECONDS);
+            case "forward" -> skip(SKIP_SECONDS);
+            case "start" -> wave.select(wave.cursor(), wave.selectionTo() > wave.cursor() ? wave.selectionTo() : edit.length());
+            case "end" -> wave.select(wave.selectionFrom() < wave.cursor() ? wave.selectionFrom() : 0, wave.cursor());
+            case "cancel" -> wave.select(0, 0);
+            case "delete" -> deleteSelection();
+            case "split" -> change(() -> edit.split(wave.cursor()));
+            case "undo" -> change(edit.history::undo);
+            case "redo" -> change(edit.history::redo);
+            case "save" -> save();
+            case "saveAs" -> chooseName();
+            default -> { } // Befehle fuer Bilder
+        }
+    }
+
+    private void deleteSelection() {
+        if (!wave.hasSelection()) return;
+        long from = wave.selectionFrom();
+        long to = wave.selectionTo();
+        if (to - from >= edit.length()) {
+            app.workspace().toast("Nothing would be left of the recording.", Tone.INFO);
+            return;
+        }
+        change(() -> edit.delete(from, to));
+        wave.setCursor(from);
+        moved();
+    }
+
+    private void keepSelection() {
+        long from = wave.selectionFrom();
+        long to = wave.selectionTo();
+        change(() -> edit.keep(from, to));
+        wave.setCursor(0);
+        moved();
+    }
+
+    private void fade(boolean in) {
+        long all = edit.length();
+        long some = Math.min(all, frames(FADE_SECONDS));
+        long from = wave.hasSelection() ? wave.selectionFrom() : in ? 0 : all - some;
+        long to = wave.hasSelection() ? wave.selectionTo() : in ? some : all;
+        change(() -> edit.fade(from, to, in));
+    }
+
+    private void setVolume(double db) {
+        double rounded = Math.round(db * 10) / 10.0;
+        if (Double.compare(rounded, edit.now().decibels()) != 0) change(() -> edit.volume(rounded));
+    }
+
+    private void normalize() {
+        State state = edit.now();
+        measure("Measuring the loudness", () -> AudioEdit.normalizing(edit.sound, state), db -> {
+            if (db.isNaN()) app.workspace().toast("There is nothing to hear in this recording.", Tone.INFO);
+            else setVolume(Math.max(-MAX_VOLUME, Math.min(MAX_VOLUME, db)));
+        });
+    }
+
+    private void shortenPauses() {
+        State state = edit.now();
+        measure("Looking for pauses", () -> AudioEdit.shortenPauses(edit.sound, state, PAUSE_SECONDS), cuts -> {
+            long saved = state.cuts().length() - cuts.length();
+            if (saved > 0) change(() -> edit.history.push(state.with(cuts)));
+            app.workspace().toast(saved > 0 ? "Shortened by " + clock(seconds(saved)) + "." : "No long pauses found.", Tone.INFO);
+        });
+    }
+
+    /** Misst im Hintergrund; das Ergebnis zaehlt nur, wenn sich inzwischen nichts geaendert hat. */
+    private <T> void measure(String what, Callable<T> work, Consumer<T> then) {
+        if (measuring) return;
+        measuring = true;
+        State before = edit.now();
+        Activity.Task task = app.activity.start(what + " …");
+        Async.run(work, result -> {
+            measuring = false;
+            task.done(what + " is done");
+            if (edit.now() == before) then.accept(result);
+        }, t -> {
+            measuring = false;
+            task.failed(what + " failed: " + Texts.message(t));
+        });
+    }
+
+    private void cancel() {
+        if (modified.get() && !app.workspace().confirm("Discard changes", "Discard your changes to " + Texts.name(file) + "?", "Discard")) return;
+        pause();
+        leave.run();
+    }
+
+    // ---------------------------------------------------------------- Speichern
+
+    private void save() {
+        if (!modified.get()) return;
+        String kept = Trash.available() ? "The original goes to the recycle bin." : "There is no recycle bin here, the original will be gone.";
+        if (app.workspace().confirm("Save recording", "Overwrite " + Texts.name(file) + "? " + kept, "Overwrite")) write(file);
+    }
+
+    private void chooseName() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save recording as");
+        chooser.setInitialDirectory(ImageFiles.folder(file).toFile());
+        chooser.setInitialFileName(Texts.name(ImageFiles.copyName(file, "wav")));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("WAV", "*.wav"));
+        File chosen = chooser.showSaveDialog(getScene().getWindow());
+        if (chosen != null) write(chosen.toPath());
+    }
+
+    /** Schreibt die Datei; danach zeigt der Betrachter sie. */
+    public void write(Path target) {
+        State state = edit.now();
+        saving(Texts.name(target), () -> AudioEdit.write(edit.sound, state, target), () -> {
+            edit.history.saved(state);
+            refresh();
+            if (modified.get()) return; // inzwischen weitergearbeitet
+            pause();
+            leave.run();
+            if (!target.toAbsolutePath().normalize().equals(file.toAbsolutePath().normalize())) app.workspace().openFile(target);
+        });
+    }
+
+    /** Aus "rede.wav" werden rede-1.wav, rede-2.wav und so weiter. */
+    private void saveParts() {
+        List<State> all = edit.parts();
+        List<Path> targets = new ArrayList<>();
+        for (int i = 1; i <= all.size(); i++) targets.add(file.resolveSibling(ImageFiles.baseName(file) + "-" + i + ".wav"));
+        int there = (int) targets.stream().filter(Files::exists).count();
+        if (there > 0 && !app.workspace().confirm("Save parts", "Overwrite " + Texts.count(there, "existing file", "existing files") + "?", "Overwrite")) return;
+        saving(all.size() + " parts", () -> {
+            for (int i = 0; i < all.size(); i++) AudioEdit.write(edit.sound, all.get(i), targets.get(i));
+        }, () -> { });
+    }
+
+    @FunctionalInterface
+    private interface Writing {
+        void run() throws IOException;
+    }
+
+    private void saving(String what, Writing work, Runnable done) {
+        Activity.Task task = app.activity.start("Saving " + what + " …");
+        Async.run(() -> {
+            work.run();
+            return null;
+        }, x -> {
+            task.done("Saved " + what);
+            app.workspace().toast("Saved " + what, Tone.SUCCESS);
+            done.run();
+        }, t -> {
+            task.failed("Couldn't save " + what);
+            app.workspace().toast("Couldn't save " + what + ": " + Texts.message(t), Tone.ERROR);
+        });
+    }
+
+    /** Vor dem Schliessen: fragt bei ungespeicherten Aenderungen. @return false haelt den Tab offen */
+    public boolean confirmClose() {
+        if (!modified.get()) return true;
+        return switch (Dialogs.askSave(app.workspace().scene(), Texts.name(file))) {
+            case SAVE -> saveNow();
+            case DISCARD -> true;
+            case CANCEL -> false;
+        };
+    }
+
+    /** Speichert sofort, das Fenster wartet so lange: Danach ist der Tab zu, vielleicht auch Gimbal. */
+    private boolean saveNow() {
+        try {
+            AudioEdit.write(edit.sound, edit.now(), file);
+            edit.history.saved(edit.now());
+            return true;
+        } catch (IOException | RuntimeException e) {
+            app.workspace().toast("Couldn't save " + Texts.name(file) + ": " + Texts.message(e), Tone.ERROR);
+            return false;
+        }
+    }
+}

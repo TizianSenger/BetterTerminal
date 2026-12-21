@@ -18,6 +18,8 @@ import java.util.function.DoubleFunction;
 
 /** Bausteine, die Bild- und Videobearbeitung teilen. */
 final class MediaUi {
+    private static final double PANEL_WIDTH = 240;
+
     private MediaUi() {}
 
     static ToggleButton tool(ToggleGroup group, String icon, String tooltip, Runnable selected) {
@@ -60,6 +62,7 @@ final class MediaUi {
         box.getStyleClass().add("media-panel");
         ScrollPane scroll = new ScrollPane(box);
         scroll.setFitToWidth(true);
+        scroll.setPrefWidth(PANEL_WIDTH);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("media-panel-scroll");
         return scroll;

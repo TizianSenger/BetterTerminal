@@ -1,6 +1,6 @@
 # Ideen: Was Gimbal noch besser machen würde
 
-Stand 20.12.2026. Das hier sind **keine Fehler**, sondern Lücken und Möglichkeiten. Was gebaut und repariert wurde, steht im Protokoll von [UMBAU.md](UMBAU.md).
+Stand 21.12.2026. Das hier sind **keine Fehler**, sondern Lücken und Möglichkeiten. Was gebaut und repariert wurde, steht im Protokoll von [UMBAU.md](UMBAU.md).
 
 Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eigenes Vorhaben.
 
@@ -9,6 +9,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 - **17.12.:** Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil, Vim-Modus, Debugger für Java, alle Ideen für Terminal und Editor.
 - **18.12.:** Projekten vertrauen, auch für Git; einzelne Tests aus dem Editor starten; Debugger für Python, JavaScript, TypeScript und Go.
 - **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys; danach Merge-Konflikte auflösen, Blockauswahl im Vim-Modus (`Ctrl+V`), Git-Stand aller Repositorys einer Gruppe auf der Kachel, alle auf einmal pullen und ein Hinweis, wenn Git fehlt.
+- **21.12.:** Bilder und WAV-Aufnahmen bearbeiten, Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter.
 
 ## Meine Empfehlungen
 
@@ -16,7 +17,7 @@ In dieser Reihenfolge würde ich weitermachen:
 
 | # | Idee | Aufwand | Warum zuerst |
 |---|---|---|---|
-| 0 | **Protokoll der Bedienschritte** | mittel | Dein Wunsch vom 21.12.: mitschreiben, was der Nutzer tut (Projekt geöffnet, Debuggen in Datei und Zeile …), damit Fehler nachvollziehbar werden. Plan in [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md#ebenfalls-für-morgen-protokoll-der-bedienschritte-wunsch-vom-21122026) |
+| 0 | **FFmpeg und Videoeditor** | groß | Bilder und WAV sind fertig, Video fehlt noch. Plan in [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md) |
 | 1 | **Offline-Test vom USB-Stick** | klein | Steht seit dem Umbau aus, und das ist ein Kernversprechen. Seitdem sind netcoredbg, jsvg und AppCDS dazugekommen |
 | 2 | **Tests automatisch auf GitHub** | klein | Es gibt noch keine. Jeder Push würde geprüft |
 | 3 | **Einzelne Tests debuggen** | mittel | Der Knopf neben dem Test startet ihn; unter dem Debugger geht das bisher nur von Hand (Java: anhängen) |
@@ -42,7 +43,7 @@ In dieser Reihenfolge würde ich weitermachen:
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| **Bilder, Videos und Audio bearbeiten** | groß | Ausgearbeitet in [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md), wartet auf deine Freigabe |
+| **Videos bearbeiten**, MP3 und andere Tonformate | groß | Braucht FFmpeg, siehe [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md). Bilder und WAV gehen schon |
 
 ## Git
 

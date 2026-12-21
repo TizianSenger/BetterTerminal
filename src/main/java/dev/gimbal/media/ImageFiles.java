@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /** Bilder schreiben: PNG, JPEG, BMP und Symbole. Alles hier blockiert. */
 public final class ImageFiles {
@@ -162,7 +163,7 @@ public final class ImageFiles {
     }
 
     private static void replace(Path target, byte[] bytes) throws IOException {
-        Path temp = Files.createTempFile(target.toAbsolutePath().getParent(), ".gimbal-", ".tmp");
+        Path temp = Files.createTempFile(folder(target), ".gimbal-", ".tmp");
         try {
             Files.write(temp, bytes);
             replace(target, temp);
@@ -192,6 +193,12 @@ public final class ImageFiles {
             return;
         }
         Files.move(finished, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** Der Ordner, in dem die Datei liegt. */
+    static Path folder(Path file) {
+        Path absolute = file.toAbsolutePath();
+        return Objects.requireNonNullElse(absolute.getParent(), absolute);
     }
 
     static String baseName(Path file) {
