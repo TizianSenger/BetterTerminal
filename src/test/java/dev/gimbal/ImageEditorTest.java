@@ -385,6 +385,8 @@ class ImageEditorTest {
         settle();
         command("undo");
         assertTrue(Fx.get(() -> button("Undo").isDisabled()), "schnelle Schritte sind einer");
+        Fx.run(() -> key(slider("Contrast"), KeyCode.RIGHT, false));
+        assertFalse(Fx.get(() -> button("Undo").isDisabled()), "gleich nach dem Rueckgaengigmachen ein neuer Schritt");
         Fx.run(() -> {
             Slider contrast = slider("Contrast");
             contrast.setValue(0.6);

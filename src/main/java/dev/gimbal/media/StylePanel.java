@@ -105,6 +105,8 @@ final class StylePanel implements AreaHandles.Subject {
     /** Der Regler, der zuletzt mit einer Taste bewegt wurde; schnelle Schritte hintereinander sind einer. */
     private Slider pressed;
     private long pressedAt;
+    /** Die Aenderung kommt gerade von einem Regler hier. */
+    private boolean own;
     private long asked;
 
     StylePanel(AppContext app, Subject subject) {
@@ -169,7 +171,9 @@ final class StylePanel implements AreaHandles.Subject {
             dragging = s.isValueChanging() ? s : null;
             pressed = s.isFocused() && dragging == null ? s : null;
             pressedAt = now;
+            own = true;
             subject.change(next.apply(v), amend);
+            own = false;
         });
         s.valueChangingProperty().addListener((o, a, changing) -> {
             if (!changing) dragging = null;
@@ -307,6 +311,8 @@ final class StylePanel implements AreaHandles.Subject {
 
     /** Zeigt den jetzigen Stand, etwa nach Rueckgaengig. */
     void follow() {
+        // Rueckgaengig oder etwas anderes: Der naechste Tastendruck beginnt einen neuen Schritt, sonst aenderte er den alten Stand
+        if (!own) pressed = null;
         Style style = subject.style();
         showing = true;
         sliders.forEach((p, s) -> show(s, style.own().get(p)));
