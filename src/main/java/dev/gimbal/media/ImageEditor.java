@@ -17,6 +17,8 @@ import dev.gimbal.ui.Ui;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.embed.swing.SwingFXUtils;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -37,6 +39,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 
@@ -88,6 +91,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private static final double TEXT_SCALE = 6;
     /** So nah muss die Maus an etwas sein, in Punkten auf dem Schirm. */
     private static final double REACH = 8;
+    /** Laengere Seite eines 4K-Bildes. */
+    private static final int UHD = 3840;
 
     private final AppContext app;
     private final Path file;
@@ -112,9 +117,14 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private final StylePanel style;
     private final ResizePanel resize;
     private final SavePanel saveAs;
-    private final Node styleNode;
-    private final Node resizeNode;
-    private final Node saveNode;
+    private final Studio studio;
+    private final AreaHandles areas;
+    private final CompareSlider split = new CompareSlider(this::frame, () -> { });
+    private final ToggleButton splitButton = MediaUi.tool(null, "fth-columns", "Before and after side by side (B)", () -> command("compare"));
+    /** Farbe und Strich; nur zu sehen, wenn das Werkzeug sie braucht. */
+    private final HBox penOptions = new HBox(6);
+    /** Ein Look, der nur zum Ausprobieren zu sehen ist; null = keiner. */
+    private Style peeked;
 
     private Tool tool = Tool.MOVE;
     /** Der Schritt, den der Regler "Straighten" gerade aendert; null = beim naechsten Ziehen entsteht einer. */
@@ -154,17 +164,34 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
             @Override
             public void change(Style next, boolean amend) {
+                peeked = null;
                 edit.style(next, amend);
                 changed();
+            }
+
+            @Override
+            public void peek(Style look) {
+                if (look == null && peeked == null) return;
+                peeked = look;
+                render();
             }
         });
         resize = new ResizePanel(this::add);
         Format format = ImageFiles.writable(file);
         saveAs = new SavePanel(edit, format == null ? Format.PNG : format);
-        styleNode = style.node();
         style.picture(edit.original());
-        resizeNode = resize.node();
-        saveNode = saveAs.node(this::chooseName);
+        areas = new AreaHandles(this::frame, style);
+        style.onAreasMoved(areas::draw);
+        studio = new Studio(this);
+        style.addTo(studio);
+        studio.gap();
+        studio.page("size", "fth-maximize-2", "Size", "Upscale to 4K, or any other size (6)", sizePage());
+        studio.page("save", "fth-share", "Export", "Save a copy, in any format (Ctrl+Shift+S)", saveAs.node(this::chooseName));
+        studio.shownProperty().addListener((o, a, id) -> {
+            areas.setActive(StylePanel.AREAS.equals(id));
+            if ("save".equals(id)) saveAs.measure();
+            focus();
+        });
         if (format == null) save.setTooltip(Ui.tooltip("This format can only be read, Gimbal saves a copy"));
 
         ratio.setOnAction(e -> {
@@ -188,8 +215,11 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         thickness.setFocusTraversable(false);
 
         setCenter(stage);
-        setBottom(bar());
+        setBottom(dock());
+        top();
         stage.show(originalImage);
+        stage.overlay(split.layer());
+        stage.overlay(areas.layer());
         stage.setOnLayout(this::draw);
         stage.setOnMousePressed(this::pressed);
         stage.setOnMouseDragged(this::dragged);
@@ -197,27 +227,62 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         stage.setOnMouseMoved(e -> hover(e.getX(), e.getY()));
         select(Tool.MOVE);
         changed();
+        studio.show(StylePanel.LOOKS);
     }
 
-    private Node bar() {
+    /** Wo das fertige Bild auf der Flaeche liegt. */
+    private Bounds frame() {
+        Point2D a = stage.toStage(0, 0);
+        Point2D b = stage.toStage(shown.getWidth(), shown.getHeight());
+        return new BoundingBox(a.getX(), a.getY(), b.getX() - a.getX(), b.getY() - a.getY());
+    }
+
+    private Node sizePage() {
+        FlowPane factors = new FlowPane(6, 6);
+        for (int f : new int[]{2, 4}) factors.getChildren().add(Ui.button(f + "× larger", "fth-maximize-2", () -> enlarge(f)));
+        factors.getChildren().add(Ui.button("To 4K", "fth-monitor", () -> enlarge((double) UHD / Math.max(shown.getWidth(), shown.getHeight()))));
+        return Studio.sheet("Size", Ui.label("Upscale", "section-title"),
+                Ui.label("Makes small pictures larger, with smooth and sharp edges.", "muted", "wrap"), factors, resize.node());
+    }
+
+    private void enlarge(double factor) {
+        VideoPlan.Size size = Enlarger.size(shown.getWidth(), shown.getHeight(), factor);
+        if (size.width() <= shown.getWidth()) {
+            app.workspace().toast("The picture is already that large.", Tone.INFO);
+            return;
+        }
+        app.activity.note("Enlarging to " + size.width() + " × " + size.height());
+        add(Step.reshape(img -> Enlarger.apply(img, size)));
+    }
+
+    private void top() {
+        for (Button b : new Button[]{save, undo, redo}) b.setFocusTraversable(false);
+        HBox middle = new HBox(4, undo, redo, MediaUi.separator(), MediaUi.compare(this::compare), splitButton);
+        middle.setAlignment(Pos.CENTER);
+        studio.top(info, middle, MediaUi.button("Cancel", null, "Stop editing", this::cancel), save);
+    }
+
+    /** Die Werkzeuge, mittig unter dem Bild. */
+    private Node dock() {
         ToggleGroup group = new ToggleGroup();
         for (Tool t : Tool.values()) tools.put(t, MediaUi.tool(group, t.icon, t.tooltip, () -> select(t)));
-        Button compare = MediaUi.compare(this::compare);
-        Button cancel = Ui.button("Cancel", null, this::cancel, "flat");
-        Button copy = Ui.button("Save as …", null, () -> command("saveAs"));
-        Button adjustButton = MediaUi.button("Adjust", "fth-sliders", "Looks, light and colors (C)", () -> command("adjust"));
-        for (Button b : new Button[]{cancel, save, copy}) b.setFocusTraversable(false);
-
-        FlowPane bar = new FlowPane(4, 4);
-        bar.getStyleClass().addAll("viewer-bar", "media-bar");
+        FlowPane bar = new FlowPane(3, 4);
+        bar.setAlignment(Pos.CENTER);
+        bar.getStyleClass().addAll("media-bar", "studio-dock");
         for (Tool t : Tool.values()) {
-            if (t == Tool.ARROW || t == Tool.BLACK) bar.getChildren().add(MediaUi.separator());
+            if (t == Tool.ARROW || t == Tool.BLACK || t == Tool.PICK) bar.getChildren().add(MediaUi.separator());
             bar.getChildren().add(tools.get(t));
             if (t == Tool.CROP) bar.getChildren().addAll(cropOptions, shapeMenu());
         }
-        bar.getChildren().addAll(MediaUi.separator(), color, thickness, adjustButton,
-                MediaUi.separator(), undo, redo, compare, info, MediaUi.separator(), cancel, save, copy);
-        return bar;
+        penOptions.getChildren().addAll(MediaUi.separator(), color, thickness);
+        penOptions.setAlignment(Pos.CENTER_LEFT);
+        penOptions.managedProperty().bind(penOptions.visibleProperty());
+        bar.getChildren().add(penOptions);
+        bar.setMaxWidth(FlowPane.USE_PREF_SIZE);
+        bar.prefWrapLengthProperty().bind(stage.widthProperty().subtract(60));
+        StackPane area = new StackPane(bar);
+        area.getStyleClass().add("studio-dock-area");
+        return area;
     }
 
     private Node shapeMenu() {
@@ -229,7 +294,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
                 Ui.menuItem("Flip horizontally", "fth-code", () -> add(Step.reshape(img -> ImageOps.flip(img, true)))),
                 Ui.menuItem("Flip vertically", "fth-chevrons-down", () -> add(Step.reshape(img -> ImageOps.flip(img, false)))),
                 Ui.menuItem("Invert the colors", "fth-refresh-ccw", () -> add(Step.paint(ImageOps::invert))),
-                Ui.menuItem("Resize …", "fth-minimize-2", () -> panel(resizeNode)),
+                Ui.menuItem("Resize …", "fth-minimize-2", () -> studio.show("size")),
                 Ui.menuItem("Add a border in the chosen color", "fth-layout", this::addBorder));
         return menu;
     }
@@ -251,17 +316,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         return rendering;
     }
 
-    /** Oeffnet ein Feld rechts, ein zweiter Klick schliesst es wieder. */
-    private void panel(Node node) {
-        setRight(getRight() == node ? null : node);
-        if (getRight() == saveNode) saveAs.measure();
-        focus();
-    }
-
     /** Zum Speichern fehlt noch die Angabe, als was. */
     private void askFormat() {
-        setRight(null);
-        panel(saveNode);
+        studio.show("save");
     }
 
     private CropBox centered() {
@@ -273,6 +330,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         tool = t;
         tools.get(t).setSelected(true);
         cropOptions.setVisible(t == Tool.CROP);
+        penOptions.setVisible(t.shape != null || t == Tool.PICK);
         crop = t == Tool.CROP && ratio.getValue().value() > 0 ? centered() : null;
         selected = null;
         stage.setCursor(t == Tool.MOVE ? Cursor.DEFAULT : Cursor.CROSSHAIR);
@@ -329,8 +387,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             return;
         }
         rendering = true;
+        List<Step> wanted = peeked == null ? edit.steps() : edit.styled(peeked);
         Async.run(() -> {
-            BufferedImage pixels = edit.render();
+            BufferedImage pixels = edit.render(wanted);
             return new Picture(pixels, SwingFXUtils.toFXImage(pixels, null), Develop.histogram(pixels));
         }, p -> {
             rendering = false;
@@ -338,7 +397,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             style.histogram(p.histogram());
             resize.follow(shown.getWidth(), shown.getHeight());
             if (!comparing) stage.replace(p.image());
-            if (getRight() == saveNode) saveAs.measure();
+            if ("save".equals(studio.shown())) saveAs.measure();
+            if (split.on()) showSplit();
             draw();
             if (outdated) {
                 outdated = false;
@@ -360,7 +420,17 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         else render();
     }
 
+    /** Links vom Schieber steht das Bild ohne Farben, aber genauso zugeschnitten und beschriftet. */
+    private void showSplit() {
+        List<Step> plain = edit.styled(Style.NONE);
+        Async.run(() -> SwingFXUtils.toFXImage(edit.renderAside(plain), null), image -> {
+            if (split.on()) split.show(true, image);
+        });
+    }
+
     private void draw() {
+        split.place();
+        areas.draw();
         String size = shown.getWidth() + " × " + shown.getHeight() + "   ·   " + Math.round(stage.zoomProperty().get() * 100) + " %";
         info.setText(crop == null ? size : size + "   ·   crop " + crop.toBox().width() + " × " + crop.toBox().height());
         overlay.clear();
@@ -381,6 +451,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     }
 
     private void hover(double x, double y) {
+        if (areas.active()) {
+            stage.setCursor(areas.cursor(x, y));
+            return;
+        }
         if (tool != Tool.CROP) return;
         Point2D p = stage.toImage(x, y);
         CropBox.Grip g = crop == null ? null : crop.gripAt(p.getX(), p.getY(), reach());
@@ -393,6 +467,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         focus();
         from = null;
         if (comparing) return;
+        if (areas.active() && areas.pressed(e.getX(), e.getY())) return;
         if (e.getButton() != MouseButton.PRIMARY) {
             stage.startPan(e);
             return;
@@ -425,6 +500,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     private void dragged(MouseEvent e) {
         if (comparing) return;
+        if (areas.holding()) {
+            areas.dragged(e.getX(), e.getY());
+            return;
+        }
         if (from == null || tool == Tool.MOVE && selected == null) {
             stage.pan(e);
             return;
@@ -456,6 +535,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     }
 
     private void released(MouseEvent e) {
+        areas.released();
         if (from == null) return;
         Point2D p = stage.toImage(e.getX(), e.getY());
         if (tool == Tool.MOVE && selected != null && from.distance(p) > 1 / stage.zoomProperty().get()) {
@@ -582,8 +662,16 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
                 changed();
             }
             case "save" -> save();
-            case "saveAs" -> panel(saveNode);
-            case "adjust" -> panel(styleNode);
+            case "saveAs" -> studio.toggle("save");
+            case "adjust", StylePanel.LOOKS -> studio.toggle(StylePanel.LOOKS);
+            case StylePanel.LIGHT, StylePanel.COLOR, StylePanel.EFFECTS, StylePanel.AREAS -> studio.toggle(command);
+            case "enhance" -> studio.toggle("size");
+            case "compare" -> {
+                splitButton.setSelected(!split.on());
+                split.show(splitButton.isSelected(), null);
+                if (split.on()) showSplit();
+                focus();
+            }
             default -> { } // Befehle fuer Video und Audio
         }
     }

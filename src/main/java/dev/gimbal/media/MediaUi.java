@@ -12,6 +12,7 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.Locale;
@@ -21,7 +22,8 @@ import java.util.function.DoubleFunction;
 
 /** Bausteine, die Bild- und Videobearbeitung teilen. */
 final class MediaUi {
-    static final double PANEL_WIDTH = 280;
+        /** Merkt an einem Regler, dass seine Schiene eigene Farben hat. */
+    private static final String TRACK = "gimbal.track";
 
     private MediaUi() {}
 
@@ -74,6 +76,11 @@ final class MediaUi {
         Label value = Ui.label(format.apply(slider.getValue()), "slider-value");
         slider.valueProperty().addListener((o, a, v) -> value.setText(format.apply(v.doubleValue())));
         slider.setAccessibleText(name);
+        slider.getStyleClass().add("media-slider");
+        if (!slider.getProperties().containsKey(TRACK)) {
+            fill(slider, normal);
+            slider.valueProperty().addListener((o, a, v) -> fill(slider, normal));
+        }
         Label title = Ui.label(name, "row-label");
         title.setTooltip(Ui.tooltip("Double-click to reset"));
         title.setOnMouseClicked(e -> {
@@ -81,35 +88,47 @@ final class MediaUi {
         });
         HBox head = new HBox(title, Ui.spacer(), value);
         head.setAlignment(Pos.CENTER_LEFT);
-        return new VBox(2, head, slider);
+        return new VBox(4, head, slider);
+    }
+
+    /** Faerbt die Schiene fest ein, statt sie bis zum Knopf zu fuellen: So sieht man, wohin der Regler fuehrt. */
+    static void track(Slider s, String... colors) {
+        s.getProperties().put(TRACK, true);
+        s.setStyle("-gimbal-track: linear-gradient(to right, " + String.join(", ", colors) + ");");
+    }
+
+    /** Gefuellt von der Ruhelage bis zum Knopf; so sieht man auf einen Blick, was verstellt ist. */
+    private static void fill(Slider s, double normal) {
+        double range = s.getMax() - s.getMin();
+        double a = (Math.min(normal, s.getValue()) - s.getMin()) / range * 100;
+        double b = (Math.max(normal, s.getValue()) - s.getMin()) / range * 100;
+        s.setStyle(String.format(Locale.ROOT, "-gimbal-track: linear-gradient(to right, -gimbal-border %1$.1f%%, -gimbal-accent %1$.1f%%, -gimbal-accent %2$.1f%%, -gimbal-border %2$.1f%%);", a, b));
+    }
+
+    /** Eine feine Linie zwischen zwei Gruppen. */
+    static Node line() {
+        Region r = new Region();
+        r.getStyleClass().add("media-line");
+        return r;
     }
 
     /** Schmales Feld rechts neben Bild oder Video. */
     static ScrollPane panel(String title, Node... content) {
-        VBox box = new VBox(12, Ui.label(title, "section-title"));
+        VBox box = new VBox(16, Ui.label(title, "studio-title"));
         box.getChildren().addAll(content);
         box.getStyleClass().add("media-panel");
         ScrollPane scroll = new ScrollPane(box);
         scroll.setFitToWidth(true);
-        scroll.setPrefWidth(PANEL_WIDTH);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("media-panel-scroll");
         return scroll;
     }
 
-    /** Ein Abschnitt in einem Feld; ein Klick auf den Titel klappt ihn auf und zu. */
-    static Node section(String title, boolean open, Node... rows) {
-        VBox content = new VBox(10, rows);
-        content.managedProperty().bind(content.visibleProperty());
-        content.setVisible(open);
-        Button head = button(title, open ? "fth-chevron-down" : "fth-chevron-right", "Show or hide", null);
-        head.getStyleClass().add("media-section");
-        head.setMaxWidth(Double.MAX_VALUE);
-        head.setOnAction(e -> {
-            content.setVisible(!content.isVisible());
-            head.setGraphic(Ui.icon(content.isVisible() ? "fth-chevron-down" : "fth-chevron-right"));
-        });
-        return new VBox(8, head, content);
+    /** Ein Abschnitt auf einer Seite: Linie, Ueberschrift, Inhalt. */
+    static VBox section(String title, Node... rows) {
+        VBox box = new VBox(14, line(), Ui.label(title, "section-title"));
+        box.getChildren().addAll(rows);
+        return box;
     }
 
     static String size(long bytes) {

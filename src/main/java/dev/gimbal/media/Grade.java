@@ -1,6 +1,7 @@
 package dev.gimbal.media;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -16,7 +17,47 @@ record Grade(Map<Param, Double> values) {
     static final Grade NONE = new Grade(Map.of());
     private static final double GAMMA = 2.2;
 
-    enum Group { LIGHT, COLOR, MIXER, TONING, EFFECTS, DETAIL }
+    enum Group { LIGHT, CURVE, COLOR, MIXER, TONING, EFFECTS, DETAIL, AREA }
+
+    /** Wofuer eine Gradationskurve gilt. */
+    enum Channel {
+        ALL, RED, GREEN, BLUE;
+
+        /** @param i Punkt der Kurve, 0 = ganz dunkel */
+        Param point(int i) {
+            return Param.valueOf("CURVE_" + name() + "_" + i);
+        }
+    }
+
+    /** Ein Farbrad: Farbton und Staerke fuer einen Teil der Helligkeit. */
+    enum Wheel {
+        SHADOWS("Shadows", "SHADOW"), MIDTONES("Midtones", "MIDTONE"), HIGHLIGHTS("Highlights", "HIGHLIGHT");
+
+        final String title;
+        private final String prefix;
+
+        Wheel(String title, String prefix) {
+            this.title = title;
+            this.prefix = prefix;
+        }
+
+        Param hue() {
+            return Param.valueOf(prefix + "_HUE");
+        }
+
+        Param tone() {
+            return Param.valueOf(prefix + "_TONE");
+        }
+
+        private double weight(double y) {
+            return switch (this) {
+                // Reines Schwarz bleibt schwarz, sonst laege ein Schleier ueber dunklen Bildern
+                case SHADOWS -> (1 - y) * (1 - y) * Math.min(1, y * 6);
+                case MIDTONES -> 3 * y * (1 - y);
+                case HIGHLIGHTS -> y * y;
+            };
+        }
+    }
 
     /** Die Farben des Mischers. */
     enum Hue {
@@ -60,10 +101,17 @@ record Grade(Map<Param, Double> values) {
         AQUA_HUE, AQUA_SATURATION, AQUA_LIGHTNESS, BLUE_HUE, BLUE_SATURATION, BLUE_LIGHTNESS,
         PURPLE_HUE, PURPLE_SATURATION, PURPLE_LIGHTNESS, MAGENTA_HUE, MAGENTA_SATURATION, MAGENTA_LIGHTNESS,
         SHADOW_HUE("Shadow color", Group.TONING, 0), SHADOW_TONE("Shadow strength", Group.TONING, 0),
+        MIDTONE_HUE("Midtone color", Group.TONING, 0), MIDTONE_TONE("Midtone strength", Group.TONING, 0),
         HIGHLIGHT_HUE("Highlight color", Group.TONING, 0), HIGHLIGHT_TONE("Highlight strength", Group.TONING, 0),
-        CLARITY("Clarity", Group.EFFECTS, -1), FADE("Fade", Group.EFFECTS, 0), VIGNETTE("Vignette", Group.EFFECTS, -1),
+        CLARITY("Clarity", Group.EFFECTS, -1), GLOW("Glow", Group.EFFECTS, 0), FADE("Fade", Group.EFFECTS, 0), VIGNETTE("Vignette", Group.EFFECTS, -1),
         GRAIN("Grain", Group.EFFECTS, 0),
-        SHARPNESS("Sharpness", Group.DETAIL, 0), DENOISE("Noise reduction", Group.DETAIL, 0);
+        SHARPNESS("Sharpness", Group.DETAIL, 0), DENOISE("Noise reduction", Group.DETAIL, 0),
+        /** Nur in einem {@link Area Bereich}. */
+        BLUR("Blur", Group.AREA, 0),
+        CURVE_ALL_0(Group.CURVE), CURVE_ALL_1(Group.CURVE), CURVE_ALL_2(Group.CURVE), CURVE_ALL_3(Group.CURVE), CURVE_ALL_4(Group.CURVE),
+        CURVE_RED_0(Group.CURVE), CURVE_RED_1(Group.CURVE), CURVE_RED_2(Group.CURVE), CURVE_RED_3(Group.CURVE), CURVE_RED_4(Group.CURVE),
+        CURVE_GREEN_0(Group.CURVE), CURVE_GREEN_1(Group.CURVE), CURVE_GREEN_2(Group.CURVE), CURVE_GREEN_3(Group.CURVE), CURVE_GREEN_4(Group.CURVE),
+        CURVE_BLUE_0(Group.CURVE), CURVE_BLUE_1(Group.CURVE), CURVE_BLUE_2(Group.CURVE), CURVE_BLUE_3(Group.CURVE), CURVE_BLUE_4(Group.CURVE);
 
         final String title;
         final Group group;
@@ -80,14 +128,19 @@ record Grade(Map<Param, Double> values) {
             this("", Group.MIXER, -1);
         }
 
+        /** Ein Punkt einer Kurve. */
+        Param(Group group) {
+            this("", group, -1);
+        }
+
         /** Ein Farbton statt einer Staerke: 0 bis 1 ist einmal um den Farbkreis. */
         boolean isHue() {
-            return this == SHADOW_HUE || this == HIGHLIGHT_HUE;
+            return this == SHADOW_HUE || this == MIDTONE_HUE || this == HIGHLIGHT_HUE;
         }
 
         /** Aendert Farben unabhaengig davon, wo sie im Bild stehen; das passt in eine Tabelle. */
         boolean inTable() {
-            return group != Group.DETAIL && (group != Group.EFFECTS || this == FADE);
+            return group != Group.DETAIL && group != Group.AREA && (group != Group.EFFECTS || this == FADE);
         }
 
         double inside(double v) {
@@ -137,9 +190,14 @@ record Grade(Map<Param, Double> values) {
         own.values.forEach((p, v) -> {
             if (!p.isHue()) next.merge(p, v, Double::sum);
         });
-        if (own.get(Param.SHADOW_TONE) > 0) next.put(Param.SHADOW_HUE, own.get(Param.SHADOW_HUE));
-        if (own.get(Param.HIGHLIGHT_TONE) > 0) next.put(Param.HIGHLIGHT_HUE, own.get(Param.HIGHLIGHT_HUE));
+        for (Wheel w : Wheel.values()) if (own.get(w.tone()) > 0) next.put(w.hue(), own.get(w.hue()));
         return new Grade(next);
+    }
+
+    Curve curve(Channel c) {
+        double[] offsets = new double[Curve.POINTS];
+        for (int i = 0; i < offsets.length; i++) offsets[i] = get(c.point(i));
+        return new Curve(offsets);
     }
 
     // ---------------------------------------------------------------- Eine Farbe
@@ -155,8 +213,9 @@ record Grade(Map<Param, Double> values) {
         private final double vibrance = get(Param.VIBRANCE);
         private final double saturation = get(Param.SATURATION);
         private final double fade = get(Param.FADE);
-        private final double[] shadowTint = tint(Param.SHADOW_HUE, Param.SHADOW_TONE);
-        private final double[] highlightTint = tint(Param.HIGHLIGHT_HUE, Param.HIGHLIGHT_TONE);
+        private final double[][] tints = Arrays.stream(Wheel.values()).map(w -> tint(w.hue(), w.tone())).toArray(double[][]::new);
+        private final Curve all = Grade.this.curve(Channel.ALL);
+        private final Curve[] curves = {Grade.this.curve(Channel.RED), Grade.this.curve(Channel.GREEN), Grade.this.curve(Channel.BLUE)};
         /** Farbton in Grad, dahinter Verschiebung, Saettigung und Helligkeit; leer = der Mischer ist aus. */
         private final List<double[]> mixer = mixer();
 
@@ -192,15 +251,15 @@ record Grade(Map<Param, Double> values) {
         void map(double[] c) {
             for (int i = 0; i < 3; i++) c[i] = clamp(c[i] * gain[i]);
             tones(c);
-            for (int i = 0; i < 3; i++) c[i] = curve(c[i]);
+            for (int i = 0; i < 3; i++) c[i] = curves[i].at(all.at(contrasted(c[i])));
             if (!mixer.isEmpty()) mix(c);
             double y = luma(c[0], c[1], c[2]);
             double spread = Math.max(c[0], Math.max(c[1], c[2])) - Math.min(c[0], Math.min(c[1], c[2]));
             // Vibrance laesst schon kraeftige Farben in Ruhe
             double factor = (1 + saturation) * (1 + vibrance * (vibrance > 0 ? 1 - spread : 1 - spread / 2));
             for (int i = 0; i < 3; i++) {
-                // Reines Schwarz bleibt schwarz, sonst laege ein Schleier ueber dunklen Bildern
-                double v = y + (c[i] - y) * factor + shadowTint[i] * (1 - y) * (1 - y) * Math.min(1, y * 6) + highlightTint[i] * y * y;
+                double v = y + (c[i] - y) * factor;
+                for (Wheel w : Wheel.values()) v += tints[w.ordinal()][i] * w.weight(y);
                 c[i] = clamp(fade * 0.14 + v * (1 - fade * 0.2));
             }
         }
@@ -221,7 +280,7 @@ record Grade(Map<Param, Double> values) {
             for (int i = 0; i < 3; i++) c[i] = clamp(c[i] * factor + rest);
         }
 
-        private double curve(double v) {
+        private double contrasted(double v) {
             return contrast < 0 ? 0.5 + (v - 0.5) * (1 + 0.6 * contrast) : v + (smooth(smooth(v)) - v) * contrast;
         }
 

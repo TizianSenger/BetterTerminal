@@ -24,6 +24,11 @@ record CutList(List<Piece> pieces) {
         return new CutList(List.of(new Piece(0, length)));
     }
 
+    /** Dieselben Stuecke in einer anderen Einheit, etwa Abtastwerte statt Millisekunden. */
+    CutList scaled(double factor) {
+        return new CutList(pieces.stream().map(p -> new Piece(Math.round(p.from * factor), Math.round(p.to * factor))).toList());
+    }
+
     long length() {
         return pieces.stream().mapToLong(Piece::length).sum();
     }

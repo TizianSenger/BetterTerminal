@@ -92,6 +92,15 @@ enum MediaFormat {
         };
     }
 
+    /** Wie {@link #pictureCodec(long)}, aber auf der Grafikkarte, wenn das Format es erlaubt. @param encoder leer = keine */
+    List<String> pictureCodec(long bits, String encoder) {
+        boolean h264 = this == MP4 || this == MOV || this == MKV;
+        if (!h264 || encoder.isEmpty()) return pictureCodec(bits);
+        List<String> a = new ArrayList<>(List.of("-c:v", encoder, "-b:v", String.valueOf(bits), "-maxrate", String.valueOf(bits * 3 / 2), "-bufsize", String.valueOf(bits * 2), "-pix_fmt", "yuv420p"));
+        if (encoder.endsWith("nvenc")) a.addAll(List.of("-preset", "p5", "-rc", "vbr"));
+        return a;
+    }
+
     List<String> soundCodec() {
         return switch (this) {
             case WEBM, OPUS -> List.of("-c:a", "libopus", "-b:a", "128k");

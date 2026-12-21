@@ -49,7 +49,7 @@ final class ResizePanel {
                 Ui.button("Max. 1920 wide", null, () -> {
                     if (imageWidth > 1920) apply(1920, (int) Math.round(imageHeight * 1920.0 / imageWidth));
                 }));
-        return MediaUi.panel("Resize", size, keep, Ui.button("Apply", "fth-check", this::apply, "primary"), quick);
+        return MediaUi.section("Exact size", size, keep, Ui.button("Apply", "fth-check", this::apply, "primary"), quick);
     }
 
     private Node scale(String name, double factor) {

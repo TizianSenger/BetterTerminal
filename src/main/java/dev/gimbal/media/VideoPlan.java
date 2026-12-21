@@ -2,6 +2,7 @@ package dev.gimbal.media;
 
 import dev.gimbal.media.CutList.Piece;
 import dev.gimbal.media.Ffmpeg.Info;
+import dev.gimbal.media.Gpu.Powers;
 import dev.gimbal.media.Grade.Param;
 import dev.gimbal.media.ImageFiles.Format;
 import dev.gimbal.media.ImageOps.Box;
@@ -54,6 +55,12 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
     /** So lange klingt Musik am Ende aus, in Sekunden. */
     private static final double MUSIC_FADE = 2;
     private static final int HD = 720;
+    private static final int MOST_PIECES = 6;
+    private static final double MOST_FPS = 480;
+    /** Breiter koennen die Karten H.264 nicht schreiben. */
+    private static final int MOST_ENCODED = 4096;
+    /** Bilder je Sekunde beim Ein- und Ausblenden von Titeln. */
+    private static final double FADE_FPS = 60;
     /** Von HDR in normale Farben, sonst sehen Aufnahmen neuerer Handys grau und flau aus. */
     private static final String FROM_HDR = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,"
             + "zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
@@ -66,19 +73,32 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
                 && (s.audio().muted() || out.format().keepsSound(info.sounds()));
     }
 
+    /** Ohne Grafikkarte; laeuft ueberall gleich. */
     static VideoPlan export(Info info, State s, Output out, Path source, Path target) {
+        return export(info, s, out, source, target, Powers.NONE);
+    }
+
+    static VideoPlan export(Info info, State s, Output out, Path source, Path target, Powers powers) {
         if (fast(info, s, out)) return trim(info, s, out, source, target);
         MediaFormat format = out.format();
         boolean picture = !format.soundOnly();
         boolean tone = format != MediaFormat.GIF && (info.sound() && !s.audio().muted() || s.audio().music() != null || format.soundOnly());
         Size size = size(info, s, out);
-        Graph g = new Graph(source);
+        Smoother smoother = Smoother.of(info, s, powers);
+        // Zwischen zwei Schnitten darf nichts ineinanderfliessen; bei sehr vielen Stuecken wuerde das aber zu teuer
+        boolean each = smoother != null && s.cuts().pieces().size() <= MOST_PIECES && !info.hdr();
+        boolean enlarge = size.width() > natural(info, s).width();
+        int card = smoother != null && smoother.device() >= 0 ? smoother.device() : enlarge ? powers.enlarge() : -1;
+        Graph g = new Graph(source, card >= 0 ? Powers.use(card).toArray(String[]::new) : new String[0]);
         // "Stumm" gilt fuers Video; wer nur den Ton speichert, will ihn auch hoeren
-        g.join(s.cuts().pieces(), picture, tone && info.sound() && (!s.audio().muted() || format.soundOnly() && s.audio().music() == null));
+        g.join(s.cuts().pieces(), picture, tone && info.sound() && (!s.audio().muted() || format.soundOnly() && s.audio().music() == null), each ? "," + smoother.filter() : "");
         List<String> end = new ArrayList<>();
         if (picture) {
+            if (smoother != null && !each) g.picture((info.hdr() ? FROM_HDR + "," : "") + smoother.filter());
             if (Double.compare(s.speed(), 1) != 0) g.picture("setpts=PTS/" + number(s.speed()));
-            draw(g, info, s, size, s.steady());
+            String enlarging = enlarge && powers.enlarge() >= 0 ? Gpu.enlarging(size.width(), size.height())
+                    : "scale=" + size.width() + ":" + size.height() + ":flags=lanczos" + (enlarge ? ",format=yuv420p,cas=0.5" : "");
+            draw(g, smoother != null && !each ? info.normal() : info, s, size, s.steady(), enlarging);
             titles(g, s, size);
             fade(g, s);
             if (format == MediaFormat.GIF) {
@@ -86,7 +106,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
                 g.picture("fps=12");
                 g.picture("split[p][q];[p]palettegen=stats_mode=diff[t];[q][t]paletteuse=dither=bayer:bayer_scale=4");
             } else {
-                end.addAll(format.pictureCodec(bits(info, s, out, tone)));
+                end.addAll(format.pictureCodec(bits(info, s, out, tone), Math.max(size.width(), size.height()) <= MOST_ENCODED ? powers.encoder() : ""));
                 end.addAll(List.of("-colorspace", matrix(info), "-color_primaries", matrix(info), "-color_trc", matrix(info)));
             }
         }
@@ -121,7 +141,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
             a.add(target.toString());
             return plain(a);
         }
-        if (format == MediaFormat.GIF || !out.untouched() || !style.grade().none()) return export(info, whole, out, source, target);
+        if (format == MediaFormat.GIF || !out.untouched() || !style.none()) return export(info, whole, out, source, target);
         List<String> a = new ArrayList<>(List.of("-i", source.toString(), "-map", "0:v:0", "-map", "0:a?"));
         if (format.keepsPicture(info.codec())) {
             a.addAll(List.of("-c:v", "copy"));
@@ -139,7 +159,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
     /** True, wenn {@link #convert} Bild und Ton nur umpackt. */
     static boolean onlyRepacks(Info info, Style style, Output out) {
         if (out.format().soundOnly()) return out.format().keepsSound(info.sounds());
-        return style.grade().none() && out.untouched() && out.format().keepsPicture(info.codec()) && out.format().keepsSound(info.sounds());
+        return style.none() && out.untouched() && out.format().keepsPicture(info.codec()) && out.format().keepsSound(info.sounds());
     }
 
     /** Apple-Geraete erkennen HEVC nur mit dieser Kennung. */
@@ -154,7 +174,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
         Graph g = new Graph(source, "-ss", time(at));
         g.pictureAt("0:v:0");
         Size size = size(info, s, Output.STANDARD);
-        draw(g, info, s, size, false);
+        draw(g, info, s, size, false, "scale=" + size.width() + ":" + size.height() + ":flags=lanczos");
         for (Title t : s.titles()) if (t.shows(at)) g.layer(() -> png(t.layer(size.width(), size.height())), "");
         return g.plan(true, false, List.of("-frames:v", "1", "-f", "image2", "-update", "1", "-c:v", "png", target.toString()));
     }
@@ -217,15 +237,32 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
 
     // ---------------------------------------------------------------- Bild
 
+    /** Zwischenbilder aus der Bewegung. @param device Karte, -1 = der Prozessor rechnet */
+    private record Smoother(String filter, int device) {
+        /** null = es sind schon genug Bilder da */
+        static Smoother of(Info info, State s, Powers powers) {
+            // Danach wird das Video noch schneller oder langsamer; in Zeitlupe braucht es entsprechend mehr
+            double fps = Math.min(MOST_FPS, s.boost().fps() / s.speed());
+            if (s.boost().fps() <= 0 || fps <= info.fps() * 1.05) return null;
+            if (powers.smooth() >= 0) return new Smoother(Gpu.smoothing(fps), powers.smooth());
+            return new Smoother("minterpolate=fps=" + number(fps) + ":mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1", -1);
+        }
+    }
+
+    /** So gross ist der sichtbare Teil des Videos von sich aus. */
+    private static Size natural(Info info, State s) {
+        int w = s.crop() == null ? info.width() : s.crop().width();
+        int h = s.crop() == null ? info.height() : s.crop().height();
+        return s.turns() % 2 == 0 ? new Size(w, h) : new Size(h, w);
+    }
+
     /** So gross wird das Ergebnis. Beide Seiten sind gerade, das verlangt H.264. */
     static Size size(Info info, State s, Output out) {
-        double w = s.crop() == null ? info.width() : s.crop().width();
-        double h = s.crop() == null ? info.height() : s.crop().height();
-        if (s.turns() % 2 != 0) {
-            double swap = w;
-            w = h;
-            h = swap;
-        }
+        Size natural = natural(info, s);
+        // Mehr als viermal so gross lohnt sich nie
+        double larger = Math.max(1, Math.min(4, s.boost().side() / (double) Math.min(natural.width(), natural.height())));
+        double w = natural.width() * larger;
+        double h = natural.height() * larger;
         double measured = out.format() == MediaFormat.GIF ? w : Math.min(w, h);
         double factor = out.side() > 0 ? Math.min(1, out.side() / measured) : 1;
         return new Size(even(w * factor), even(h * factor));
@@ -236,7 +273,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
     }
 
     /** Alles, was sich am Bild aendert, in derselben Reihenfolge wie {@link Develop#apply}. */
-    private static void draw(Graph g, Info info, State s, Size size, boolean steady) {
+    private static void draw(Graph g, Info info, State s, Size size, boolean steady, String scale) {
         if (info.hdr()) g.picture(FROM_HDR);
         if (steady) g.picture("deshake=rx=32:ry=32:edge=mirror");
         Box c = s.crop();
@@ -247,9 +284,9 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
             case 3 -> g.picture("transpose=cclock");
             default -> { }
         }
-        g.picture("scale=" + size.width() + ":" + size.height() + ":flags=lanczos,setsar=1");
+        g.picture(scale + ",setsar=1");
         Grade grade = s.style().grade();
-        if (grade.none()) return;
+        if (s.style().none()) return;
         if (grade.get(Param.DENOISE) > 0) g.picture("format=yuv420p,fftdnoiz=sigma=" + number(2 + 14 * grade.get(Param.DENOISE)));
         if (grade.changesColors()) {
             g.files.put("look.cube", () -> new Lut(grade).cube().getBytes(StandardCharsets.US_ASCII));
@@ -262,9 +299,39 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
                     + number(grade.get(Param.CLARITY) * Develop.CLARITY) + ",0,255)':c1=x:c2=x");
         }
         if (grade.get(Param.SHARPNESS) > 0) g.picture("unsharp=5:5:" + number(grade.get(Param.SHARPNESS) * Develop.SHARPNESS) + ":5:5:0");
+        areasAndGlow(g, info, s.style(), size);
         double vignette = grade.get(Param.VIGNETTE);
         if (vignette != 0) g.layer(() -> png(Develop.vignetteLayer(size.width(), size.height(), vignette)), "");
         if (grade.get(Param.GRAIN) > 0) g.picture("noise=c0s=" + Math.round(grade.get(Param.GRAIN) * Develop.GRAIN) + ":c0f=t");
+    }
+
+    /** Bereiche und Leuchten rechnen in Rot, Gruen und Blau, damit die Maske fuer alle Kanaele gleich gilt. */
+    private static void areasAndGlow(Graph g, Info info, Style style, Size size) {
+        List<Area> areas = style.areas().stream().filter(a -> !a.grade().none()).toList();
+        double glow = style.grade().get(Param.GLOW);
+        if (areas.isEmpty() && glow == 0) return;
+        g.picture("scale=in_color_matrix=" + matrix(info) + ",format=gbrp");
+        for (Area area : areas) {
+            List<String> f = new ArrayList<>();
+            Grade grade = area.grade();
+            if (grade.changesColors()) {
+                String name = "area" + g.files.size() + ".cube";
+                g.files.put(name, () -> new Lut(grade).cube().getBytes(StandardCharsets.US_ASCII));
+                f.add("lut3d=file=" + name + ":interp=tetrahedral");
+            }
+            if (grade.get(Param.CLARITY) != 0) {
+                String all = "'clip(x+(x-y)*" + number(grade.get(Param.CLARITY) * Develop.CLARITY) + ",0,255)'";
+                f.add("split[a1][a2];[a2]gblur=sigma=" + number(Develop.claritySigma(size.width(), size.height())) + "[a3];[a1][a3]lut2=c0=" + all + ":c1=" + all + ":c2=" + all);
+            }
+            double blur = area.blurSigma(size.width(), size.height());
+            if (blur >= 0.5) f.add("gblur=sigma=" + number(blur) + ":steps=2");
+            if (!f.isEmpty()) g.masked(String.join(",", f), () -> png(area.mask(size.width(), size.height())));
+        }
+        if (glow > 0) {
+            String all = "'255-(255-x)*(255-y*y/255*" + number(glow * Develop.GLOW) + ")/255'";
+            g.picture("split[g1][g2];[g2]gblur=sigma=" + number(Develop.glowSigma(size.width(), size.height())) + ":steps=2[g3];[g1][g3]lut2=c0=" + all + ":c1=" + all + ":c2=" + all);
+        }
+        g.picture("scale=out_color_matrix=" + matrix(info) + ":out_range=tv,format=yuv420p");
     }
 
     private static byte[] png(java.awt.image.BufferedImage image) throws IOException {
@@ -276,7 +343,19 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
             double from = s.cuts().position(t.from()) / 1000.0 / s.speed();
             double to = s.cuts().position(t.to()) / 1000.0 / s.speed();
             // Ist die ganze Stelle herausgeschnitten, faellt der Titel mit weg
-            if (to > from) g.layer(() -> png(t.layer(size.width(), size.height())), ":enable='gte(t," + number(from) + ")*lt(t," + number(to) + ")'");
+            if (to <= from) continue;
+            String when = ":enable='gte(t," + number(from) + ")*lt(t," + number(to) + ")'";
+            Content picture = () -> png(t.layer(size.width(), size.height()));
+            if (t.motion() == Title.Motion.NONE) {
+                g.layer(picture, when);
+                continue;
+            }
+            // Dieselbe Bewegung wie in Title.pose
+            double moving = Title.moving(to - from);
+            String away = "pow(1-clip((t-" + number(from) + ")/" + number(moving) + ",0,1),3)";
+            g.layer(picture, "loop=loop=-1:size=1,fps=" + number(FADE_FPS) + ",trim=duration=" + number(to - from) + ",format=rgba,fade=t=in:st=0:d=" + number(moving)
+                    + ":alpha=1,fade=t=out:st=" + number(to - from - moving) + ":d=" + number(moving) + ":alpha=1,setpts=PTS+" + number(from) + "/TB",
+                    "x='W*" + number(t.motion().left()) + "*" + away + "':y='H*" + number(t.motion().below()) + "*" + away + "'", when);
         }
     }
 
@@ -292,7 +371,11 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
     }
 
     static long bits(Info info, State s, Output out, boolean tone) {
-        return bits(size(info, s, out), info.fps(), s.seconds(), out, tone);
+        Size size = size(info, s, out);
+        Size natural = natural(info, s);
+        // Vergroessert steckt nicht mehr im Bild als vorher, die Datei muss also nicht im selben Mass wachsen
+        double extra = Math.max(1, (double) size.width() * size.height() / ((double) natural.width() * natural.height()));
+        return Math.round(bits(size, Math.max(info.fps(), s.boost().fps()), s.seconds(), out, tone) / (out.megabytes() > 0 ? 1 : Math.sqrt(extra)));
     }
 
     private static long bits(Size size, double fps, double seconds, Output out, boolean tone) {
@@ -342,14 +425,14 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
             inputs.addAll(List.of("-i", source.toString()));
         }
 
-        /** Jedes Stueck einzeln ausschneiden und aneinanderhaengen. */
-        void join(List<Piece> pieces, boolean picture, boolean tone) {
+        /** Jedes Stueck einzeln ausschneiden und aneinanderhaengen. @param each noch ein Filter je Stueck Bild, mit Komma davor */
+        void join(List<Piece> pieces, boolean picture, boolean tone, String each) {
             if (!picture && !tone) return;
             StringBuilder joined = new StringBuilder();
             for (int i = 0; i < pieces.size(); i++) {
                 String range = "start=" + time(pieces.get(i).from()) + ":end=" + time(pieces.get(i).to());
                 if (picture) {
-                    text.append("[0:v:0]trim=").append(range).append(",setpts=PTS-STARTPTS[v").append(i).append("];");
+                    text.append("[0:v:0]trim=").append(range).append(",setpts=PTS-STARTPTS").append(each).append("[v").append(i).append("];");
                     joined.append("[v").append(i).append(']');
                 }
                 if (tone) {
@@ -397,12 +480,39 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
 
         /** Legt ein durchsichtiges Bild derselben Groesse darueber. */
         void layer(Content png, String options) {
+            layer(png, "null", "x=0:y=0", options);
+        }
+
+        /** @param filter bewegt oder blendet das Bild selbst. @param place wo es liegt, als Ausdruck ueber die Zeit */
+        void layer(Content png, String filter, String place, String options) {
+            int input = file(png);
+            flushPicture(next());
+            String own = next();
+            String to = next();
+            text.append('[').append(input).append(":v]").append(filter).append('[').append(own).append("];[").append(pictureAt).append("][").append(own)
+                    .append("]overlay=").append(place).append(options).append('[').append(to).append("];");
+            pictureAt = to;
+        }
+
+        private int file(Content png) {
             String name = "layer" + inputCount + ".png";
             files.put(name, png);
             inputs.addAll(List.of("-i", name));
+            return inputCount++;
+        }
+
+        /** Wendet einen Filter nur dort an, wo die Maske hell ist. */
+        void masked(String filter, Content mask) {
+            int input = file(mask);
             flushPicture(next());
+            String plain = next();
+            String other = next();
+            String changed = next();
+            String white = next();
             String to = next();
-            text.append('[').append(pictureAt).append("][").append(inputCount++).append(":v]overlay=0:0").append(options).append('[').append(to).append("];");
+            text.append('[').append(pictureAt).append("]split[").append(plain).append("][").append(other).append("];[").append(other).append(']').append(filter).append('[')
+                    .append(changed).append("];[").append(input).append(":v]format=gbrp[").append(white).append("];[").append(plain).append("][").append(changed).append("][")
+                    .append(white).append("]maskedmerge[").append(to).append("];");
             pictureAt = to;
         }
 

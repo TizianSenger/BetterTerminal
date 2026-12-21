@@ -30,7 +30,9 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.stage.FileChooser;
@@ -54,8 +56,12 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     private static final long SEEK_NANOS = 500_000_000L;
     /** So lang ist das Stueck, das "Preview" rechnet, in Sekunden des fertigen Videos. */
     private static final double PREVIEW_SECONDS = 10;
-    private static final Output PREVIEW = new Output(MediaFormat.MP4, 0, 720, true);
+    private static final int PREVIEW_SIDE = 720;
+    /** Vergroessert man das Video, soll man das in der Vorschau auch sehen. */
+    private static final int LARGE_PREVIEW_SIDE = 1080;
     private static final double MAX_FADE = 5;
+    /** So viel Stille bleibt zwischen zwei Saetzen stehen. */
+    private static final double PAUSE_SECONDS = 0.35;
 
     private final AppContext app;
     private final Path file;
@@ -81,6 +87,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     private Ffmpeg.Job previewing;
     private boolean disposed;
 
+    private final Studio studio;
     private final Button play = Ui.iconButton("fth-play", "Play or pause (Space)", () -> command("play"));
     private final Label time = Ui.label("", "muted");
     private final Slider volume = new Slider(-MAX_VOLUME, MAX_VOLUME, 0);
@@ -94,16 +101,15 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     private final Button cut = MediaUi.button("Delete", "fth-scissors", "Cut the selection out (Del)", () -> command("delete"));
     private final Button keep = MediaUi.button("Keep only", "fth-minimize-2", "Keep the selection, drop the rest", this::keepSelection);
     private final Button save = MediaUi.button("Save", "fth-save", "Save (Ctrl+S)", this::save);
+    private final ToggleButton split = MediaUi.tool(null, "fth-columns", "Before and after side by side (B)", () -> command("compare"));
+    private final EnhancePanel enhance;
+    private final AreaHandles areas;
     private final Button stop = MediaUi.button("Stop export", "fth-x", "Stop the running export", this::stopExport);
     private final ExportPanel export;
-    private final Node exportNode;
     private final PreviewBox preview = new PreviewBox();
     private final StylePanel style;
-    private final Node styleNode;
     private final SoundPanel sound = new SoundPanel(() -> edit().now().audio().effects(), next -> change(edit().now().with(edit().now().audio().with(next))));
-    private final Node soundNode;
     private final TitlesPanel titles;
-    private final Node titlesNode;
     private final CheckBox steady = new CheckBox("Steady a shaky recording");
     private final Slider fadeIn = new Slider(0, MAX_FADE, 0);
     private final Slider fadeOut = new Slider(0, MAX_FADE, 0);
@@ -152,7 +158,6 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         timeline = new WaveView(track, app.themes, this::moved);
         track.load(file, timeline::repaint);
         export = new ExportPanel(edit, file);
-        exportNode = export.node(this::chooseName);
         style = new StylePanel(app, new StylePanel.Subject() {
             @Override
             public Style style() {
@@ -163,8 +168,15 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
             public void change(Style next, boolean amend) {
                 tune(edit.now().with(next), amend);
             }
+
+            @Override
+            public void peek(Style look) {
+                stage.setStyle(look == null ? edit.now().style() : look);
+            }
         });
-        styleNode = style.node(MediaUi.section("Video", true, steady, seconds("Fade in", fadeIn), seconds("Fade out", fadeOut)));
+        areas = stage.setAreas(style);
+        style.onAreasMoved(areas::draw);
+        enhance = new EnhancePanel(edit.info, () -> edit.now().boost(), next -> tune(edit.now().with(next), false));
         titles = new TitlesPanel(new TitlesPanel.Subject() {
             @Override
             public State state() {
@@ -181,8 +193,6 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
                 return edit.now().cuts().source(timeline.cursor());
             }
         });
-        titlesNode = titles.node();
-        soundNode = sound.node(musicSection(), Ui.label("Press Preview to hear it.", "muted", "wrap"));
         steady.setTooltip(Ui.tooltip("Press Preview to see it. Works best with small shakes"));
         steady.setOnAction(e -> tune(edit.now().steady(steady.isSelected()), false));
         MediaUi.onSettled(fadeIn, v -> fadeChanged());
@@ -191,15 +201,44 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
             Music m = edit.now().audio().music();
             if (!showing && m != null) change(edit.now().with(edit.now().audio().with(new Music(m.file(), Math.round(v), 0))));
         });
+        track.setTitles(new VideoTrack.Titles() {
+            @Override
+            public void move(int title, long from, long to, boolean amend) {
+                Title old = edit.now().titles().get(title);
+                titles.replace(old, old.between(from, to), amend);
+            }
+
+            @Override
+            public void pick(int title) {
+                titles.select(edit.now().titles().get(title));
+                studio.show("text");
+            }
+
+            @Override
+            public int selected() {
+                return edit.now().titles().indexOf(titles.selected());
+            }
+        });
         getStyleClass().addAll("viewer", "video-editor");
-        SplitPane split = new SplitPane(new StackPane(stage, preview), timeline);
-        split.setOrientation(javafx.geometry.Orientation.VERTICAL);
-        split.setDividerPositions(0.72);
-        split.getStyleClass().add("content-split");
-        setCenter(split);
-        setBottom(bar());
+        studio = new Studio(this);
+        style.addTo(studio, MediaUi.section("Video", seconds("Fade in", fadeIn), seconds("Fade out", fadeOut), steady));
+        studio.gap();
+        studio.page("text", "fth-type", "Text", "Titles that move (T)", titles.node());
+        studio.page("sound", "fth-music", "Sound", "Clean up the sound, equalizer, music (M)", sound.node(musicSection(), Ui.label("Press Preview to hear it.", "muted", "wrap")));
+        studio.page("enhance", "fth-trending-up", "Enhance", "4K and smooth motion (6)", enhance.node());
+        studio.page("export", "fth-share", "Export", "Save a copy, in any format (Ctrl+Shift+S)", export.node(this::chooseName));
+        studio.shownProperty().addListener((o, a, id) -> opened(id));
+        VBox below = new VBox(transport(), timeline);
+        VBox.setVgrow(timeline, Priority.ALWAYS);
+        SplitPane panes = new SplitPane(new StackPane(stage, preview), below);
+        panes.setOrientation(javafx.geometry.Orientation.VERTICAL);
+        panes.setDividerPositions(0.7);
+        panes.getStyleClass().add("content-split");
+        setCenter(panes);
+        top();
         refresh();
         moved();
+        studio.show(StylePanel.LOOKS);
     }
 
     /** Fuer Felder, deren Aktionen schon vor dem Konstruktor feststehen. */
@@ -213,11 +252,34 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
 
     private Node musicSection() {
         noMusic.managedProperty().bind(noMusic.visibleProperty());
-        return MediaUi.section("Music", true, musicName, MediaUi.button("Choose music …", "fth-music", "Play a sound file under the whole video", this::chooseMusic),
+        return MediaUi.section("Music", musicName, MediaUi.button("Choose music …", "fth-music", "Play a sound file under the whole video", this::chooseMusic),
                 MediaUi.slider("Music volume", musicVolume, -12, v -> Math.round(v) + " dB"), noMusic);
     }
 
-    private Node bar() {
+    /** Je nach Seite laesst sich im Bild etwas anderes anfassen. */
+    private void opened(String id) {
+        boolean colors = StylePanel.LIGHT.equals(id) || StylePanel.COLOR.equals(id);
+        stage.setWatcher(colors ? style::histogram : null);
+        areas.setActive(StylePanel.AREAS.equals(id));
+        stage.setTitleMover("text".equals(id) ? titles : null);
+        if (StylePanel.LOOKS.equals(id) || StylePanel.LIGHT.equals(id)) loadStill();
+        focus();
+    }
+
+    private void top() {
+        save.getStyleClass().remove("flat");
+        save.getStyleClass().add("primary");
+        stop.managedProperty().bind(stop.visibleProperty());
+        stop.setVisible(false);
+        Label about = Ui.label(edit.info.width() + " × " + edit.info.height() + "   ·   " + Math.round(edit.info.fps()) + " fps", "muted");
+        HBox middle = new HBox(4, undo, redo, MediaUi.separator(), MediaUi.compare(stage::compare), split, MediaUi.separator(),
+                MediaUi.button("Preview", "fth-film", "Calculate the next " + Math.round(PREVIEW_SECONDS) + " seconds as they will be exported (P)", () -> command("preview")));
+        middle.setAlignment(Pos.CENTER);
+        studio.top(about, middle, stop, MediaUi.button("Cancel", null, "Stop editing", this::cancel), save);
+    }
+
+    /** Abspielen in der Mitte, Schneiden links, Bild und Ton rechts. */
+    private Node transport() {
         cropOptions.setAlignment(Pos.CENTER_LEFT);
         cropOptions.setVisible(false);
         cropOptions.managedProperty().bind(cropOptions.visibleProperty());
@@ -247,22 +309,16 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         MediaUi.onSettled(volume, v -> soundChanged());
         mute.setDisable(!edit.info.sound());
         volume.setDisable(!edit.info.sound());
-        save.getStyleClass().remove("flat");
-        save.getStyleClass().add("primary");
-        stop.managedProperty().bind(stop.visibleProperty());
-        stop.setVisible(false);
-        FlowPane bar = new FlowPane(4, 4, play, time, MediaUi.separator(), cut, keep, MediaUi.separator(), cropping, cropOptions,
-                Ui.iconButton("fth-rotate-cw", "Rotate", () -> change(edit.now().turned())), speed, mute, volume,
-                Ui.iconButton("fth-camera", "Save this frame as an image", this::saveFrame), MediaUi.separator(),
-                MediaUi.button("Adjust", "fth-sliders", "Looks, light, colors and fades (C)", () -> command("adjust")),
-                MediaUi.button("Text", "fth-type", "Show text in the video (T)", () -> command("text")),
-                MediaUi.button("Sound", "fth-music", "Clean up the sound, equalizer, music (M)", () -> command("sound")),
-                MediaUi.compare(stage::compare),
-                MediaUi.button("Preview", "fth-film", "Calculate the next " + Math.round(PREVIEW_SECONDS) + " seconds as they will be exported (P)", () -> command("preview")),
-                MediaUi.separator(), undo, redo, MediaUi.separator(), stop,
-                MediaUi.button("Cancel", null, "Stop editing", this::cancel), save,
-                MediaUi.button("Export …", null, "Save a copy, in any format (Ctrl+Shift+S)", () -> command("saveAs")));
-        bar.getStyleClass().addAll("viewer-bar", "media-bar");
+        play.getStyleClass().add("studio-play");
+        HBox left = new HBox(4, cut, keep, MediaUi.button("Cut pauses", "fth-fast-forward", "Cut out every moment in which nobody speaks", this::cutPauses));
+        HBox middle = new HBox(8, Ui.iconButton("fth-rewind", "Back 5 seconds (J)", () -> command("back")), play,
+                Ui.iconButton("fth-fast-forward", "Forward 5 seconds (L)", () -> command("forward")), time);
+        HBox right = new HBox(4, cropping, cropOptions, Ui.iconButton("fth-rotate-cw", "Rotate", () -> change(edit.now().turned())), speed, mute, volume,
+                Ui.iconButton("fth-camera", "Save this frame as an image", this::saveFrame));
+        FlowPane bar = new FlowPane(18, 4, left, middle, right);
+        for (HBox b : new HBox[]{left, middle, right}) b.setAlignment(Pos.CENTER_LEFT);
+        bar.setAlignment(Pos.CENTER);
+        bar.getStyleClass().addAll("viewer-bar", "media-bar", "studio-transport");
         return bar;
     }
 
@@ -302,12 +358,20 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     private void showLayers() {
         State s = edit.now();
         long source = s.cuts().source(timeline.cursor());
-        stage.setTitles(s.titles().stream().filter(t -> t.shows(source)).toList());
+        stage.setTitles(s.titles().stream().filter(t -> t.shows(source)).map(t -> new VideoStage.Shown(t, pose(s, t))).toList());
         double at = timeline.cursor() / 1000.0 / s.speed();
         double in = s.fade().in() > 0 ? 1 - at / s.fade().in() : 0;
         double out = s.fade().out() > 0 ? 1 - (s.seconds() - at) / s.fade().out() : 0;
         // Im Stand soll man auch am Anfang sehen, was man tut
         stage.setDark(playing ? Grade.clamp(Math.max(in, out)) : 0);
+    }
+
+    /** Im Stand steht jeder Text fertig da, sonst koennte man ihn am Anfang nicht sehen. */
+    private Title.Pose pose(State s, Title t) {
+        if (!playing) return new Title.Pose(1, 0, 0);
+        double from = s.cuts().position(t.from()) / 1000.0 / s.speed();
+        double to = s.cuts().position(t.to()) / 1000.0 / s.speed();
+        return t.pose(timeline.cursor() / 1000.0 / s.speed() - from, to - from);
     }
 
     private static String clock(long millis) {
@@ -337,10 +401,11 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         player.setMute(audio.muted());
         player.setVolume(Math.min(1, Math.pow(10, audio.decibels() / 20)));
         stage.show(s.crop(), s.turns());
-        stage.setGrade(s.style().grade());
+        stage.setStyle(s.style());
         style.follow();
         sound.follow();
         titles.follow();
+        enhance.follow();
         export.refresh();
     }
 
@@ -356,6 +421,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         edit.set(next, amend);
         refresh();
         showLayers();
+        timeline.redraw();
     }
 
     private void fadeChanged() {
@@ -453,9 +519,13 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
             case "forward" -> skip(SKIP_MILLIS);
             case "start" -> timeline.selectFromCursor();
             case "end" -> timeline.selectToCursor();
-            case "adjust" -> panel(styleNode);
-            case "text" -> panel(titlesNode);
-            case "sound" -> panel(soundNode);
+            case "adjust", StylePanel.LOOKS -> studio.toggle(StylePanel.LOOKS);
+            case StylePanel.LIGHT, StylePanel.COLOR, StylePanel.EFFECTS, StylePanel.AREAS, "text", "sound", "enhance" -> studio.toggle(command);
+            case "compare" -> {
+                split.setSelected(!stage.split());
+                stage.setSplit(split.isSelected());
+                focus();
+            }
             case "preview" -> {
                 if (preview.open()) preview.close();
                 else calculatePreview();
@@ -479,18 +549,27 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
                 shown(before);
             }
             case "save" -> save();
-            case "saveAs" -> panel(exportNode);
+            case "saveAs" -> studio.toggle("export");
             default -> { } // Befehle fuer Bilder und Ton
         }
     }
 
-    /** Oeffnet ein Feld rechts, ein zweiter Klick schliesst es wieder. */
-    private void panel(Node node) {
-        setRight(getRight() == node ? null : node);
-        boolean colors = getRight() == styleNode;
-        stage.setWatcher(colors ? style::histogram : null);
-        if (colors) loadStill();
-        focus();
+    /** Schneidet Pausen heraus, wie es fuer Vortraege und Vlogs ueblich ist. Gemessen wird am Ton der Zeitleiste. */
+    private void cutPauses() {
+        AudioEdit heard = track.sound();
+        if (heard == null) {
+            app.workspace().toast(edit.info.sound() ? "The sound is still loading, try again in a moment." : "This video has no sound.", Tone.INFO);
+            return;
+        }
+        State before = edit.now();
+        double perMilli = heard.sound.rate() / 1000.0;
+        AudioEdit.State same = heard.now().with(before.cuts().scaled(perMilli));
+        Async.run(() -> AudioEdit.shortenPauses(heard.sound, same, PAUSE_SECONDS).scaled(1 / perMilli), cuts -> {
+            long saved = before.cuts().length() - cuts.length();
+            if (edit.now() != before) return; // inzwischen weitergearbeitet
+            if (saved > 0) change(before.with(cuts));
+            app.workspace().toast(saved > 0 ? "Cut out " + clock(saved) + " of silence." : "No pauses found.", Tone.INFO);
+        });
     }
 
     /** Das Bild an der Abspielstelle, ohne Farben, fuer die kleinen Vorschauen der Looks. */
@@ -545,7 +624,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         Async.run(() -> {
             Path made = MediaFiles.temp(previews(), ".mp4");
             try {
-                MediaFiles.run(VideoPlan.export(edit.info, part, PREVIEW, file, made), job, done -> { });
+                MediaFiles.run(VideoPlan.export(edit.info, part, new Output(MediaFormat.MP4, 0, s.boost().side() > 0 ? LARGE_PREVIEW_SIDE : PREVIEW_SIDE, true), file, made, Gpu.powers()), job, done -> { });
                 return made;
             } catch (IOException | RuntimeException e) {
                 Files.deleteIfExists(made);
@@ -608,7 +687,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     private void save() {
         if (!modified.get() || exporting != null) return;
         if (own() == null) {
-            setRight(exportNode);
+            studio.show("export");
             return;
         }
         String kept = Trash.available() ? "The original goes to the recycle bin." : "There is no recycle bin here, the original will be gone.";
@@ -659,7 +738,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
             Path temp = Files.createTempFile(ImageFiles.folder(target), ".gimbal-", ".tmp");
             try {
                 int[] shown = {-1};
-                MediaFiles.run(VideoPlan.export(edit.info, state, out, file, temp), job, done -> {
+                MediaFiles.run(VideoPlan.export(edit.info, state, out, file, temp, Gpu.powers()), job, done -> {
                     int percent = (int) Math.min(99, done / seconds * 100);
                     if (percent > shown[0]) task.progress("Exporting " + name + ", " + percent + " %");
                     shown[0] = Math.max(shown[0], percent);
@@ -755,7 +834,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
                     closeAfterExport = true;
                     app.workspace().toast("Saving takes a moment, the tab closes when it's done.", Tone.INFO);
                 } else {
-                    setRight(exportNode);
+                    studio.show("export");
                 }
                 yield false;
             }

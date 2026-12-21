@@ -49,53 +49,67 @@ final class VideoEdit {
     }
 
     /**
+     * Mehr herausholen, als aufgenommen wurde.
+     *
+     * @param side so viele Bildpunkte soll die kuerzere Seite mindestens haben; 0 = wie sie ist
+     * @param fps  so viele Bilder je Sekunde soll das fertige Video haben; 0 = wie es ist
+     */
+    record Boost(int side, double fps) {
+        static final Boost NONE = new Boost(0, 0);
+    }
+
+    /**
      * @param crop   Ausschnitt im ungedrehten Bild, null = alles
      * @param turns  Vierteldrehungen im Uhrzeigersinn, 0 bis 3
      * @param steady verwackelte Aufnahmen beruhigen
      */
-    record State(CutList cuts, Box crop, int turns, double speed, Style style, boolean steady, Audio audio, List<Title> titles, Fade fade) {
+    record State(CutList cuts, Box crop, int turns, double speed, Style style, boolean steady, Audio audio, List<Title> titles, Fade fade, Boost boost) {
         State {
             titles = List.copyOf(titles);
         }
 
         static State of(CutList cuts) {
-            return new State(cuts, null, 0, 1, Style.NONE, false, Audio.ORIGINAL, List.of(), Fade.NONE);
+            return new State(cuts, null, 0, 1, Style.NONE, false, Audio.ORIGINAL, List.of(), Fade.NONE, Boost.NONE);
         }
 
         State with(CutList now) {
-            return new State(now, crop, turns, speed, style, steady, audio, titles, fade);
+            return new State(now, crop, turns, speed, style, steady, audio, titles, fade, boost);
         }
 
         State cropped(Box box) {
-            return new State(cuts, box, turns, speed, style, steady, audio, titles, fade);
+            return new State(cuts, box, turns, speed, style, steady, audio, titles, fade, boost);
         }
 
         State turned() {
-            return new State(cuts, crop, (turns + 1) % 4, speed, style, steady, audio, titles, fade);
+            return new State(cuts, crop, (turns + 1) % 4, speed, style, steady, audio, titles, fade, boost);
         }
 
         State faster(double factor) {
-            return new State(cuts, crop, turns, factor, style, steady, audio, titles, fade);
+            return new State(cuts, crop, turns, factor, style, steady, audio, titles, fade, boost);
         }
 
         State with(Style next) {
-            return new State(cuts, crop, turns, speed, next, steady, audio, titles, fade);
+            return new State(cuts, crop, turns, speed, next, steady, audio, titles, fade, boost);
         }
 
         State steady(boolean on) {
-            return new State(cuts, crop, turns, speed, style, on, audio, titles, fade);
+            return new State(cuts, crop, turns, speed, style, on, audio, titles, fade, boost);
         }
 
         State with(Audio next) {
-            return new State(cuts, crop, turns, speed, style, steady, next, titles, fade);
+            return new State(cuts, crop, turns, speed, style, steady, next, titles, fade, boost);
         }
 
         State with(List<Title> next) {
-            return new State(cuts, crop, turns, speed, style, steady, audio, next, fade);
+            return new State(cuts, crop, turns, speed, style, steady, audio, next, fade, boost);
         }
 
         State with(Fade next) {
-            return new State(cuts, crop, turns, speed, style, steady, audio, titles, next);
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, next, boost);
+        }
+
+        State with(Boost next) {
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, next);
         }
 
         /** Nur Anfang oder Ende gekuerzt: Das geht ohne neues Kodieren, in Sekunden und ohne Verlust. */

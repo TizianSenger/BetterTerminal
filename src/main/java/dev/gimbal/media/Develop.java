@@ -16,6 +16,8 @@ final class Develop {
     static final double SHARPNESS = 1.8;
     /** Streuung des Korns, in Stufen von 0 bis 255. */
     static final double GRAIN = 22;
+    /** So viel vom weichen Licht kommt hoechstens dazu. */
+    static final double GLOW = 0.75;
     /** So dunkel (oder hell) wird die Ecke hoechstens. */
     private static final double VIGNETTE = 0.85;
     private static final int NOISE_RADIUS = 2;
@@ -28,8 +30,13 @@ final class Develop {
     }
 
     static BufferedImage apply(BufferedImage source, Grade g) {
+        return apply(source, Style.NONE.with(g));
+    }
+
+    static BufferedImage apply(BufferedImage source, Style style) {
         BufferedImage src = ImageOps.argb(source);
-        if (g.none()) return src;
+        if (style.none()) return src;
+        Grade g = style.grade();
         int w = src.getWidth();
         int h = src.getHeight();
         int[] px = src.getRGB(0, 0, w, h, null, 0, w);
@@ -37,6 +44,8 @@ final class Develop {
         if (g.changesColors()) new Lut(g).apply(px, w);
         if (g.get(Param.CLARITY) != 0) detail(px, w, h, (int) Math.round(claritySigma(w, h)), g.get(Param.CLARITY) * CLARITY);
         if (g.get(Param.SHARPNESS) > 0) detail(px, w, h, 1, g.get(Param.SHARPNESS) * SHARPNESS);
+        for (Area area : style.areas()) if (!area.grade().none()) local(px, w, h, area);
+        if (g.get(Param.GLOW) > 0) glow(px, w, h, g.get(Param.GLOW));
         if (g.get(Param.VIGNETTE) != 0) vignette(px, w, h, g.get(Param.VIGNETTE));
         if (g.get(Param.GRAIN) > 0) grain(px, w, h, g.get(Param.GRAIN));
         return image(px, w, h);
@@ -67,6 +76,54 @@ final class Develop {
         IntStream.range(0, h).parallel().forEach(y -> {
             for (int i = y * w, end = i + w; i < end; i++) px[i] = lighter(px[i], (luma(px[i]) - luma(soft[i])) * amount);
         });
+    }
+
+    // ---------------------------------------------------------------- Bereiche und Leuchten
+
+    /** Rechnet einen Bereich auf einer Kopie und mischt sie nach seiner Staerke hinein. */
+    private static void local(int[] px, int w, int h, Area area) {
+        int[] changed = px.clone();
+        Grade g = area.grade();
+        if (g.changesColors()) new Lut(g).apply(changed, w);
+        if (g.get(Param.CLARITY) != 0) detail(changed, w, h, (int) Math.round(claritySigma(w, h)), g.get(Param.CLARITY) * CLARITY);
+        int radius = (int) Math.round(area.blurSigma(w, h));
+        int[] done = radius < 1 ? changed : ImageOps.blurAll(image(changed, w, h), radius).getRGB(0, 0, w, h, null, 0, w);
+        IntStream.range(0, h).parallel().forEach(y -> {
+            for (int x = 0; x < w; x++) {
+                int i = y * w + x;
+                px[i] = mix(px[i], done[i], area.at(x + 0.5, y + 0.5, w, h));
+            }
+        });
+    }
+
+    private static int mix(int a, int b, double part) {
+        double rest = 1 - part;
+        return a & 0xFF000000 | clamp((a >> 16 & 0xFF) * rest + (b >> 16 & 0xFF) * part) << 16
+                | clamp((a >> 8 & 0xFF) * rest + (b >> 8 & 0xFF) * part) << 8 | clamp((a & 0xFF) * rest + (b & 0xFF) * part);
+    }
+
+    static double glowSigma(int width, int height) {
+        return Math.max(2, Math.max(width, height) / 55.0);
+    }
+
+    /** Helle Stellen strahlen in ihre Umgebung, wie durch einen Weichzeichner vor dem Objektiv. */
+    private static void glow(int[] px, int w, int h, double amount) {
+        int[] soft = ImageOps.blurAll(image(px, w, h), (int) Math.round(glowSigma(w, h))).getRGB(0, 0, w, h, null, 0, w);
+        double k = amount * GLOW;
+        int[] light = new int[256];
+        for (int i = 0; i < 256; i++) light[i] = clamp(i * i / 255.0 * k); // Dunkles leuchtet nicht
+        IntStream.range(0, h).parallel().forEach(y -> {
+            for (int i = y * w, end = i + w; i < end; i++) {
+                int s = soft[i];
+                int p = px[i];
+                px[i] = p & 0xFF000000 | screen(p >> 16 & 0xFF, light[s >> 16 & 0xFF]) << 16 | screen(p >> 8 & 0xFF, light[s >> 8 & 0xFF]) << 8
+                        | screen(p & 0xFF, light[s & 0xFF]);
+            }
+        });
+    }
+
+    private static int screen(int a, int b) {
+        return 255 - (255 - a) * (255 - b) / 255;
     }
 
     // ---------------------------------------------------------------- Vignette, Korn, Rauschen

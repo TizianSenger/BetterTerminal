@@ -7,22 +7,28 @@ import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.media.Grade.Group;
 import dev.gimbal.media.Grade.Hue;
 import dev.gimbal.media.Grade.Param;
+import dev.gimbal.media.Grade.Wheel;
 import dev.gimbal.media.Style.Look;
 import dev.gimbal.ui.Ui;
 import javafx.embed.swing.SwingFXUtils;
+import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
-import javafx.scene.effect.BlendMode;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.paint.Color;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -34,22 +40,33 @@ import java.util.Map;
 import java.util.function.DoubleFunction;
 
 /**
- * Looks und Regler fuer Licht, Farbe und Details, fuer Bilder und Videos dieselben. Das Feld haelt selbst keinen Stand:
- * Es zeigt den des Bildes und meldet, was der Nutzer aendern will.
+ * Die Seiten Looks, Light, Color, Effects und Areas, fuer Bilder und Videos dieselben. Sie halten selbst keinen Stand:
+ * Sie zeigen den des Bildes und melden, was der Nutzer aendern will.
  */
-final class StylePanel {
+final class StylePanel implements AreaHandles.Subject {
     /** Das Bild oder Video, um das es geht. */
     interface Subject {
         Style style();
 
         /** @param amend gehoert noch zur vorigen Aenderung: Einmal ziehen ist einmal rueckgaengig */
         void change(Style next, boolean amend);
+
+        /** Zeigt ein Aussehen nur zum Ausprobieren; null = wieder das echte. */
+        void peek(Style style);
     }
 
-    private static final int THUMB = 72;
-    private static final double HISTOGRAM_HEIGHT = 60;
+    static final String LOOKS = "looks";
+    static final String LIGHT = "light";
+    static final String COLOR = "color";
+    static final String EFFECTS = "effects";
+    static final String AREAS = "areas";
+
+    private static final int THUMB = 170;
+    /** Breite durch Hoehe der Karten. */
+    private static final double SHAPE = 1.5;
     /** So nah an der Mitte rastet ein Regler auf 0 ein. */
     private static final double SNAP = 0.02;
+    private static final String ALL = "All";
 
     private final AppContext app;
     private final Subject subject;
@@ -57,13 +74,27 @@ final class StylePanel {
     private final Map<Param, Slider> sliders = new EnumMap<>(Param.class);
     private final Slider strength = new Slider(0, 1.5, 1);
     private final Node strengthRow = MediaUi.slider("Strength", strength, 1, v -> Math.round(v * 100) + " %");
-    private final FlowPane cards = new FlowPane(4, 5);
+    private final FlowPane moods = new FlowPane(5, 5);
+    private final FlowPane cards = new FlowPane(8, 8);
     private final Map<Look, Button> cardOf = new LinkedHashMap<>();
-    private final Canvas histogram = new Canvas(MediaUi.PANEL_WIDTH - 34, HISTOGRAM_HEIGHT);
-    private final ComboBox<Hue> mixed = new ComboBox<>();
+    private String mood = ALL;
+
+    private final HistogramView histogram;
+    private final CurveView curve;
+    private final List<ColorWheel> wheels = new ArrayList<>();
+    private Hue mixed = Hue.RED;
     private final Slider mixedHue = new Slider(-1, 1, 0);
     private final Slider mixedSaturation = new Slider(-1, 1, 0);
     private final Slider mixedLightness = new Slider(-1, 1, 0);
+
+    private final VBox areaList = new VBox(4);
+    private final VBox areaFields = new VBox(12);
+    private final Map<Param, Slider> areaSliders = new EnumMap<>(Param.class);
+    private final CheckBox inverted = new CheckBox("Everywhere else instead");
+    private int area = -1;
+    /** Zieht die Griffe auf dem Bild nach. */
+    private Runnable areasMoved = () -> { };
+
     /** Verkleinert und unbearbeitet; Grundlage der kleinen Vorschauen und von "Auto". */
     private BufferedImage picture;
     /** Die Regler werden nachgezogen, nicht vom Nutzer bewegt. */
@@ -77,21 +108,51 @@ final class StylePanel {
         this.subject = subject;
         looks = new Looks(app.dirs.root().resolve("looks.json"));
         for (Param p : Param.values()) {
-            if (p.group == Group.MIXER) continue;
-            Slider s = new Slider(p.min, 1, 0);
-            if (p.isHue()) s.getStyleClass().add("hue-slider");
+            if (p.group != Group.LIGHT && p.group != Group.COLOR && p.group != Group.EFFECTS && p.group != Group.DETAIL) continue;
+            Slider s = slider(p);
             sliders.put(p, s);
             listen(s, v -> subject.style().with(p, v));
         }
+        for (Param p : Area.PARAMS) {
+            Slider s = slider(p);
+            areaSliders.put(p, s);
+            listen(s, v -> {
+                Area a = areas().get(area);
+                return withArea(area, a.with(a.grade().with(p, v)));
+            });
+        }
         listen(strength, v -> subject.style().strong(v));
-        mixed.getItems().setAll(Hue.values());
-        mixed.setValue(Hue.RED);
-        mixed.setMaxWidth(Double.MAX_VALUE);
-        mixed.setAccessibleText("Color to change");
-        mixed.setOnAction(e -> follow());
-        listen(mixedHue, v -> subject.style().with(mixed.getValue().shift(), v));
-        listen(mixedSaturation, v -> subject.style().with(mixed.getValue().saturation(), v));
-        listen(mixedLightness, v -> subject.style().with(mixed.getValue().lightness(), v));
+        listen(mixedHue, v -> subject.style().with(mixed.shift(), v));
+        listen(mixedSaturation, v -> subject.style().with(mixed.saturation(), v));
+        listen(mixedLightness, v -> subject.style().with(mixed.lightness(), v));
+        CurveView.Change own = (next, amend) -> subject.change(subject.style().with(next), amend);
+        curve = new CurveView(() -> subject.style().own(), own);
+        for (Wheel w : Wheel.values()) wheels.add(new ColorWheel(w, () -> subject.style().own(), own));
+        histogram = new HistogramView(new HistogramView.Pull() {
+            @Override
+            public double value(Param p) {
+                return subject.style().own().get(p);
+            }
+
+            @Override
+            public void change(Param p, double value, boolean amend) {
+                subject.change(subject.style().with(p, value), amend);
+            }
+        });
+        inverted.setOnAction(e -> {
+            if (!showing && area >= 0) change(area, areas().get(area).invert(), false);
+        });
+    }
+
+    private static Slider slider(Param p) {
+        Slider s = new Slider(p.min, 1, 0);
+        switch (p) {
+            case TEMPERATURE -> MediaUi.track(s, "#4a7dff", "#8f98a8", "#ffb347");
+            case TINT -> MediaUi.track(s, "#3ecf6e", "#8f98a8", "#e05adf");
+            case SATURATION, VIBRANCE -> MediaUi.track(s, "#7a808c", "#8f98a8", "#d9704f", "#e0457b");
+            default -> { }
+        }
+        return s;
     }
 
     private void listen(Slider s, DoubleFunction<Style> next) {
@@ -109,30 +170,125 @@ final class StylePanel {
 
     // ---------------------------------------------------------------- Aufbau
 
-    /** @param more weitere Abschnitte darunter */
-    Node node(Node... more) {
-        FlowPane buttons = new FlowPane(6, 6,
-                MediaUi.button("Auto", "fth-zap", "Improve light and colors automatically", this::auto),
-                MediaUi.button("Reset", "fth-rotate-ccw", "Remove the look and set all sliders to 0", () -> subject.change(Style.NONE, false)),
-                MediaUi.button("Save look …", "fth-plus", "Keep these settings as your own look", this::saveLook));
-        histogram.getStyleClass().add("histogram");
+    /** Haengt die fuenf Seiten ein. @param more weitere Regler unten auf der Seite Effects */
+    void addTo(Studio studio, Node... more) {
+        studio.page(LOOKS, "fth-image", "Looks", "Ready-made looks for the whole picture (1)", looksPage());
+        studio.page(LIGHT, "fth-sun", "Light", "Exposure, contrast and the curve (2)", lightPage());
+        studio.page(COLOR, "fth-droplet", "Color", "Temperature, color wheels, single colors (3)", colorPage());
+        studio.page(EFFECTS, "fth-star", "Effects", "Glow, vignette, grain, sharpness (4)", effectsPage(more));
+        studio.page(AREAS, "fth-target", "Areas", "Change only a part of the picture (5)", areasPage());
+        studio.header(new VBox(histogram), LIGHT, COLOR);
         loadLooks();
-        List<Node> rows = new ArrayList<>(List.of(histogram, buttons,
-                MediaUi.section("Looks", true, cards, strengthRow),
-                section("Light", true, Group.LIGHT), section("Color", true, Group.COLOR),
-                MediaUi.section("Color mixer", false, mixed, percent("Hue", mixedHue), percent("Saturation", mixedSaturation), percent("Lightness", mixedLightness)),
-                section("Toning", false, Group.TONING), section("Effects", false, Group.EFFECTS), section("Detail", false, Group.DETAIL)));
-        rows.addAll(List.of(more));
-        return MediaUi.panel("Looks and colors", rows.toArray(Node[]::new));
+        studio.shownProperty().addListener((o, a, id) -> subject.peek(null));
     }
 
-    private Node section(String title, boolean open, Group group) {
-        List<Node> rows = new ArrayList<>();
+    private Node looksPage() {
+        cards.setPrefWrapLength(100); // so breit wie die Seite, nicht so breit wie alle Karten zusammen
+        HBox buttons = new HBox(6, MediaUi.button("Save as look …", "fth-plus", "Keep the current settings as your own look", this::saveLook),
+                Ui.spacer(), reset());
+        return Studio.sheet("Looks", moods, strengthRow, cards, buttons);
+    }
+
+    private Button reset() {
+        return MediaUi.button("Reset all", "fth-rotate-ccw", "Remove the look and set everything to 0", () -> subject.change(Style.NONE, false));
+    }
+
+    private Node lightPage() {
+        Button auto = Ui.button("Auto", "fth-zap", this::auto);
+        auto.setTooltip(Ui.tooltip("Improve light and colors automatically"));
+        auto.setFocusTraversable(false);
+        HBox head = new HBox(6, auto, Ui.spacer(), reset());
+        return Studio.sheet("Light", rows(head, rows(Group.LIGHT), MediaUi.line(), curve));
+    }
+
+    private Node colorPage() {
+        HBox dots = new HBox(4);
+        dots.setAlignment(Pos.CENTER);
+        ToggleGroup group = new ToggleGroup();
+        for (Hue h : Hue.values()) {
+            ToggleButton dot = new ToggleButton();
+            double[] c = Grade.fromHsl(h.degrees, 0.75, 0.55);
+            dot.setStyle(String.format(Locale.ROOT, "-gimbal-dot: rgb(%d,%d,%d);", Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255)));
+            dot.getStyleClass().add("color-dot");
+            dot.setAccessibleText(h.title);
+            dot.setTooltip(Ui.tooltip(h.title));
+            dot.setFocusTraversable(false);
+            dot.setToggleGroup(group);
+            dot.setSelected(h == mixed);
+            dot.setOnAction(e -> {
+                mixed = h;
+                colorMixer();
+                follow();
+            });
+            dots.getChildren().add(dot);
+        }
+        Ui.keepOneSelected(group);
+        colorMixer();
+        HBox grading = new HBox(10);
+        for (ColorWheel w : wheels) {
+            HBox.setHgrow(w, Priority.ALWAYS);
+            grading.getChildren().add(w);
+        }
+        return Studio.sheet("Color", rows(null, rows(Group.COLOR), MediaUi.line(), Ui.label("Color grading", "section-title"), grading,
+                MediaUi.line(), Ui.label("Single colors", "section-title"), dots,
+                percent("Hue", mixedHue), percent("Saturation", mixedSaturation), percent("Lightness", mixedLightness)));
+    }
+
+    /** Die drei Regler zeigen, wohin sie die gewaehlte Farbe schieben. */
+    private void colorMixer() {
+        double d = mixed.degrees;
+        MediaUi.track(mixedHue, web(d - 30, 0.75, 0.55), web(d, 0.75, 0.55), web(d + 30, 0.75, 0.55));
+        MediaUi.track(mixedSaturation, web(d, 0, 0.5), web(d, 0.45, 0.52), web(d, 0.95, 0.55));
+        MediaUi.track(mixedLightness, web(d, 0.6, 0.18), web(d, 0.65, 0.5), web(d, 0.7, 0.85));
+    }
+
+    private static String web(double hue, double saturation, double lightness) {
+        double[] c = Grade.fromHsl(hue, saturation, lightness);
+        return String.format(Locale.ROOT, "#%02x%02x%02x", Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255));
+    }
+
+    private Node effectsPage(Node... more) {
+        List<Node> last = new ArrayList<>(List.of(MediaUi.line(), Ui.label("Detail", "section-title")));
+        last.addAll(rows(Group.DETAIL));
+        if (more.length > 0) last.add(MediaUi.line());
+        last.addAll(List.of(more));
+        return Studio.sheet("Effects", rows(null, rows(Group.EFFECTS), last.toArray(Node[]::new)));
+    }
+
+    private Node areasPage() {
+        FlowPane ideas = new FlowPane(6, 6);
+        for (Area.Idea idea : Area.IDEAS) {
+            Button b = Ui.button(idea.name(), idea.icon(), () -> addArea(idea.area()));
+            b.setTooltip(Ui.tooltip(idea.help()));
+            b.setFocusTraversable(false);
+            ideas.getChildren().add(b);
+        }
+        areaFields.getChildren().addAll(MediaUi.line(), Ui.label("In this area", "section-title"));
+        areaSliders.forEach((p, s) -> areaFields.getChildren().add(row(p, s)));
+        areaFields.getChildren().addAll(inverted, MediaUi.button("Delete area", "fth-trash-2", "Remove this area", this::deleteArea));
+        areaFields.managedProperty().bind(areaFields.visibleProperty());
+        return Studio.sheet("Areas", Ui.label("Changes only a part of the picture. Add an area, then drag its dots into place.", "muted", "wrap"),
+                ideas, areaList, areaFields);
+    }
+
+    private static Node[] rows(Node first, List<Node> middle, Node... last) {
+        List<Node> out = new ArrayList<>();
+        if (first != null) out.add(first);
+        out.addAll(middle);
+        out.addAll(List.of(last));
+        return out.toArray(Node[]::new);
+    }
+
+    private List<Node> rows(Group group) {
+        List<Node> out = new ArrayList<>();
         sliders.forEach((p, s) -> {
-            if (p.group == group) rows.add(p == Param.EXPOSURE ? MediaUi.slider(p.title, s, 0, v -> String.format(Locale.ROOT, "%+.1f EV", v * 2))
-                    : p.isHue() ? MediaUi.slider(p.title, s, 0, v -> Math.round(v * 360) + "°") : percent(p.title, s));
+            if (p.group == group) out.add(row(p, s));
         });
-        return MediaUi.section(title, open, rows.toArray(Node[]::new));
+        return out;
+    }
+
+    private static Node row(Param p, Slider s) {
+        return p == Param.EXPOSURE ? MediaUi.slider(p.title, s, 0, v -> String.format(Locale.ROOT, "%+.1f EV", v * 2)) : percent(p.title, s);
     }
 
     private static Node percent(String name, Slider slider) {
@@ -147,12 +303,14 @@ final class StylePanel {
         showing = true;
         sliders.forEach((p, s) -> show(s, style.own().get(p)));
         show(strength, style.strength());
-        Hue hue = mixed.getValue();
-        show(mixedHue, style.own().get(hue.shift()));
-        show(mixedSaturation, style.own().get(hue.saturation()));
-        show(mixedLightness, style.own().get(hue.lightness()));
-        showing = false;
+        show(mixedHue, style.own().get(mixed.shift()));
+        show(mixedSaturation, style.own().get(mixed.saturation()));
+        show(mixedLightness, style.own().get(mixed.lightness()));
         strengthRow.setDisable(style.look().equals(Look.ORIGINAL));
+        curve.draw();
+        wheels.forEach(ColorWheel::draw);
+        followAreas();
+        showing = false;
         markChosen();
     }
 
@@ -178,26 +336,77 @@ final class StylePanel {
         });
     }
 
-    /** Zeichnet, wie sich Helligkeit und Farben im fertigen Bild verteilen. @param counts von {@link Develop#histogram} */
     void histogram(int[][] counts) {
-        GraphicsContext g = histogram.getGraphicsContext2D();
-        double w = histogram.getWidth();
-        double h = histogram.getHeight();
-        g.setGlobalBlendMode(BlendMode.SRC_OVER);
-        g.clearRect(0, 0, w, h);
-        double max = 1;
-        // Ganz links und rechts stehen oft einzelne riesige Balken, sie wuerden den Rest platt druecken
-        for (int c = 0; c < 3; c++) for (int i = 2; i < 254; i++) max = Math.max(max, counts[c][i]);
-        Color[] colors = {Color.web("#e5484d"), Color.web("#30a46c"), Color.web("#3e8bff")};
-        g.setGlobalBlendMode(BlendMode.SCREEN);
-        for (int c = 0; c < 3; c++) {
-            g.setFill(colors[c].deriveColor(0, 1, 1, 0.8));
-            double bar = w / 256;
-            for (int i = 0; i < 256; i++) {
-                double height = Math.min(1, counts[c][i] / max) * h;
-                g.fillRect(i * bar, h - height, bar + 0.5, height);
-            }
+        histogram.show(counts);
+    }
+
+    // ---------------------------------------------------------------- Bereiche
+
+    void onAreasMoved(Runnable r) {
+        areasMoved = r;
+    }
+
+    @Override
+    public List<Area> areas() {
+        return subject.style().areas();
+    }
+
+    @Override
+    public int selected() {
+        return area;
+    }
+
+    @Override
+    public void select(int index) {
+        area = index;
+        follow();
+        areasMoved.run();
+    }
+
+    private Style withArea(int index, Area next) {
+        List<Area> all = new ArrayList<>(areas());
+        if (next == null) all.remove(index);
+        else if (index == all.size()) all.add(next);
+        else all.set(index, next);
+        return subject.style().with(all);
+    }
+
+    @Override
+    public void change(int index, Area next, boolean amend) {
+        subject.change(withArea(index, next), amend);
+    }
+
+    private void addArea(Area a) {
+        area = areas().size();
+        change(area, a, false);
+    }
+
+    private void deleteArea() {
+        int gone = area;
+        area = areas().size() > 1 ? Math.max(0, gone - 1) : -1;
+        change(gone, null, false);
+    }
+
+    private void followAreas() {
+        List<Area> all = areas();
+        if (area >= all.size()) area = all.size() - 1;
+        areaList.getChildren().clear();
+        for (int i = 0; i < all.size(); i++) {
+            int index = i;
+            Area a = all.get(i);
+            Button b = MediaUi.button((i + 1) + "   " + (a.kind() == Area.Kind.LINEAR ? "Gradient" : a.inverted() ? "Around a circle" : "Circle"),
+                    a.kind() == Area.Kind.LINEAR ? "fth-sunset" : "fth-circle", "Select this area", () -> select(index));
+            b.setMaxWidth(Double.MAX_VALUE);
+            b.getStyleClass().add("area-row");
+            if (i == area) b.getStyleClass().add("active");
+            areaList.getChildren().add(b);
         }
+        areaFields.setVisible(area >= 0);
+        if (area >= 0) {
+            areaSliders.forEach((p, s) -> show(s, all.get(area).grade().get(p)));
+            inverted.setSelected(all.get(area).inverted());
+        }
+        areasMoved.run();
     }
 
     // ---------------------------------------------------------------- Looks
@@ -205,24 +414,54 @@ final class StylePanel {
     private void loadLooks() {
         Async.run(looks::all, all -> {
             cardOf.clear();
-            cards.getChildren().clear();
-            for (Look look : all) {
-                Button card = card(look);
-                cardOf.put(look, card);
-                cards.getChildren().add(card);
-            }
+            for (Look look : all) cardOf.put(look, card(look));
+            showMoods();
             markChosen();
             drawCards();
         }, t -> app.workspace().toast("Couldn't read your looks: " + Texts.message(t), Tone.WARNING));
     }
 
+    private void showMoods() {
+        List<String> names = new ArrayList<>(List.of(ALL));
+        cardOf.keySet().stream().map(Look::mood).filter(m -> !m.isEmpty()).distinct().forEach(names::add);
+        if (!names.contains(mood)) mood = ALL;
+        moods.getChildren().clear();
+        for (String name : names) {
+            Button b = new Button(name);
+            b.setFocusTraversable(false);
+            b.getStyleClass().add("chip");
+            if (name.equals(mood)) b.getStyleClass().add("active");
+            b.setOnAction(e -> {
+                mood = name;
+                showMoods();
+            });
+            moods.getChildren().add(b);
+        }
+        cards.getChildren().clear();
+        cardOf.forEach((look, card) -> {
+            if (ALL.equals(mood) || look.mood().isEmpty() || look.mood().equals(mood)) cards.getChildren().add(card);
+        });
+    }
+
     private Button card(Look look) {
         Button card = new Button(look.name());
         card.setMnemonicParsing(false);
-        card.setContentDisplay(ContentDisplay.TOP);
+        card.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         card.getStyleClass().add("look-card");
         card.setFocusTraversable(false);
-        card.setTooltip(Ui.tooltip(look.name()));
+        Label name = Ui.label(look.name(), "look-name");
+        name.setMaxWidth(Double.MAX_VALUE);
+        ImageView view = new ImageView();
+        // Immer zwei nebeneinander, so breit die Seite auch ist
+        card.prefWidthProperty().bind(cards.widthProperty().subtract(10).divide(2));
+        view.fitWidthProperty().bind(card.prefWidthProperty().subtract(4));
+        view.fitHeightProperty().bind(view.fitWidthProperty().divide(SHAPE));
+        StackPane box = new StackPane(view, name);
+        StackPane.setAlignment(name, Pos.BOTTOM_LEFT);
+        card.setGraphic(box);
+        card.setUserData(view);
+        card.setOnMouseEntered(e -> subject.peek(subject.style().with(look)));
+        card.setOnMouseExited(e -> subject.peek(null));
         card.setOnAction(e -> subject.change(subject.style().with(look), false));
         if (look.custom()) {
             card.setContextMenu(new ContextMenu(Ui.menuItem("Delete this look", "fth-trash-2", () -> Async.run(() -> {
@@ -237,16 +476,18 @@ final class StylePanel {
     private void drawCards() {
         if (picture == null || cardOf.isEmpty()) return;
         long run = ++asked;
-        double factor = Math.min(1, (double) THUMB / picture.getWidth());
-        BufferedImage small = ImageOps.resize(picture, Math.max(1, (int) Math.round(picture.getWidth() * factor)), Math.max(1, (int) Math.round(picture.getHeight() * factor)));
+        // Alle Karten im selben Format, gleich ob hochkant oder quer
+        double w = picture.getWidth();
+        double h = picture.getHeight();
+        double cut = Math.min(w, h * SHAPE);
+        ImageOps.Box middle = new ImageOps.Box((int) ((w - cut) / 2), (int) ((h - cut / SHAPE) / 2), Math.max(1, (int) cut), Math.max(1, (int) (cut / SHAPE)));
+        BufferedImage small = ImageOps.resize(ImageOps.crop(picture, middle), THUMB, (int) (THUMB / SHAPE));
         for (Map.Entry<Look, Button> e : cardOf.entrySet()) {
             Async.run(() -> (Image) SwingFXUtils.toFXImage(Develop.apply(small, e.getKey().grade()), null), image -> {
                 if (run != asked) return;
-                ImageView view = new ImageView(image);
-                view.setFitWidth(THUMB);
-                view.setFitHeight(THUMB * 0.7);
-                view.setPreserveRatio(true);
-                e.getValue().setGraphic(view);
+                ImageView view = (ImageView) e.getValue().getUserData();
+                view.setImage(image);
+                view.setViewport(new Rectangle2D(0, 0, image.getWidth(), image.getHeight()));
             });
         }
     }
@@ -260,7 +501,7 @@ final class StylePanel {
         app.workspace().prompt("Save look", "Name", "").ifPresent(name -> saveLook(name, grade));
     }
 
-    void saveLook(String name, Grade grade) {
+    private void saveLook(String name, Grade grade) {
         if (Looks.taken(name)) {
             app.workspace().toast("“" + name + "” comes with Gimbal, please choose another name.", Tone.WARNING);
             return;

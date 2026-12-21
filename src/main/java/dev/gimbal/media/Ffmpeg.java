@@ -88,6 +88,11 @@ public final class Ffmpeg {
             return !sounds.isEmpty();
         }
 
+        /** Dieselbe Datei, nachdem HDR schon umgerechnet ist. */
+        Info normal() {
+            return new Info(seconds, codec, width, height, fps, sounds, rotated, "bt709", false);
+        }
+
         long millis() {
             return Math.max(1, Math.round(seconds * 1000));
         }

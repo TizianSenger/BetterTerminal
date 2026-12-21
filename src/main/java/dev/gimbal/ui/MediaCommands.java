@@ -34,7 +34,14 @@ public final class MediaCommands {
         add(app, active, "saveAs", "save as …", "fth-save", "Ctrl+Shift+S");
         add(app, active, "undo", "undo", "fth-corner-up-left", "Ctrl+Z");
         add(app, active, "redo", "redo", "fth-corner-up-right", "Ctrl+Y");
-        add(app, active, "adjust", "looks and colors", "fth-sliders", "C");
+        add(app, active, "adjust", "looks", "fth-image", "C");
+        add(app, active, "looks", "page: looks", "fth-image", "1");
+        add(app, active, "light", "page: light and curve", "fth-sun", "2");
+        add(app, active, "color", "page: color", "fth-droplet", "3");
+        add(app, active, "effects", "page: effects", "fth-star", "4");
+        add(app, active, "areas", "page: areas", "fth-target", "5");
+        add(app, active, "enhance", "page: upscale and smooth motion", "fth-trending-up", "6");
+        add(app, active, "compare", "before and after side by side", "fth-columns", "B");
         add(app, active, "text", "text in the video", "fth-type", "T");
         add(app, active, "sound", "sound and effects", "fth-music", "M");
         add(app, active, "preview", "calculate a preview", "fth-film", "P");

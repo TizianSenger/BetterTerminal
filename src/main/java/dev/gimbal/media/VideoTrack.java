@@ -7,6 +7,7 @@ import javafx.scene.image.Image;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -19,7 +20,18 @@ final class VideoTrack implements WaveView.Model {
     /** Fuer eine Wellenform genuegt wenig: 8000 Werte je Sekunde auf einem Kanal. */
     private static final String RATE = "8000";
 
+    /** Was mit den Texten in der Zeitleiste geschieht. */
+    interface Titles {
+        void move(int title, long from, long to, boolean amend);
+
+        void pick(int title);
+
+        /** @return -1 = keiner */
+        int selected();
+    }
+
     private final VideoEdit edit;
+    private Titles titles;
     private final Path folder;
     private final Ffmpeg.Job job = new Ffmpeg.Job();
     private Image pictures;
@@ -83,6 +95,42 @@ final class VideoTrack implements WaveView.Model {
     @Override
     public List<Long> joints() {
         return edit.now().cuts().joints();
+    }
+
+    void setTitles(Titles next) {
+        titles = next;
+    }
+
+    @Override
+    public double second() {
+        return 1000;
+    }
+
+    @Override
+    public List<WaveView.Bar> bars() {
+        VideoEdit.State s = edit.now();
+        List<WaveView.Bar> out = new ArrayList<>();
+        for (int i = 0; i < s.titles().size(); i++) {
+            Title t = s.titles().get(i);
+            out.add(new WaveView.Bar(t.text().replace('\n', ' '), s.cuts().position(t.from()), s.cuts().position(t.to()), titles != null && titles.selected() == i));
+        }
+        return out;
+    }
+
+    @Override
+    public void move(int bar, long from, long to, boolean amend) {
+        CutList cuts = edit.now().cuts();
+        titles.move(bar, cuts.source(from), cuts.source(to), amend);
+    }
+
+    @Override
+    public void pick(int bar) {
+        titles.pick(bar);
+    }
+
+    /** Der Ton fuer die Wellenform; null, solange er noch nicht gelesen ist. */
+    AudioEdit sound() {
+        return sound;
     }
 
     @Override

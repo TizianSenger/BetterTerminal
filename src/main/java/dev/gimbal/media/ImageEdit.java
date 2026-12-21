@@ -49,8 +49,7 @@ public final class ImageEdit {
 
         /** Look und Farbregler; davon gibt es hoechstens einen Schritt. */
         private static Step style(Style style) {
-            Grade grade = style.grade();
-            return new Step(img -> Develop.apply(img, grade), false, null, style);
+            return new Step(img -> Develop.apply(img, style), false, null, style);
         }
 
         public Mark mark() {
@@ -98,6 +97,13 @@ public final class ImageEdit {
      * @param amend aendert den jetzigen Stand, statt einen neuen anzulegen; fuer Regler, an denen noch gezogen wird
      */
     synchronized void style(Style style, boolean amend) {
+        List<Step> next = styled(style);
+        if (amend) history.amend(next);
+        else history.push(next);
+    }
+
+    /** Die Schritte, wie sie mit diesem Aussehen waeren; zum Ausprobieren, ohne etwas zu aendern. */
+    synchronized List<Step> styled(Style style) {
         List<Step> next = new ArrayList<>(steps());
         int at = 0;
         while (at < next.size() && next.get(at).style == null) at++;
@@ -107,8 +113,7 @@ public final class ImageEdit {
             while (at > 0 && next.get(at - 1).mark != null) at--;
         }
         next.add(at, Step.style(style));
-        if (amend) history.amend(List.copyOf(next));
-        else history.push(List.copyOf(next));
+        return List.copyOf(next);
     }
 
     /** Tauscht einen Schritt aus, etwa eine verschobene Markierung. Laesst sich rueckgaengig machen. */
@@ -188,6 +193,13 @@ public final class ImageEdit {
             if (previous != null) before = new Rendered(steps.subList(0, steps.size() - 1), previous);
             result = new Rendered(steps, image);
         }
+        return image;
+    }
+
+    /** Wie {@link #render(List)}, merkt sich das Ergebnis aber nicht; fuer etwas, das nur daneben gezeigt wird. */
+    BufferedImage renderAside(List<Step> steps) {
+        BufferedImage image = original;
+        for (Step s : steps) image = s.work.apply(image);
         return image;
     }
 

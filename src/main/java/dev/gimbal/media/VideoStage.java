@@ -58,13 +58,20 @@ final class VideoStage extends Pane implements Surface {
     private final ImageView graded = new ImageView();
     private final Pane titles = new Pane();
     private final Rectangle dark = new Rectangle();
-    private Grade grade = Grade.NONE;
+    private Style style = Style.NONE;
+    private AreaHandles areas;
+    private TitleMover mover;
+    private Title held;
+    private Title heldFrom;
+    private boolean heldMoved;
+    private final CompareSlider split = new CompareSlider(this::visible, this::placeSplit);
+    private final Rectangle after = new Rectangle();
     private Consumer<int[][]> watcher;
     private boolean comparing;
     private boolean grading;
     private Duration seen = Duration.ZERO;
     private long until;
-    private List<Title> shownTitles = List.of();
+    private List<Shown> shownTitles = List.of();
     private double titlesWidth;
     private final AnimationTimer frames = new AnimationTimer() {
         @Override
@@ -72,6 +79,16 @@ final class VideoStage extends Pane implements Surface {
             frame(now);
         }
     };
+
+    /** Ein Text, wie er in diesem Moment steht. */
+    record Shown(Title title, Title.Pose pose) {}
+
+    /** Was geschieht, wenn der Nutzer einen Text im Bild anfasst. */
+    interface TitleMover {
+        void pick(Title t);
+
+        void move(Title old, Title next, boolean amend);
+    }
 
     /** @param cropped der Nutzer hat einen neuen Rahmen gezogen */
     VideoStage(MediaPlayer player, double width, double height, Consumer<Box> cropped) {
@@ -88,6 +105,7 @@ final class VideoStage extends Pane implements Surface {
         dark.setOpacity(0);
         getChildren().addAll(view, graded, titles, dark);
         overlay = new ImageOverlay(this);
+        overlay(split.layer());
         Ui.whileShown(this, () -> {
             frames.start();
             return frames::stop;
@@ -123,8 +141,10 @@ final class VideoStage extends Pane implements Surface {
         dark.setWidth(shown.getWidth());
         dark.setHeight(shown.getHeight());
         if (Math.abs(titlesWidth - shown.getWidth()) > 0.5) drawTitles();
+        placeSplit();
         settle();
         draw();
+        if (areas != null) areas.draw();
     }
 
     /** Was vom Video uebrig bleibt, also der Rahmen oder alles, wie es auf dem Schirm liegt. */
@@ -138,10 +158,44 @@ final class VideoStage extends Pane implements Surface {
 
     // ---------------------------------------------------------------- Farben, Titel, Blenden
 
-    void setGrade(Grade next) {
-        if (next.equals(grade)) return;
-        grade = next;
+    void setStyle(Style next) {
+        if (next.equals(style)) return;
+        style = next;
         settle();
+    }
+
+    AreaHandles setAreas(AreaHandles.Subject subject) {
+        areas = new AreaHandles(this::visible, subject);
+        overlay(areas.layer());
+        return areas;
+    }
+
+    /** @param next null = Texte lassen sich gerade nicht anfassen */
+    void setTitleMover(TitleMover next) {
+        mover = next;
+    }
+
+    /** Vorher und nachher mit einem Schieber dazwischen. */
+    void setSplit(boolean on) {
+        split.show(on, null);
+        placeSplit();
+    }
+
+    boolean split() {
+        return split.on();
+    }
+
+    private void placeSplit() {
+        split.place();
+        if (!split.on()) {
+            graded.setClip(null);
+            return;
+        }
+        Bounds b = visible();
+        after.setX(b.getWidth() * split.part());
+        after.setWidth(b.getWidth());
+        after.setHeight(b.getHeight());
+        graded.setClip(after);
     }
 
     /** Bekommt die Verteilung der Helligkeit jedes gezeigten Bildes; null = niemand sieht hin. */
@@ -155,7 +209,7 @@ final class VideoStage extends Pane implements Surface {
         comparing = on;
         titles.setVisible(!on);
         dark.setVisible(!on);
-        graded.setVisible(!on && !grade.none());
+        graded.setVisible(!on && !style.none());
         settle();
     }
 
@@ -164,10 +218,22 @@ final class VideoStage extends Pane implements Surface {
         dark.setOpacity(opacity);
     }
 
-    void setTitles(List<Title> next) {
-        if (next.equals(shownTitles)) return;
+    void setTitles(List<Shown> next) {
+        boolean same = next.stream().map(Shown::title).toList().equals(shownTitles.stream().map(Shown::title).toList());
         shownTitles = List.copyOf(next);
-        drawTitles();
+        if (same) poseTitles();
+        else drawTitles();
+    }
+
+    private void poseTitles() {
+        Bounds b = visible();
+        for (int i = 0; i < titles.getChildren().size() && i < shownTitles.size(); i++) {
+            Title.Pose pose = shownTitles.get(i).pose();
+            Node n = titles.getChildren().get(i);
+            n.setOpacity(pose.opacity());
+            n.setTranslateX(pose.left() * b.getWidth());
+            n.setTranslateY(pose.down() * b.getHeight());
+        }
     }
 
     private void drawTitles() {
@@ -175,9 +241,10 @@ final class VideoStage extends Pane implements Surface {
         Bounds b = visible();
         titlesWidth = b.getWidth();
         if (b.getWidth() < 2 || b.getHeight() < 2) return;
-        for (Title t : shownTitles) {
-            titles.getChildren().add(new ImageView(SwingFXUtils.toFXImage(t.layer((int) Math.round(b.getWidth()), (int) Math.round(b.getHeight())), null)));
+        for (Shown s : shownTitles) {
+            titles.getChildren().add(new ImageView(SwingFXUtils.toFXImage(s.title().layer((int) Math.round(b.getWidth()), (int) Math.round(b.getHeight())), null)));
         }
+        poseTitles();
     }
 
     private void settle() {
@@ -189,8 +256,8 @@ final class VideoStage extends Pane implements Surface {
         Duration at = view.getMediaPlayer().getCurrentTime();
         if (!at.equals(seen)) settle();
         seen = at;
-        graded.setVisible(!comparing && !grade.none() && graded.getImage() != null);
-        if (grading || comparing || now > until || grade.none() && watcher == null) return;
+        graded.setVisible(!comparing && !style.none() && graded.getImage() != null);
+        if (grading || comparing || now > until || style.none() && watcher == null) return;
         Bounds b = visible();
         double scale = Math.min(1, GRADED / b.getWidth());
         if (b.getWidth() * scale < 2 || b.getHeight() * scale < 2) return;
@@ -198,7 +265,7 @@ final class VideoStage extends Pane implements Surface {
         how.setTransform(new Scale(scale, scale));
         how.setViewport(new Rectangle2D(b.getMinX() * scale, b.getMinY() * scale, b.getWidth() * scale, b.getHeight() * scale));
         Image plain = view.snapshot(how, null);
-        Grade wanted = grade;
+        Style wanted = style;
         grading = true;
         Async.run(() -> {
             BufferedImage done = Develop.apply(SwingFXUtils.fromFXImage(plain, null), wanted);
@@ -207,7 +274,7 @@ final class VideoStage extends Pane implements Surface {
             grading = false;
             graded.setImage(f.image());
             if (watcher != null) watcher.accept(f.histogram());
-            if (!wanted.equals(grade)) settle();
+            if (!wanted.equals(style)) settle();
         }, t -> grading = false);
     }
 
@@ -239,14 +306,48 @@ final class VideoStage extends Pane implements Surface {
         if (crop != null) overlay.crop(crop, width, height);
     }
 
+    private Title titleAt(double x, double y) {
+        if (mover == null) return null;
+        Bounds b = visible();
+        for (int i = shownTitles.size() - 1; i >= 0; i--) {
+            Title t = shownTitles.get(i).title();
+            if (t.bounds((int) b.getWidth(), (int) b.getHeight()).contains(x - b.getMinX(), y - b.getMinY())) return t;
+        }
+        return null;
+    }
+
     private void pressed(MouseEvent e) {
+        if (areas != null && areas.active()) {
+            areas.pressed(e.getX(), e.getY());
+            return;
+        }
+        held = cropping ? null : titleAt(e.getX(), e.getY());
+        if (held != null) {
+            heldFrom = held;
+            heldMoved = false;
+            from = new Point2D(e.getX(), e.getY());
+            mover.pick(held);
+            return;
+        }
         if (!cropping) return;
         from = toImage(e.getX(), e.getY());
         grip = crop == null ? null : crop.gripAt(from.getX(), from.getY(), REACH / zoom.get());
     }
 
     private void dragged(MouseEvent e) {
+        if (areas != null && areas.active()) {
+            areas.dragged(e.getX(), e.getY());
+            return;
+        }
         if (from == null) return;
+        if (held != null) {
+            Bounds b = visible();
+            Title next = heldFrom.dragged((e.getX() - from.getX()) / b.getWidth(), (e.getY() - from.getY()) / b.getHeight(), (int) b.getWidth(), (int) b.getHeight());
+            mover.move(held, next, heldMoved);
+            held = next;
+            heldMoved = true;
+            return;
+        }
         Point2D p = toImage(e.getX(), e.getY());
         if (grip == null) {
             crop = CropBox.between(from.getX(), from.getY(), p.getX(), p.getY(), ratio, width, height);
@@ -258,8 +359,13 @@ final class VideoStage extends Pane implements Surface {
     }
 
     private void released() {
+        if (areas != null) areas.released();
         if (from == null) return;
         from = null;
+        if (held != null) {
+            held = null;
+            return;
+        }
         if (crop != null) cropped.accept(crop.toBox());
     }
 

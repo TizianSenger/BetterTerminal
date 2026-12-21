@@ -14,12 +14,14 @@ import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 
 import java.io.File;
@@ -53,7 +55,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
     private boolean calculating;
     private final SoundPanel sound = new SoundPanel(() -> edit().now().effects(), next -> go(edit().now().with(next)));
     private final Slider speed = new Slider(0.5, 2, 1);
-    private final Node soundNode;
+    private final Studio studio;
     private boolean showing;
     private final AnimationTimer follow = new AnimationTimer() {
         @Override
@@ -91,6 +93,11 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         }
 
         @Override
+        public double second() {
+            return edit.heard().rate();
+        }
+
+        @Override
         public WaveView.Peaks peaks() {
             Take take = edit.take();
             return (from, length, width) -> WaveView.peaks(take, from, length, width);
@@ -122,14 +129,20 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         wave = new WaveView(new Track(edit), app.themes, this::moved);
         player = new AudioPlayer(reason -> Platform.runLater(() -> app.workspace().toast(reason, Tone.WARNING)));
         getStyleClass().addAll("viewer", "audio-editor");
+        studio = new Studio(this);
         setCenter(wave);
         setBottom(bar());
         volume.valueProperty().addListener((o, a, v) -> decibels.setText(db(v.doubleValue())));
         MediaUi.onSettled(volume, this::setVolume);
         MediaUi.onSettled(speed, this::setSpeed);
-        soundNode = sound.node(MediaUi.section("Tempo", true, MediaUi.slider("Speed", speed, 1, v -> String.format(Locale.ROOT, "%.2f×", v))));
+        studio.page("sound", "fth-sliders", "Sound", "Clean up the sound, equalizer, effects, speed (M)",
+                sound.node(MediaUi.section("Tempo", MediaUi.slider("Speed", speed, 1, v -> String.format(Locale.ROOT, "%.2f×", v)))));
+        HBox middle = new HBox(4, undo, redo);
+        studio.top(Ui.label(Math.round(edit.sound.rate() / 100) / 10.0 + " kHz   ·   " + (edit.sound.channels() == 1 ? "mono" : edit.sound.channels() == 2 ? "stereo" : edit.sound.channels() + " channels"), "muted"),
+                middle, MediaUi.button("Cancel", null, "Stop editing", this::cancel), MediaUi.button("Save as …", null, "Save a copy (Ctrl+Shift+S)", this::chooseName), save);
         refresh();
         moved();
+        studio.show("sound");
     }
 
     /** Fuer Felder, deren Aktionen schon vor dem Konstruktor feststehen. */
@@ -143,18 +156,20 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         volume.setAccessibleText("Volume");
         save.getStyleClass().remove("flat");
         save.getStyleClass().add("primary");
-        FlowPane bar = new FlowPane(4, 4, play, time, MediaUi.separator(), cut, keep,
+        play.getStyleClass().add("studio-play");
+        HBox left = new HBox(4, cut, keep,
                 MediaUi.button("Fade in", "fth-trending-up", "The selection, otherwise the first " + FADE_SECONDS + " seconds", () -> fade(true)),
                 MediaUi.button("Fade out", "fth-trending-down", "The selection, otherwise the last " + FADE_SECONDS + " seconds", () -> fade(false)),
-                MediaUi.button("Split", "fth-columns", "Set or remove a split mark here (S)", () -> command("split")), parts,
-                MediaUi.separator(), Ui.icon("fth-volume-2"), volume, decibels,
+                MediaUi.button("Split", "fth-columns", "Set or remove a split mark here (S)", () -> command("split")), parts);
+        HBox middle = new HBox(8, Ui.iconButton("fth-rewind", "Back 5 seconds (J)", () -> command("back")), play,
+                Ui.iconButton("fth-fast-forward", "Forward 5 seconds (L)", () -> command("forward")), time);
+        HBox right = new HBox(6, Ui.icon("fth-volume-2"), volume, decibels,
                 MediaUi.button("Normalize", "fth-bar-chart-2", "Bring the recording to a usual loudness", this::normalize),
-                MediaUi.button("Shorten pauses", "fth-minimize-2", "Cut long silence down to " + PAUSE_SECONDS + " seconds", this::shortenPauses),
-                MediaUi.button("Sound", "fth-sliders", "Clean up the sound, equalizer, effects, speed (M)", () -> command("sound")),
-                MediaUi.separator(), undo, redo, MediaUi.separator(),
-                MediaUi.button("Cancel", null, "Stop editing", this::cancel), save,
-                MediaUi.button("Save as …", null, "Save a copy (Ctrl+Shift+S)", this::chooseName));
-        bar.getStyleClass().addAll("viewer-bar", "media-bar");
+                MediaUi.button("Shorten pauses", "fth-minimize-2", "Cut long silence down to " + PAUSE_SECONDS + " seconds", this::shortenPauses));
+        FlowPane bar = new FlowPane(18, 4, left, middle, right);
+        for (HBox b : new HBox[]{left, middle, right}) b.setAlignment(Pos.CENTER_LEFT);
+        bar.setAlignment(Pos.CENTER);
+        bar.getStyleClass().addAll("viewer-bar", "media-bar", "studio-transport");
         return bar;
     }
 
@@ -329,7 +344,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
             case "undo" -> go(edit.history.before(), edit.history::undo);
             case "redo" -> go(edit.history.after(), edit.history::redo);
             case "sound" -> {
-                setRight(getRight() == null ? soundNode : null);
+                studio.toggle("sound");
                 focus();
             }
             case "save" -> save();
