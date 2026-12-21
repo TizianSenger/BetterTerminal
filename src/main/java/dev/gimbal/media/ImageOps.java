@@ -106,9 +106,7 @@ public final class ImageOps {
         double a = Math.toRadians(degrees);
         double w = src.getWidth();
         double h = src.getHeight();
-        double sin = Math.abs(Math.sin(a));
-        double cos = Math.cos(a);
-        double fit = Math.min(w / (w * cos + h * sin), h / (h * cos + w * sin));
+        double fit = straightFit(w, h, a);
         int ow = Math.max(1, (int) (w * fit));
         int oh = Math.max(1, (int) (h * fit));
         BufferedImage out = new BufferedImage(ow, oh, BufferedImage.TYPE_INT_ARGB);
@@ -120,6 +118,13 @@ public final class ImageOps {
         g.drawImage(src, 0, 0, null);
         g.dispose();
         return out;
+    }
+
+    /** So viel bleibt von Breite und Hoehe, wenn die leeren Ecken weg sind. @param a Winkel im Bogenmass */
+    static double straightFit(double w, double h, double a) {
+        double sin = Math.abs(Math.sin(a));
+        double cos = Math.cos(a);
+        return Math.min(w / (w * cos + h * sin), h / (h * cos + w * sin));
     }
 
     /** Verkleinert in Halbschritten, damit es nicht krisselt; vergroessert bikubisch. */

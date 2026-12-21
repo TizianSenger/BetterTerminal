@@ -7,26 +7,34 @@ import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /** Wie stark etwas an jeder Stelle eines Bildes wirkt, als Graustufen. Stellen zaehlen als Anteil von Breite und Hoehe. */
 final class Mask {
     private final int width;
     private final int height;
     private final byte[] levels;
+    /** Woraus sie gerade gerichtet wurde; am Regler zaehlt immer der Stand davor. null = nie */
+    private final Mask upright;
 
-    private Mask(int width, int height, byte[] levels) {
+    private Mask(int width, int height, byte[] levels, Mask upright) {
         this.width = width;
         this.height = height;
         this.levels = levels;
+        this.upright = upright;
     }
 
     static Mask of(BufferedImage image) {
+        return of(image, null);
+    }
+
+    private static Mask of(BufferedImage image, Mask upright) {
         int w = image.getWidth();
         int h = image.getHeight();
         int[] px = image.getRGB(0, 0, w, h, null, 0, w);
         byte[] out = new byte[px.length];
         for (int i = 0; i < out.length; i++) out[i] = (byte) px[i];
-        return new Mask(w, h, out);
+        return new Mask(w, h, out, upright);
     }
 
     /** 0 bis 1, zwischen den Punkten gemittelt. */
@@ -46,15 +54,42 @@ final class Mask {
         return levels[y * width + x] & 0xFF;
     }
 
-    /** Nur dieser Teil, Angaben als Anteil. */
+    private BufferedImage image() {
+        int[] px = new int[levels.length];
+        for (int i = 0; i < px.length; i++) px[i] = 0xFF000000 | (levels[i] & 0xFF) * 0x010101;
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        out.setRGB(0, 0, width, height, px, 0, width);
+        return out;
+    }
+
+    /** Gedreht oder gespiegelt wie das Bild. */
+    Mask turned(UnaryOperator<BufferedImage> how) {
+        return of(how.apply(image()));
+    }
+
+    /** Um wenige Grad gedreht wie das Bild. */
+    Mask straightened(double degrees) {
+        return of(ImageOps.straighten(image(), degrees), this);
+    }
+
+    /** Die Maske vor dem letzten Geraderichten. */
+    Mask upright() {
+        return upright == null ? this : upright;
+    }
+
+    /** Nur dieser Teil, Angaben als Anteil. Was ueber den Rand hinausgeht, ist schwarz. */
     Mask part(double x, double y, double w, double h) {
         int left = (int) Math.round(x * width);
         int top = (int) Math.round(y * height);
-        int nw = Math.max(1, Math.min(width - left, (int) Math.round(w * width)));
-        int nh = Math.max(1, Math.min(height - top, (int) Math.round(h * height)));
+        int nw = Math.max(1, (int) Math.round(w * width));
+        int nh = Math.max(1, (int) Math.round(h * height));
         byte[] out = new byte[nw * nh];
-        for (int row = 0; row < nh; row++) System.arraycopy(levels, (top + row) * width + left, out, row * nw, nw);
-        return new Mask(nw, nh, out);
+        int from = Math.max(0, left);
+        int length = Math.min(width, left + nw) - from;
+        for (int row = Math.max(0, -top); row < nh && top + row < height && length > 0; row++) {
+            System.arraycopy(levels, (top + row) * width + from, out, row * nw + from - left, length);
+        }
+        return new Mask(nw, nh, out, null);
     }
 
     // ---------------------------------------------------------------- Zum Entfernen
@@ -135,13 +170,8 @@ final class Mask {
         if (jumps.length < 4 * size) return false;
         double[] phases = new double[size];
         for (int i = 1; i < jumps.length; i++) phases[i % size] += jumps[i];
-        int top = 0;
-        double sum = 0;
-        for (int i = 0; i < size; i++) {
-            sum += phases[i];
-            if (phases[i] > phases[top]) top = i;
-        }
-        double others = (sum - phases[top]) / (size - 1);
-        return phases[top] > 5 * others + 1;
+        java.util.Arrays.sort(phases);
+        // Auch die zweitstaerkste Stelle muss ruhig sein, sonst ist es ein Vielfaches der wahren Groesse
+        return phases[size - 1] > 4 * phases[size - 2] + 1;
     }
 }

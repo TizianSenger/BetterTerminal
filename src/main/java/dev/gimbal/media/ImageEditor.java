@@ -232,6 +232,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         Ui.steps(thickness, 1, 4);
         thickness.setTooltip(Ui.tooltip("Thickness and text size"));
         thickness.setFocusTraversable(false);
+        thickness.setAccessibleText("Thickness");
 
         setCenter(new StackPane(stage, busy));
         setBottom(dock());
@@ -358,6 +359,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private void findSubject(boolean background, Grade grade) {
         Vision.Job job = new Vision.Job();
         think("Looking for the subject", () -> Mask.of(Vision.subject(edit.base(), job, part -> Platform.runLater(() -> busy.progress(part)))), mask -> {
+            // Die Maske gehoert zum Bild, wie es jetzt ist; weiter gerade richten faengt von hier an
+            resetStraighten();
             style.addAreas(List.of(Area.of(mask, background, grade)));
             studio.show(StylePanel.AREAS);
         }, job);
@@ -379,7 +382,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
                 return;
             }
             style.addAreas(areas);
-            studio.show(StylePanel.AREAS);
+            // Nicht zu den Bereichen springen: Deren Griffe laegen genau auf dem Gesicht
+            app.workspace().toast("Done. Fine-tune it under Areas.", Tone.SUCCESS);
         }, job);
     }
 
@@ -449,10 +453,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         MenuButton menu = new MenuButton("Shape", Ui.icon("fth-refresh-cw"));
         menu.setFocusTraversable(false);
         menu.getItems().addAll(
-                Ui.menuItem("Rotate right", "fth-rotate-cw", () -> add(Step.reshape(img -> ImageOps.rotate(img, 1)))),
-                Ui.menuItem("Rotate left", "fth-rotate-ccw", () -> add(Step.reshape(img -> ImageOps.rotate(img, -1)))),
-                Ui.menuItem("Flip horizontally", "fth-code", () -> add(Step.reshape(img -> ImageOps.flip(img, true)))),
-                Ui.menuItem("Flip vertically", "fth-chevrons-down", () -> add(Step.reshape(img -> ImageOps.flip(img, false)))),
+                Ui.menuItem("Rotate right", "fth-rotate-cw", () -> add(Step.reshape(img -> ImageOps.rotate(img, 1), a -> a.rotated(true)))),
+                Ui.menuItem("Rotate left", "fth-rotate-ccw", () -> add(Step.reshape(img -> ImageOps.rotate(img, -1), a -> a.rotated(false)))),
+                Ui.menuItem("Flip horizontally", "fth-code", () -> add(Step.reshape(img -> ImageOps.flip(img, true), a -> a.flipped(true)))),
+                Ui.menuItem("Flip vertically", "fth-chevrons-down", () -> add(Step.reshape(img -> ImageOps.flip(img, false), a -> a.flipped(false)))),
                 Ui.menuItem("Invert the colors", "fth-refresh-ccw", () -> add(Step.paint(ImageOps::invert))),
                 Ui.menuItem("Resize …", "fth-minimize-2", () -> studio.show("size")),
                 Ui.menuItem("Add a border in the chosen color", "fth-layout", this::addBorder));
@@ -508,7 +512,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         degrees.setText(String.format(java.util.Locale.ROOT, "%.1f°", angle));
         if (straightened == null && angle == 0) return;
         Step before = straightened;
-        Step now = Step.reshape(img -> ImageOps.straighten(img, angle));
+        int w = shown.getWidth();
+        int h = shown.getHeight();
+        Step now = Step.reshape(img -> ImageOps.straighten(img, angle), a -> a.straightened(angle, w, h), a -> a.upright(angle, w, h));
         straightened = now;
         if (before == null) {
             add(now);
@@ -521,7 +527,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     /** Kam etwas anderes dazu oder ging es zurueck, faengt der Regler wieder bei 0 an. */
     private void followStraighten() {
-        if (straightened == null || edit.isLatest(straightened)) return;
+        if (straightened != null && !edit.isLatest(straightened)) resetStraighten();
+    }
+
+    private void resetStraighten() {
         straightened = null;
         straighten.setValue(0);
     }
@@ -580,9 +589,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         else render();
     }
 
-    /** Links vom Schieber steht das Bild ohne Farben, aber genauso zugeschnitten und beschriftet. */
+    /** Links vom Schieber steht das Bild ohne Farben und ohne die KI, aber genauso zugeschnitten und beschriftet. */
     private void showSplit() {
-        List<Step> plain = edit.styled(Style.NONE);
+        List<Step> plain = edit.unedited();
         Async.run(() -> SwingFXUtils.toFXImage(edit.renderAside(plain), null), image -> {
             if (split.on()) split.show(true, image);
         });
@@ -757,7 +766,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private void addBorder() {
         java.awt.Color background = awtColor();
         int padding = Math.max(16, Math.max(shown.getWidth(), shown.getHeight()) / 25);
-        add(Step.reshape(img -> ImageOps.frame(img, padding, background, padding / 4, true)));
+        int w = shown.getWidth();
+        int h = shown.getHeight();
+        ImageOps.Box around = new ImageOps.Box(-padding, -padding, w + 2 * padding, h + 2 * padding);
+        add(Step.reshape(img -> ImageOps.frame(img, padding, background, padding / 4, true), a -> a.cropped(around, w, h)));
     }
 
     // ---------------------------------------------------------------- Text
@@ -817,9 +829,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             case "apply" -> {
                 if (crop == null) return;
                 ImageOps.Box box = crop.toBox();
-                edit.crop(box, shown.getWidth(), shown.getHeight());
-                crop = null;
-                changed();
+                int w = shown.getWidth();
+                int h = shown.getHeight();
+                add(Step.reshape(img -> ImageOps.crop(img, box), a -> a.cropped(box, w, h)));
                 select(Tool.MOVE);
             }
             case "cancel" -> {

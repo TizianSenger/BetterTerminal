@@ -24,12 +24,25 @@ public final class ImageEdit {
         private final boolean geometry;
         private final Mark mark;
         private final Style style;
+        /** Wohin die Bereiche dabei wandern, und zurueck. */
+        private final UnaryOperator<Area> follow;
+        private final UnaryOperator<Area> back;
+        /** Nur bei der KI: dasselbe ohne sie, fuer den Vergleich mit vorher. */
+        private final UnaryOperator<BufferedImage> plain;
 
         private Step(UnaryOperator<BufferedImage> work, boolean geometry, Mark mark, Style style) {
+            this(work, geometry, mark, style, UnaryOperator.identity(), UnaryOperator.identity(), null);
+        }
+
+        private Step(UnaryOperator<BufferedImage> work, boolean geometry, Mark mark, Style style, UnaryOperator<Area> follow, UnaryOperator<Area> back,
+                     UnaryOperator<BufferedImage> plain) {
             this.work = work;
             this.geometry = geometry;
             this.mark = mark;
             this.style = style;
+            this.follow = follow;
+            this.back = back;
+            this.plain = plain;
         }
 
         /** Farben und Inhalt; jeder Bildpunkt bleibt an seinem Platz. */
@@ -37,9 +50,19 @@ public final class ImageEdit {
             return new Step(work, false, null, null);
         }
 
-        /** Zuschneiden, Drehen, Groesse: Danach liegen die Bildpunkte woanders. */
+        /** Danach liegen die Bildpunkte woanders, aber alles noch im selben Verhaeltnis: eine neue Groesse. */
         public static Step reshape(UnaryOperator<BufferedImage> work) {
             return new Step(work, true, null, null);
+        }
+
+        /** Zuschneiden, Drehen, Rand. @param follow wohin die Bereiche dabei wandern */
+        static Step reshape(UnaryOperator<BufferedImage> work, UnaryOperator<Area> follow) {
+            return reshape(work, follow, UnaryOperator.identity());
+        }
+
+        /** @param back nimmt follow zurueck; noetig, wenn der Schritt an einem Regler haengt */
+        static Step reshape(UnaryOperator<BufferedImage> work, UnaryOperator<Area> follow, UnaryOperator<Area> back) {
+            return new Step(work, true, null, null, follow, back, null);
         }
 
         /** Eine Markierung; sie laesst sich danach noch verschieben und loeschen. */
@@ -47,7 +70,6 @@ public final class ImageEdit {
             return new Step(img -> ImageOps.draw(img, mark), false, mark, null);
         }
 
-        /** Look und Farbregler; davon gibt es hoechstens einen Schritt. */
         /**
          * Ein Schritt der KI: Das Ergebnis liegt schon vor. Neu gerechnet wird nur, wenn sich davor etwas geaendert hat.
          *
@@ -55,7 +77,8 @@ public final class ImageEdit {
          * @param again    rechnet noch einmal
          */
         static Step ready(BufferedImage in, BufferedImage out, boolean geometry, UnaryOperator<BufferedImage> again) {
-            return new Step(img -> same(img, in) ? out : again.apply(img), geometry, null, null);
+            return new Step(img -> same(img, in) ? out : again.apply(img), geometry, null, null, UnaryOperator.identity(), UnaryOperator.identity(),
+                    geometry ? img -> ImageOps.resize(img, out.getWidth(), out.getHeight()) : UnaryOperator.identity());
         }
 
         private static boolean same(BufferedImage a, BufferedImage b) {
@@ -65,6 +88,7 @@ public final class ImageEdit {
             return w == b.getWidth() && h == b.getHeight() && java.util.Arrays.equals(a.getRGB(0, 0, w, h, null, 0, w), b.getRGB(0, 0, w, h, null, 0, w));
         }
 
+        /** Look und Farbregler; davon gibt es hoechstens einen Schritt. */
         private static Step style(Style style) {
             return new Step(img -> Develop.apply(img, style), false, null, style);
         }
@@ -98,24 +122,18 @@ public final class ImageEdit {
         List<Step> next = new ArrayList<>(steps());
         int last = next.size() - 1;
         // Farben gelten nach dem Zuschneiden, sonst schnitte es die Vignette ab
-        if (step.geometry && last >= 0 && next.get(last).style != null) next.add(last, step);
-        else next.add(step);
-        history.push(List.copyOf(next));
-    }
-
-    /** Zuschneiden; die Bereiche bleiben dabei an ihrer Stelle im Bild. @param w Breite, h Hoehe davor */
-    synchronized void crop(ImageOps.Box box, int w, int h) {
-        Style now = style();
-        List<Step> next = new ArrayList<>(steps());
-        int last = next.size() - 1;
-        Step step = Step.reshape(img -> ImageOps.crop(img, box));
-        if (last >= 0 && next.get(last).style != null) {
+        if (step.geometry && last >= 0 && next.get(last).style != null) {
             next.set(last, step);
-            next.add(Step.style(now.with(now.areas().stream().map(a -> a.cropped(box, w, h)).toList())));
+            next.add(followed(step, style()));
         } else {
             next.add(step);
         }
         history.push(List.copyOf(next));
+    }
+
+    /** Die Farben nach diesem Schritt: Bereiche bleiben an ihrer Stelle im Bild. */
+    private static Step followed(Step step, Style now) {
+        return Step.style(now.with(now.areas().stream().map(step.follow).toList()));
     }
 
     /** Bis hier ist es das Bild selbst; danach kommen Farben, Markierungen und Geschwaerztes. */
@@ -189,6 +207,11 @@ public final class ImageEdit {
         return List.copyOf(next);
     }
 
+    /** Das Bild ohne Farben und ohne die KI, aber genauso zugeschnitten und beschriftet: der Vergleich mit vorher. */
+    synchronized List<Step> unedited() {
+        return styled(Style.NONE).stream().map(s -> s.plain == null ? s : new Step(s.plain, s.geometry, null, null)).toList();
+    }
+
     /** Tauscht einen Schritt aus, etwa eine verschobene Markierung. Laesst sich rueckgaengig machen. */
     public synchronized void replace(Step old, Step now) {
         int i = steps().indexOf(old);
@@ -210,7 +233,12 @@ public final class ImageEdit {
     public synchronized void amend(Step last, Step now) {
         if (!isLatest(last)) return;
         List<Step> next = new ArrayList<>(steps());
-        next.set(next.indexOf(last), now);
+        int at = next.indexOf(last);
+        next.set(at, now);
+        if (at + 1 < next.size()) {
+            Style style = next.get(at + 1).style;
+            next.set(at + 1, followed(now, style.with(style.areas().stream().map(last.back).toList())));
+        }
         history.amend(List.copyOf(next));
     }
 

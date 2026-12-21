@@ -1,6 +1,5 @@
 package dev.gimbal;
 
-import dev.gimbal.media.ImageEditor;
 import dev.gimbal.media.ImageFiles;
 import dev.gimbal.ui.ClipboardImage;
 import dev.gimbal.ui.ImageStage;
@@ -10,26 +9,15 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
-import javafx.scene.control.DialogPane;
-import javafx.scene.control.MenuButton;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
-import javafx.stage.Window;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.CleanupMode;
-import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
-import java.awt.Color;
-import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,135 +26,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Bilder bearbeiten in der echten App: mit Maus und Tasten, bis zur gespeicherten Datei. */
-class ImageEditorTest {
-    @TempDir(cleanup = CleanupMode.NEVER)
-    static Path dir;
-    private static TestApp test;
-    private Path file;
-
-    @BeforeAll
-    static void launch() throws Exception {
-        test = TestApp.start(dir, "{\"lsp\":{\"enabled\":false},\"appearance\":{\"animations\":false}}");
-    }
-
-    @AfterAll
-    static void close() throws Exception {
-        test.close();
-    }
-
-    /** 200 x 100, links weiss, rechts blau. */
-    @BeforeEach
-    void openEditor() throws Exception {
-        BufferedImage img = new BufferedImage(200, 100, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = img.createGraphics();
-        g.setColor(Color.WHITE);
-        g.fillRect(0, 0, 100, 100);
-        g.setColor(Color.BLUE);
-        g.fillRect(100, 0, 100, 100);
-        g.dispose();
-        file = Files.createTempFile(dir, "bild", ".png");
-        ImageIO.write(img, "png", file.toFile());
-        open(file);
-    }
-
-    @AfterEach
-    void leave() throws Exception {
-        if (Fx.get(() -> test.active() instanceof ImageTab t && t.editing())) {
-            while (!Fx.get(() -> button("Undo (Ctrl+Z)").isDisabled())) command("undo");
-        }
-        test.reset();
-    }
-
-    private static void open(Path p) throws Exception {
-        Fx.run(() -> test.window.openFile(p));
-        Fx.await("Bild offen", 10, () -> test.active() instanceof ImageTab && stage().image() != null);
-        Fx.run(() -> test.app.commands.run("media.edit"));
-        Fx.await("Editor", 10, () -> test.active() instanceof ImageTab t && t.editing());
-        settle();
-    }
-
-    private static ImageStage stage() {
-        return (ImageStage) test.active().content().lookupAll("*").stream().filter(ImageStage.class::isInstance).findFirst().orElseThrow();
-    }
-
-    private static ImageEditor editor() {
-        return (ImageEditor) test.active().content().lookup(".image-editor");
-    }
-
-    private static void settle() throws Exception {
-        Fx.await("gerechnet", 10, () -> editor() == null || !editor().rendering());
-        Fx.run(() -> {
-            test.window.applyCss(); // neu geoeffnete Felder bekommen erst damit ihren Inhalt
-            test.window.layout();
-        });
-    }
-
-    private static ButtonBase button(String name) {
-        var all = test.active().content().lookupAll("*").stream().filter(ButtonBase.class::isInstance).map(ButtonBase.class::cast).toList();
-        return all.stream().filter(b -> name.equals(b.getText())).findFirst()
-                .or(() -> all.stream().filter(b -> b.getAccessibleText() != null && b.getAccessibleText().startsWith(name)).findFirst())
-                .orElseThrow(() -> new AssertionError("kein Knopf " + name));
-    }
-
-    private static void click(String name) throws Exception {
-        Fx.run(() -> button(name).fire());
-        settle();
-    }
-
-    private static void shape(String item) throws Exception {
-        Fx.run(() -> ((MenuButton) button("Shape")).getItems().stream().filter(i -> i.getText().startsWith(item)).findFirst().orElseThrow().fire());
-        settle();
-    }
-
-    private static void command(String name) throws Exception {
-        Fx.run(() -> test.app.commands.run("media." + name));
-        settle();
-    }
-
-    private static void press(KeyCode code, boolean ctrl) throws Exception {
-        Fx.run(() -> stage().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, ctrl, false, false)));
-        settle();
-    }
-
-    /** Zieht von einem Bildpunkt zum anderen; sind beide gleich, ist es ein Klick. */
-    private static void drag(double x1, double y1, double x2, double y2) throws Exception {
-        Fx.run(() -> {
-            ImageStage s = stage();
-            s.applyCss();
-            Point2D a = s.localToScene(s.toStage(x1, y1));
-            Point2D b = s.localToScene(s.toStage(x2, y2));
-            TestApp.mouse(s, MouseEvent.MOUSE_MOVED, a.getX(), a.getY());
-            TestApp.mouse(s, MouseEvent.MOUSE_PRESSED, a.getX(), a.getY());
-            if (!a.equals(b)) {
-                TestApp.mouse(s, MouseEvent.MOUSE_DRAGGED, (a.getX() + b.getX()) / 2, (a.getY() + b.getY()) / 2);
-                TestApp.mouse(s, MouseEvent.MOUSE_DRAGGED, b.getX(), b.getY());
-            }
-            TestApp.mouse(s, MouseEvent.MOUSE_RELEASED, b.getX(), b.getY());
-        });
-        settle();
-    }
-
-    private static int rgb(int x, int y) throws Exception {
-        return Fx.get(() -> stage().image().getPixelReader().getArgb(x, y) & 0xFFFFFF);
-    }
-
-    private static void assertSize(int w, int h) throws Exception {
-        assertEquals(w + " x " + h, Fx.get(() -> (int) stage().image().getWidth() + " x " + (int) stage().image().getHeight()));
-    }
-
-    private static Button dialogButton(String text) {
-        return Window.getWindows().stream().filter(w -> w.getScene() != null && w.getScene().getRoot() instanceof DialogPane)
-                .flatMap(w -> w.getScene().getRoot().lookupAll(".button").stream()).map(Button.class::cast)
-                .filter(b -> text.equals(b.getText())).findFirst().orElse(null);
-    }
-
-    /** Loest etwas aus, das nachfragt, und antwortet. */
-    private static void answer(Runnable action, String button) throws Exception {
-        javafx.application.Platform.runLater(action);
-        Fx.await("Rueckfrage " + button, 5, () -> dialogButton(button) != null);
-        Fx.run(() -> dialogButton(button).fire());
-    }
-
+class ImageEditorTest extends ImageEditing {
     @Test
     void cropsWithMouseAndKeysAndSaves() throws Exception {
         click("Crop: drag a frame");
@@ -283,11 +143,6 @@ class ImageEditorTest {
         Fx.run(() -> assertEquals(0, slider("Exposure").getValue()));
         shape("Invert the colors");
         assertEquals(0, rgb(10, 10));
-    }
-
-    private static Slider slider(String name) {
-        return test.active().content().lookupAll(".slider").stream().map(Slider.class::cast)
-                .filter(s -> name.equals(s.getAccessibleText())).findFirst().orElseThrow(() -> new AssertionError("kein Regler " + name));
     }
 
     private static boolean hasButton(String name) {
@@ -463,6 +318,7 @@ class ImageEditorTest {
     @Test
     void upscales() throws Exception {
         command("enhance");
+        Fx.run(() -> ((javafx.scene.control.CheckBox) button("Draw new details with AI")).setSelected(false));
         click("2× larger");
         assertSize(400, 200);
         assertEquals(0x0000FF, rgb(390, 100));

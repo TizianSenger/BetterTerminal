@@ -61,14 +61,65 @@ record Area(Kind kind, double x, double y, double x2, double y2, boolean inverte
         return new Area(kind, x + dx, y + dy, x2 + dx, y2 + dy, inverted, grade);
     }
 
-    /** Derselbe Bereich, nachdem das Bild zugeschnitten ist. @param w Breite, h Hoehe davor */
+    /** Derselbe Bereich, nachdem das Bild zugeschnitten ist oder einen Rand hat. @param w Breite, h Hoehe davor */
     Area cropped(ImageOps.Box box, double w, double h) {
         double sx = w / box.width();
         double sy = h / box.height();
         double left = box.x() / w;
         double top = box.y() / h;
-        if (kind == Kind.MASK) return new Area(kind, x, y, x2, y2, inverted, grade, mask.part(left, top, 1 / sx, 1 / sy));
+        if (kind == Kind.MASK) return with(mask.part(left, top, 1 / sx, 1 / sy));
         return new Area(kind, (x - left) * sx, (y - top) * sy, (x2 - left) * sx, (y2 - top) * sy, inverted, grade);
+    }
+
+    /** Derselbe Bereich, nachdem das Bild gedreht ist. */
+    Area rotated(boolean clockwise) {
+        if (kind == Kind.MASK) return with(mask.turned(img -> ImageOps.rotate(img, clockwise ? 1 : -1)));
+        double nx = clockwise ? 1 - y : y;
+        double ny = clockwise ? x : 1 - x;
+        // Beim Kreis steht das zweite Paar fuer die Halbmesser, die tauschen nur
+        if (kind == Kind.RADIAL) return new Area(kind, nx, ny, nx + y2 - y, ny + x2 - x, inverted, grade);
+        return new Area(kind, nx, ny, clockwise ? 1 - y2 : y2, clockwise ? x2 : 1 - x2, inverted, grade);
+    }
+
+    Area flipped(boolean horizontal) {
+        if (kind == Kind.MASK) return with(mask.turned(img -> ImageOps.flip(img, horizontal)));
+        double nx = horizontal ? 1 - x : x;
+        double ny = horizontal ? y : 1 - y;
+        if (kind == Kind.RADIAL) return new Area(kind, nx, ny, nx + x2 - x, ny + y2 - y, inverted, grade);
+        return new Area(kind, nx, ny, horizontal ? 1 - x2 : x2, horizontal ? y2 : 1 - y2, inverted, grade);
+    }
+
+    /** Derselbe Bereich, nachdem das Bild gerade gerichtet ist. @param w Breite, h Hoehe; nur ihr Verhaeltnis zaehlt */
+    Area straightened(double degrees, double w, double h) {
+        if (kind == Kind.MASK) return with(mask.straightened(degrees));
+        double a = Math.toRadians(degrees);
+        return spun(a, 1 / ImageOps.straightFit(w, h, a), w, h);
+    }
+
+    /** Nimmt {@link #straightened} mit denselben Angaben zurueck. */
+    Area upright(double degrees, double w, double h) {
+        if (kind == Kind.MASK) return with(mask.upright());
+        double a = Math.toRadians(degrees);
+        return spun(-a, ImageOps.straightFit(w, h, a), w, h);
+    }
+
+    /** Um die Bildmitte gedreht und von dort aus vergroessert. */
+    private Area spun(double angle, double grow, double w, double h) {
+        double[] a = spun(x, y, angle, grow, w, h);
+        double[] b = kind == Kind.RADIAL ? new double[]{a[0] + (x2 - x) * grow, a[1] + (y2 - y) * grow} : spun(x2, y2, angle, grow, w, h);
+        return new Area(kind, a[0], a[1], b[0], b[1], inverted, grade);
+    }
+
+    private static double[] spun(double x, double y, double angle, double grow, double w, double h) {
+        double dx = (x - 0.5) * w;
+        double dy = (y - 0.5) * h;
+        double cos = Math.cos(angle) * grow;
+        double sin = Math.sin(angle) * grow;
+        return new double[]{0.5 + (dx * cos - dy * sin) / w, 0.5 + (dx * sin + dy * cos) / h};
+    }
+
+    private Area with(Mask next) {
+        return new Area(kind, x, y, x2, y2, inverted, grade, next);
     }
 
     /** Setzt das zweite Ende: das des Verlaufs oder den Rand des Kreises. */
