@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,8 +27,17 @@ public final class Ffmpeg {
     private static final int KEEP = 200;
     private static final Pattern DURATION = Pattern.compile("Duration: (\\d+):(\\d\\d):(\\d\\d(?:\\.\\d+)?)");
     private static final Pattern VIDEO = Pattern.compile("Stream #\\S+.*?: Video: (\\w+).*?, (\\d{2,5})x(\\d{2,5})");
+    private static final Pattern AUDIO = Pattern.compile(": Audio: (\\w+)");
+    private static final Pattern COLORS = Pattern.compile("\\b(bt709|smpte170m|bt470bg|bt2020nc)\\b");
     private static final Pattern RATE = Pattern.compile("([\\d.]+) fps");
     private static final Pattern ROTATION = Pattern.compile("rotation of (-?[\\d.]+) degrees");
+
+    /** Was gerade laeuft; endet Gimbal, darf nichts davon im Hintergrund weiterrechnen. */
+    private static final Set<Process> LIVE = ConcurrentHashMap.newKeySet();
+
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> LIVE.forEach(Process::destroyForcibly), "gimbal-ffmpeg-stop"));
+    }
 
     private Ffmpeg() {}
 
@@ -53,25 +64,45 @@ public final class Ffmpeg {
             return cancelled;
         }
 
-        private synchronized Process start(List<String> command) throws IOException {
+        private synchronized Process start(List<String> command, Path folder) throws IOException {
             if (cancelled) throw new CancellationException();
-            process = new ProcessBuilder(command).redirectErrorStream(true).redirectInput(ProcessBuilder.Redirect.PIPE).start();
+            process = new ProcessBuilder(command).directory(folder == null ? null : folder.toFile()).redirectErrorStream(true).redirectInput(ProcessBuilder.Redirect.PIPE).start();
             return process;
         }
     }
 
-    /** Was in einer Datei steckt. @param width wie angezeigt, also schon gedreht; 0 = kein Bild */
-    record Info(double seconds, String codec, int width, int height, double fps, boolean sound, boolean rotated) {
+    /**
+     * Was in einer Datei steckt.
+     *
+     * @param width  wie angezeigt, also schon gedreht; 0 = kein Bild
+     * @param sounds Verfahren aller Tonspuren, leer = kein Ton
+     * @param colors Farbmatrix, etwa "bt709"; leer = nicht angegeben
+     * @param hdr    grosser Helligkeitsumfang, wie ihn neuere Handys aufnehmen
+     */
+    record Info(double seconds, String codec, int width, int height, double fps, List<String> sounds, boolean rotated, String colors, boolean hdr) {
         boolean video() {
             return width > 0;
         }
+
+        boolean sound() {
+            return !sounds.isEmpty();
+        }
+
+        long millis() {
+            return Math.max(1, Math.round(seconds * 1000));
+        }
+    }
+
+    /** Was FFmpeg ueber eine Datei sagt, Zeile fuer Zeile. */
+    static List<String> describe(Path file) throws IOException {
+        List<String> lines = new ArrayList<>();
+        // Ohne Ausgabedatei endet FFmpeg immer mit einem Fehler, die Angaben stehen trotzdem da
+        execute(List.of("-i", file.toString()), null, new Job(), lines::add);
+        return lines;
     }
 
     static Info probe(Path file) throws IOException {
-        List<String> lines = new ArrayList<>();
-        // Ohne Ausgabedatei endet FFmpeg immer mit einem Fehler, die Angaben stehen trotzdem da
-        execute(List.of("-i", file.toString()), new Job(), lines::add);
-        Info info = parse(String.join("\n", lines));
+        Info info = parse(String.join("\n", describe(file)));
         if (!info.video() && !info.sound()) throw new IOException("FFmpeg can't read this file");
         return info;
     }
@@ -83,6 +114,8 @@ public final class Ffmpeg {
         int width = 0;
         int height = 0;
         double fps = 0;
+        String colors = "";
+        boolean hdr = false;
         for (String line : text.split("\n")) {
             Matcher v = VIDEO.matcher(line);
             if (!v.find() || line.contains("(attached pic)")) continue; // das Titelbild eines Liedes ist kein Video
@@ -91,12 +124,16 @@ public final class Ffmpeg {
             height = Integer.parseInt(v.group(3));
             Matcher r = RATE.matcher(line);
             fps = r.find() ? Double.parseDouble(r.group(1)) : 0;
+            Matcher c = COLORS.matcher(line);
+            colors = c.find() ? c.group(1) : "";
+            hdr = line.contains("arib-std-b67") || line.contains("smpte2084");
             break;
         }
         Matcher r = ROTATION.matcher(text);
         long angle = width > 0 && r.find() ? Math.round(Double.parseDouble(r.group(1))) : 0;
         boolean swap = Math.floorMod(angle, 180) == 90;
-        return new Info(seconds, codec, swap ? height : width, swap ? width : height, fps > 0 ? fps : 25, text.contains(": Audio: "), angle != 0);
+        return new Info(seconds, codec, swap ? height : width, swap ? width : height, fps > 0 ? fps : 25,
+                AUDIO.matcher(text).results().map(m -> m.group(1)).toList(), angle != 0, colors, hdr);
     }
 
     /**
@@ -106,10 +143,15 @@ public final class Ffmpeg {
      * @throws CancellationException nach {@link Job#cancel}
      */
     static void run(List<String> arguments, Job job, DoubleConsumer progress) throws IOException {
+        run(arguments, null, job, progress);
+    }
+
+    /** @param folder hier sucht FFmpeg Dateien ohne Pfad; null = egal */
+    static void run(List<String> arguments, Path folder, Job job, DoubleConsumer progress) throws IOException {
         List<String> all = new ArrayList<>(List.of("-y", "-v", "error", "-nostats", "-progress", "pipe:1"));
         all.addAll(arguments);
         Deque<String> last = new ArrayDeque<>();
-        int code = execute(all, job, line -> {
+        int code = execute(all, folder, job, line -> {
             if (line.startsWith("out_time_us=")) {
                 String value = line.substring("out_time_us=".length());
                 if (value.matches("\\d+")) progress.accept(Long.parseLong(value) / 1e6);
@@ -122,13 +164,14 @@ public final class Ffmpeg {
         if (code != 0) throw new IOException(last.isEmpty() ? "FFmpeg failed with code " + code : last.getFirst());
     }
 
-    private static int execute(List<String> arguments, Job job, java.util.function.Consumer<String> output) throws IOException {
+    private static int execute(List<String> arguments, Path folder, Job job, java.util.function.Consumer<String> output) throws IOException {
         List<String> command = new ArrayList<>();
         command.add(find().orElseThrow(() -> new IOException(MISSING)).toString());
         command.add("-hide_banner");
         command.add("-nostdin");
         command.addAll(arguments);
-        Process p = job.start(command);
+        Process p = job.start(command, folder);
+        LIVE.add(p);
         try (BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
             for (String line = in.readLine(); line != null; line = in.readLine()) output.accept(line);
             return p.waitFor();
@@ -137,6 +180,7 @@ public final class Ffmpeg {
             throw new CancellationException();
         } finally {
             p.destroyForcibly();
+            LIVE.remove(p);
         }
     }
 }

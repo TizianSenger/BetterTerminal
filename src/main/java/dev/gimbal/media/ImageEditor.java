@@ -99,7 +99,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     private final Map<Tool, ToggleButton> tools = new EnumMap<>(Tool.class);
     private final ComboBox<Ratio> ratio = Ratio.chooser();
-    private final HBox cropOptions = new HBox(4, ratio, Ui.button("Crop", "fth-check", () -> command("apply")));
+    private final Slider straighten = new Slider(-15, 15, 0);
+    private final Label degrees = Ui.label("0°", "muted");
+    private final HBox cropOptions = new HBox(4, ratio, Ui.button("Crop", "fth-check", () -> command("apply")), Ui.label("Straighten", "muted"), straighten, degrees);
     private final ColorPicker color = new ColorPicker(Color.web("#e5484d"));
     private final Slider thickness = new Slider(1, 40, 4);
     private final Label info = Ui.label("", "muted");
@@ -107,14 +109,16 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private final Button redo = Ui.iconButton("fth-corner-up-right", "Redo (Ctrl+Y)", () -> command("redo"));
     private final Button save = Ui.button("Save", "fth-save", this::save, "primary");
 
-    private final AdjustPanel adjust;
+    private final StylePanel style;
     private final ResizePanel resize;
     private final SavePanel saveAs;
-    private final Node adjustNode;
+    private final Node styleNode;
     private final Node resizeNode;
     private final Node saveNode;
 
     private Tool tool = Tool.MOVE;
+    /** Der Schritt, den der Regler "Straighten" gerade aendert; null = beim naechsten Ziehen entsteht einer. */
+    private Step straightened;
     private final Image originalImage;
     private BufferedImage shown;
     private boolean rendering;
@@ -142,11 +146,23 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         originalImage = image;
         getStyleClass().addAll("viewer", "image-editor");
 
-        adjust = new AdjustPanel(edit, this::changed);
+        style = new StylePanel(app, new StylePanel.Subject() {
+            @Override
+            public Style style() {
+                return edit.style();
+            }
+
+            @Override
+            public void change(Style next, boolean amend) {
+                edit.style(next, amend);
+                changed();
+            }
+        });
         resize = new ResizePanel(this::add);
         Format format = ImageFiles.writable(file);
         saveAs = new SavePanel(edit, format == null ? Format.PNG : format);
-        adjustNode = adjust.node(this::add);
+        styleNode = style.node();
+        style.picture(edit.original());
         resizeNode = resize.node();
         saveNode = saveAs.node(this::chooseName);
         if (format == null) save.setTooltip(Ui.tooltip("This format can only be read, Gimbal saves a copy"));
@@ -157,6 +173,11 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         });
         cropOptions.setAlignment(Pos.CENTER_LEFT);
         cropOptions.managedProperty().bind(cropOptions.visibleProperty());
+        straighten.setPrefWidth(110);
+        straighten.setFocusTraversable(false);
+        straighten.setAccessibleText("Straighten");
+        straighten.setTooltip(Ui.tooltip("Turn a crooked picture by a few degrees"));
+        straighten.valueProperty().addListener((o, a, v) -> straighten(Math.round(v.doubleValue() * 10) / 10.0));
         color.getStyleClass().add("media-color");
         color.setTooltip(Ui.tooltip("Color of marks and borders"));
         color.setFocusTraversable(false);
@@ -181,14 +202,11 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private Node bar() {
         ToggleGroup group = new ToggleGroup();
         for (Tool t : Tool.values()) tools.put(t, MediaUi.tool(group, t.icon, t.tooltip, () -> select(t)));
-        Button compare = Ui.button("Compare", "fth-eye", null, "flat");
-        compare.setTooltip(Ui.tooltip("Hold to see the original"));
-        compare.setOnMousePressed(e -> compare(true));
-        compare.setOnMouseReleased(e -> compare(false));
+        Button compare = MediaUi.compare(this::compare);
         Button cancel = Ui.button("Cancel", null, this::cancel, "flat");
         Button copy = Ui.button("Save as …", null, () -> command("saveAs"));
-        Button adjustButton = Ui.button("Adjust", "fth-sliders", () -> panel(adjustNode), "flat");
-        for (Button b : new Button[]{compare, cancel, save, copy, adjustButton}) b.setFocusTraversable(false);
+        Button adjustButton = MediaUi.button("Adjust", "fth-sliders", "Looks, light and colors (C)", () -> command("adjust"));
+        for (Button b : new Button[]{cancel, save, copy}) b.setFocusTraversable(false);
 
         FlowPane bar = new FlowPane(4, 4);
         bar.getStyleClass().addAll("viewer-bar", "media-bar");
@@ -210,6 +228,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
                 Ui.menuItem("Rotate left", "fth-rotate-ccw", () -> add(Step.reshape(img -> ImageOps.rotate(img, -1)))),
                 Ui.menuItem("Flip horizontally", "fth-code", () -> add(Step.reshape(img -> ImageOps.flip(img, true)))),
                 Ui.menuItem("Flip vertically", "fth-chevrons-down", () -> add(Step.reshape(img -> ImageOps.flip(img, false)))),
+                Ui.menuItem("Invert the colors", "fth-refresh-ccw", () -> add(Step.paint(ImageOps::invert))),
                 Ui.menuItem("Resize …", "fth-minimize-2", () -> panel(resizeNode)),
                 Ui.menuItem("Add a border in the chosen color", "fth-layout", this::addBorder));
         return menu;
@@ -267,6 +286,28 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         changed();
     }
 
+    private void straighten(double angle) {
+        degrees.setText(String.format(java.util.Locale.ROOT, "%.1f°", angle));
+        if (straightened == null && angle == 0) return;
+        Step before = straightened;
+        Step now = Step.reshape(img -> ImageOps.straighten(img, angle));
+        straightened = now;
+        if (before == null) {
+            add(now);
+        } else {
+            edit.amend(before, now);
+            crop = null;
+            changed();
+        }
+    }
+
+    /** Kam etwas anderes dazu oder ging es zurueck, faengt der Regler wieder bei 0 an. */
+    private void followStraighten() {
+        if (straightened == null || edit.isLatest(straightened)) return;
+        straightened = null;
+        straighten.setValue(0);
+    }
+
     /** Die Schritte sind anders: Knoepfe nachziehen und das Bild neu berechnen. */
     private void changed() {
         modified.set(edit.modified());
@@ -274,11 +315,12 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         redo.setDisable(!edit.canRedo());
         save.setDisable(!modified.get());
         if (selected != null && !edit.steps().contains(selected)) selected = null;
-        adjust.follow();
+        style.follow();
+        followStraighten();
         render();
     }
 
-    private record Picture(BufferedImage pixels, Image image) {}
+    private record Picture(BufferedImage pixels, Image image, int[][] histogram) {}
 
     /** Hoechstens eine Berechnung gleichzeitig; kommt waehrenddessen etwas dazu, folgt danach genau eine mit dem neuesten Stand. */
     private void render() {
@@ -289,10 +331,11 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         rendering = true;
         Async.run(() -> {
             BufferedImage pixels = edit.render();
-            return new Picture(pixels, SwingFXUtils.toFXImage(pixels, null));
+            return new Picture(pixels, SwingFXUtils.toFXImage(pixels, null), Develop.histogram(pixels));
         }, p -> {
             rendering = false;
             shown = p.pixels();
+            style.histogram(p.histogram());
             resize.follow(shown.getWidth(), shown.getHeight());
             if (!comparing) stage.replace(p.image());
             if (getRight() == saveNode) saveAs.measure();
@@ -540,6 +583,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             }
             case "save" -> save();
             case "saveAs" -> panel(saveNode);
+            case "adjust" -> panel(styleNode);
             default -> { } // Befehle fuer Video und Audio
         }
     }

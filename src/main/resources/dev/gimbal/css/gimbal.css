@@ -313,6 +313,12 @@
 .media-separator .line { -fx-border-color: transparent transparent transparent -gimbal-border; }
 .media-color { -fx-color-label-visible: false; -fx-background-color: transparent; -fx-padding: 0; }
 .media-panel { -fx-background-color: -gimbal-surface; -fx-padding: 14; }
+.video-preview { -fx-background-color: -gimbal-bg; }
+.media-section { -fx-alignment: center-left; -fx-padding: 4 0 4 0; -fx-text-fill: -gimbal-text; -fx-border-color: -gimbal-border transparent transparent transparent; }
+.look-card { -fx-min-width: 77; -fx-max-width: 77; -fx-pref-width: 77; -fx-min-height: 74; -fx-padding: 2 2 4 2; -fx-font-size: 11px; -fx-graphic-text-gap: 3; -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 1.5; -fx-border-radius: 4; -fx-text-fill: -gimbal-muted; }
+.look-card:hover { -fx-border-color: -gimbal-border; -fx-text-fill: -gimbal-text; }
+.look-card.active { -fx-border-color: -gimbal-accent; -fx-text-fill: -gimbal-text; }
+.hue-slider .track { -fx-background-color: linear-gradient(to right, #ff3b3b 0%, #ffdf3b 17%, #3bff4e 33%, #3bf4ff 50%, #3b57ff 67%, #ff3bf0 83%, #ff3b3b 100%); }
 .media-panel-scroll { -fx-background-color: -gimbal-surface; -fx-border-color: transparent transparent transparent -gimbal-border; }
 .text-field:error { -fx-border-color: -gimbal-danger; }
 

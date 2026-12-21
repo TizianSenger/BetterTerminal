@@ -27,7 +27,7 @@ public final class Images {
     public static Image read(Path f) throws IOException {
         String name = f.toString().toLowerCase(Locale.ROOT);
         if (name.endsWith(".svg")) return Svg.render(f);
-        if (name.endsWith(".webp")) {
+        if (name.endsWith(".webp") || name.endsWith(".tif") || name.endsWith(".tiff")) {
             BufferedImage b = ImageIO.read(f.toFile());
             if (b == null) throw new IOException("Unknown image format");
             return SwingFXUtils.toFXImage(b, null);

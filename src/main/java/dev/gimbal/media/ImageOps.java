@@ -16,6 +16,7 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * Bildbearbeitung ohne Oberflaeche: jede Funktion nimmt ein Bild und gibt ein neues zurueck, das alte bleibt
@@ -99,6 +100,28 @@ public final class ImageOps {
         return out;
     }
 
+    /** Dreht um wenige Grad, etwa fuer einen schiefen Horizont, und schneidet die leeren Ecken weg. Das Seitenverhaeltnis bleibt. */
+    public static BufferedImage straighten(BufferedImage src, double degrees) {
+        if (degrees == 0) return copy(src);
+        double a = Math.toRadians(degrees);
+        double w = src.getWidth();
+        double h = src.getHeight();
+        double sin = Math.abs(Math.sin(a));
+        double cos = Math.cos(a);
+        double fit = Math.min(w / (w * cos + h * sin), h / (h * cos + w * sin));
+        int ow = Math.max(1, (int) (w * fit));
+        int oh = Math.max(1, (int) (h * fit));
+        BufferedImage out = new BufferedImage(ow, oh, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.translate(ow / 2.0, oh / 2.0);
+        g.rotate(a);
+        g.translate(-w / 2, -h / 2);
+        g.drawImage(src, 0, 0, null);
+        g.dispose();
+        return out;
+    }
+
     /** Verkleinert in Halbschritten, damit es nicht krisselt; vergroessert bikubisch. */
     public static BufferedImage resize(BufferedImage src, int width, int height) {
         int w = Math.max(1, width);
@@ -159,110 +182,13 @@ public final class ImageOps {
 
     // ---------------------------------------------------------------- Farben
 
-    /**
-     * Werte von -1 bis 1, 0 = unveraendert; exposure in Blendenstufen von -2 bis 2.
-     *
-     * @param temperature negativ kuehler (blauer), positiv waermer (gelber)
-     */
-    public record Adjust(double brightness, double contrast, double saturation, double exposure, double temperature) {
-        public static final Adjust NONE = new Adjust(0, 0, 0, 0, 0);
-
-        public boolean none() {
-            return equals(NONE);
-        }
-    }
-
-    public static BufferedImage adjust(BufferedImage src, Adjust a) {
-        if (a.none()) return copy(src);
-        // Helligkeit, Belichtung und Kontrast je Kanal vorab als Tabelle, das ist bei grossen Fotos viel schneller
-        double gain = Math.pow(2, a.exposure());
-        double contrast = a.contrast() >= 0 ? 1 + a.contrast() * 2 : 1 + a.contrast();
-        int[] lut = new int[256];
-        for (int i = 0; i < 256; i++) {
-            double v = i / 255.0 * gain;
-            v += a.brightness() * 0.5;
-            v = (v - 0.5) * contrast + 0.5;
-            lut[i] = clamp((int) Math.round(v * 255));
-        }
-        double warm = a.temperature() * 30;
-        double sat = 1 + a.saturation();
+    public static BufferedImage invert(BufferedImage src) {
         int w = src.getWidth();
         int h = src.getHeight();
         int[] px = argb(src).getRGB(0, 0, w, h, null, 0, w);
-        for (int i = 0; i < px.length; i++) {
-            int p = px[i];
-            int r = lut[p >> 16 & 0xFF];
-            int g = lut[p >> 8 & 0xFF];
-            int b = lut[p & 0xFF];
-            if (sat != 1) {
-                double grey = 0.299 * r + 0.587 * g + 0.114 * b;
-                r = clamp((int) Math.round(grey + (r - grey) * sat));
-                g = clamp((int) Math.round(grey + (g - grey) * sat));
-                b = clamp((int) Math.round(grey + (b - grey) * sat));
-            }
-            if (warm != 0) {
-                r = clamp((int) Math.round(r + warm));
-                b = clamp((int) Math.round(b - warm));
-            }
-            px[i] = p & 0xFF000000 | r << 16 | g << 8 | b;
-        }
+        for (int i = 0; i < px.length; i++) px[i] ^= 0xFFFFFF;
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         out.setRGB(0, 0, w, h, px, 0, w);
-        return out;
-    }
-
-    public enum Look { GRAYSCALE, SEPIA, INVERT }
-
-    public static BufferedImage look(BufferedImage src, Look look) {
-        int w = src.getWidth();
-        int h = src.getHeight();
-        int[] px = argb(src).getRGB(0, 0, w, h, null, 0, w);
-        for (int i = 0; i < px.length; i++) {
-            int p = px[i];
-            int r = p >> 16 & 0xFF;
-            int g = p >> 8 & 0xFF;
-            int b = p & 0xFF;
-            switch (look) {
-                case GRAYSCALE -> r = g = b = (int) Math.round(0.299 * r + 0.587 * g + 0.114 * b);
-                case SEPIA -> {
-                    int nr = clamp((int) (0.393 * r + 0.769 * g + 0.189 * b));
-                    int ng = clamp((int) (0.349 * r + 0.686 * g + 0.168 * b));
-                    int nb = clamp((int) (0.272 * r + 0.534 * g + 0.131 * b));
-                    r = nr;
-                    g = ng;
-                    b = nb;
-                }
-                case INVERT -> {
-                    r = 255 - r;
-                    g = 255 - g;
-                    b = 255 - b;
-                }
-            }
-            px[i] = p & 0xFF000000 | r << 16 | g << 8 | b;
-        }
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        out.setRGB(0, 0, w, h, px, 0, w);
-        return out;
-    }
-
-    /** Schaerfen (Unscharf maskieren). @param amount 0 bis 2 */
-    public static BufferedImage sharpen(BufferedImage src, double amount) {
-        if (amount <= 0) return copy(src);
-        BufferedImage soft = blurAll(src, 1);
-        int w = src.getWidth();
-        int h = src.getHeight();
-        int[] a = argb(src).getRGB(0, 0, w, h, null, 0, w);
-        int[] b = soft.getRGB(0, 0, w, h, null, 0, w);
-        for (int i = 0; i < a.length; i++) {
-            int p = a[i];
-            int q = b[i];
-            int r = clamp((int) Math.round((p >> 16 & 0xFF) + amount * ((p >> 16 & 0xFF) - (q >> 16 & 0xFF))));
-            int g = clamp((int) Math.round((p >> 8 & 0xFF) + amount * ((p >> 8 & 0xFF) - (q >> 8 & 0xFF))));
-            int bl = clamp((int) Math.round((p & 0xFF) + amount * ((p & 0xFF) - (q & 0xFF))));
-            a[i] = p & 0xFF000000 | r << 16 | g << 8 | bl;
-        }
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        out.setRGB(0, 0, w, h, a, 0, w);
         return out;
     }
 
@@ -338,29 +264,29 @@ public final class ImageOps {
     private static void box(int[] in, int[] out, int w, int h, int r, boolean horizontal) {
         int lines = horizontal ? h : w;
         int length = horizontal ? w : h;
-        for (int line = 0; line < lines; line++) {
-            long sa = 0;
-            long sr = 0;
-            long sg = 0;
-            long sb = 0;
-            for (int i = -r; i <= r; i++) {
-                int p = in[index(line, Math.max(0, Math.min(length - 1, i)), w, horizontal)];
-                sa += p >>> 24;
-                sr += p >> 16 & 0xFF;
-                sg += p >> 8 & 0xFF;
-                sb += p & 0xFF;
-            }
-            int n = 2 * r + 1;
-            for (int i = 0; i < length; i++) {
-                out[index(line, i, w, horizontal)] = (int) (sa / n) << 24 | (int) (sr / n) << 16 | (int) (sg / n) << 8 | (int) (sb / n);
-                int add = in[index(line, Math.min(length - 1, i + r + 1), w, horizontal)];
-                int drop = in[index(line, Math.max(0, i - r), w, horizontal)];
-                sa += (add >>> 24) - (drop >>> 24);
-                sr += (add >> 16 & 0xFF) - (drop >> 16 & 0xFF);
-                sg += (add >> 8 & 0xFF) - (drop >> 8 & 0xFF);
-                sb += (add & 0xFF) - (drop & 0xFF);
-            }
-        }
+        IntStream.range(0, lines).parallel().forEach(line -> {
+                long sa = 0;
+                long sr = 0;
+                long sg = 0;
+                long sb = 0;
+                for (int i = -r; i <= r; i++) {
+                    int p = in[index(line, Math.max(0, Math.min(length - 1, i)), w, horizontal)];
+                    sa += p >>> 24;
+                    sr += p >> 16 & 0xFF;
+                    sg += p >> 8 & 0xFF;
+                    sb += p & 0xFF;
+                }
+                int n = 2 * r + 1;
+                for (int i = 0; i < length; i++) {
+                    out[index(line, i, w, horizontal)] = (int) (sa / n) << 24 | (int) (sr / n) << 16 | (int) (sg / n) << 8 | (int) (sb / n);
+                    int add = in[index(line, Math.min(length - 1, i + r + 1), w, horizontal)];
+                    int drop = in[index(line, Math.max(0, i - r), w, horizontal)];
+                    sa += (add >>> 24) - (drop >>> 24);
+                    sr += (add >> 16 & 0xFF) - (drop >> 16 & 0xFF);
+                    sg += (add >> 8 & 0xFF) - (drop >> 8 & 0xFF);
+                    sb += (add & 0xFF) - (drop & 0xFF);
+                }
+        });
     }
 
     private static int index(int line, int i, int w, boolean horizontal) {
@@ -501,10 +427,6 @@ public final class ImageOps {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-    }
-
-    private static int clamp(int v) {
-        return v < 0 ? 0 : Math.min(255, v);
     }
 
     /** Farbe an einer Stelle als "#RRGGBB". */

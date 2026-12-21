@@ -15,6 +15,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.DoubleConsumer;
 import java.util.stream.Stream;
 
 /** Ton- und Videodateien lesen, schreiben und ersetzen. Alles hier blockiert, ausser {@link #discard}. */
@@ -55,6 +57,22 @@ public final class MediaFiles {
         }
     }
 
+    /** Fuehrt einen Aufruf aus; die Dateien, die er braucht, liegen so lange in einem eigenen Ordner. */
+    static void run(VideoPlan plan, Ffmpeg.Job job, DoubleConsumer progress) throws IOException {
+        if (plan.files().isEmpty()) {
+            Ffmpeg.run(plan.arguments(), job, progress);
+            return;
+        }
+        Path folder = Files.createTempDirectory("gimbal-video-");
+        try {
+            for (var file : plan.files().entrySet()) Files.write(folder.resolve(file.getKey()), file.getValue().bytes());
+            Ffmpeg.run(plan.arguments(), folder, job, progress);
+        } finally {
+            for (String name : plan.files().keySet()) Files.deleteIfExists(folder.resolve(name));
+            Files.deleteIfExists(folder);
+        }
+    }
+
     // ---------------------------------------------------------------- Vorschau
 
     /** Eine Fassung, die JavaFX abspielen kann. Wer sie holt, raeumt sie mit {@link #discard} weg. */
@@ -62,7 +80,7 @@ public final class MediaFiles {
         Ffmpeg.Info info = Ffmpeg.probe(file);
         Path temp = temp(folder, info.video() ? ".mp4" : ".wav");
         try {
-            Ffmpeg.run(VideoEdit.preview(info, file, temp), new Ffmpeg.Job(), s -> { });
+            Ffmpeg.run(VideoPlan.preview(info, file, temp).arguments(), new Ffmpeg.Job(), s -> { });
             return temp;
         } catch (IOException | RuntimeException e) {
             Files.deleteIfExists(temp);
@@ -117,9 +135,28 @@ public final class MediaFiles {
         }
     }
 
+    /** Rechnet Klang und Tempo in eine Aufnahme ein. @param file aus dieser Datei stammt sie */
+    static Sound effects(Path file, Sound sound, AudioEdit.State state, long frames, Path folder) throws IOException {
+        if (state.effects().none() && Double.compare(state.speed(), 1) == 0) return sound;
+        int rate = Math.round(sound.rate());
+        List<String> filters = new ArrayList<>(List.of("aresample=" + rate));
+        filters.addAll(state.effects().filters(rate));
+        filters.add(String.format(Locale.ROOT, "atempo=%.4f", state.speed()));
+        filters.add("apad"); // auf den Wert genau so lang, sonst passten die Schnitte nicht mehr
+        filters.add("atrim=end_sample=" + frames);
+        Path temp = temp(folder, ".wav");
+        try {
+            Ffmpeg.run(List.of("-i", file.toString(), "-map", "0:a:0", "-af", String.join(",", filters), "-ar", String.valueOf(rate), "-ac", String.valueOf(sound.channels()),
+                    "-c:a", sound.format().getSampleSizeInBits() > 16 ? "pcm_s24le" : "pcm_s16le", "-f", "wav", temp.toString()), new Ffmpeg.Job(), s -> { });
+            return Sound.read(temp);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
     /** Welche Endungen {@link #writeSound} schreiben kann; ohne FFmpeg nur WAV. */
     static List<String> writable() {
-        return Ffmpeg.available() ? List.of("wav", "mp3", "m4a", "ogg", "flac") : List.of("wav");
+        return Ffmpeg.available() ? MediaFormat.forSound().stream().map(f -> f.extension).toList() : List.of("wav");
     }
 
     /** @param original Titel und Interpret kommen von hier; null = keine */
@@ -138,12 +175,9 @@ public final class MediaFiles {
             List<String> a = new ArrayList<>(List.of("-i", wav.toString()));
             if (original != null) a.addAll(List.of("-i", original.toString(), "-map_metadata", "1"));
             a.addAll(List.of("-map", "0:a"));
-            a.addAll(switch (extension) {
-                case "mp3" -> List.of("-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3");
-                case "m4a" -> List.of("-c:a", "aac", "-b:a", "192k", "-f", "ipod");
-                case "ogg" -> List.of("-c:a", "libvorbis", "-q:a", "6", "-f", "ogg");
-                default -> List.of("-c:a", "flac", "-f", "flac");
-            });
+            MediaFormat format = MediaFormat.of(extension);
+            a.addAll(format.soundCodec());
+            a.addAll(format.container());
             a.add(done.toString());
             Ffmpeg.run(a, new Ffmpeg.Job(), s -> { });
             replace(target, done);

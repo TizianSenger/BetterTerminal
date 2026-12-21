@@ -21,6 +21,11 @@ public final class Films {
         return target;
     }
 
+    /** 60 s, so schwer zu kodieren, dass man es abbrechen kann. */
+    public static void longFilm(Path target) throws IOException {
+        run(List.of("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=25:d=60", "-c:v", "libopenh264", "-b:v", "3M", target.toString()));
+    }
+
     public static Path convert(Path source, Path target) throws IOException {
         run(List.of("-i", source.toString(), target.toString()));
         return target;

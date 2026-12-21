@@ -34,6 +34,10 @@ public final class MediaCommands {
         add(app, active, "saveAs", "save as …", "fth-save", "Ctrl+Shift+S");
         add(app, active, "undo", "undo", "fth-corner-up-left", "Ctrl+Z");
         add(app, active, "redo", "redo", "fth-corner-up-right", "Ctrl+Y");
+        add(app, active, "adjust", "looks and colors", "fth-sliders", "C");
+        add(app, active, "text", "text in the video", "fth-type", "T");
+        add(app, active, "sound", "sound and effects", "fth-music", "M");
+        add(app, active, "preview", "calculate a preview", "fth-film", "P");
         add(app, active, "apply", "apply crop", "fth-check", "Enter");
         add(app, active, "cancel", "leave the tool", "fth-x", "Esc");
         add(app, active, "delete", "delete the selection", "fth-trash-2", "Delete");

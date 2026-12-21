@@ -49,6 +49,12 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
     private final AudioPlayer player;
     private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper();
     private boolean measuring;
+    /** Klang oder Tempo werden gerade gerechnet; so lange laesst sich nichts anderes aendern. */
+    private boolean calculating;
+    private final SoundPanel sound = new SoundPanel(() -> edit().now().effects(), next -> go(edit().now().with(next)));
+    private final Slider speed = new Slider(0.5, 2, 1);
+    private final Node soundNode;
+    private boolean showing;
     private final AnimationTimer follow = new AnimationTimer() {
         @Override
         public void handle(long now) {
@@ -118,15 +124,17 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         getStyleClass().addAll("viewer", "audio-editor");
         setCenter(wave);
         setBottom(bar());
-        volume.valueProperty().addListener((o, a, v) -> {
-            decibels.setText(db(v.doubleValue()));
-            if (!volume.isValueChanging()) setVolume(v.doubleValue());
-        });
-        volume.valueChangingProperty().addListener((o, a, changing) -> {
-            if (!changing) setVolume(volume.getValue()); // einmal ziehen ist einmal rueckgaengig
-        });
+        volume.valueProperty().addListener((o, a, v) -> decibels.setText(db(v.doubleValue())));
+        MediaUi.onSettled(volume, this::setVolume);
+        MediaUi.onSettled(speed, this::setSpeed);
+        soundNode = sound.node(MediaUi.section("Tempo", true, MediaUi.slider("Speed", speed, 1, v -> String.format(Locale.ROOT, "%.2f×", v))));
         refresh();
         moved();
+    }
+
+    /** Fuer Felder, deren Aktionen schon vor dem Konstruktor feststehen. */
+    private AudioEdit edit() {
+        return edit;
     }
 
     private Node bar() {
@@ -142,6 +150,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
                 MediaUi.separator(), Ui.icon("fth-volume-2"), volume, decibels,
                 MediaUi.button("Normalize", "fth-bar-chart-2", "Bring the recording to a usual loudness", this::normalize),
                 MediaUi.button("Shorten pauses", "fth-minimize-2", "Cut long silence down to " + PAUSE_SECONDS + " seconds", this::shortenPauses),
+                MediaUi.button("Sound", "fth-sliders", "Clean up the sound, equalizer, effects, speed (M)", () -> command("sound")),
                 MediaUi.separator(), undo, redo, MediaUi.separator(),
                 MediaUi.button("Cancel", null, "Stop editing", this::cancel), save,
                 MediaUi.button("Save as …", null, "Save a copy (Ctrl+Shift+S)", this::chooseName));
@@ -167,11 +176,11 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
     }
 
     private double seconds(long frames) {
-        return frames / (double) edit.sound.rate();
+        return frames / (double) edit.heard().rate();
     }
 
     private long frames(double seconds) {
-        return Math.round(seconds * edit.sound.rate());
+        return Math.round(seconds * edit.heard().rate());
     }
 
     static String clock(double seconds) {
@@ -196,7 +205,11 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         undo.setDisable(!edit.history.canUndo());
         redo.setDisable(!edit.history.canRedo());
         parts.setDisable(edit.splitPositions().isEmpty());
+        showing = true;
         volume.setValue(edit.now().decibels());
+        speed.setValue(edit.now().speed());
+        showing = false;
+        sound.follow();
     }
 
     /** Fuehrt eine Aenderung aus und zeigt das Ergebnis; das Abspielen haelt dabei an. */
@@ -207,6 +220,51 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         refresh();
         wave.changed(before != edit.length());
         moved();
+    }
+
+    /** Ein neuer Stand mit anderem Klang oder Tempo. */
+    private void go(State next) {
+        if (!next.equals(edit.now())) go(next, () -> edit.history.push(next));
+    }
+
+    /** Wechselt zu einem Stand; passt die gerechnete Aufnahme nicht dazu, entsteht im Hintergrund erst eine neue. */
+    private void go(State next, Runnable work) {
+        if (calculating) return;
+        if (edit.fits(next)) {
+            change(work);
+            return;
+        }
+        if (!Ffmpeg.available()) {
+            refresh();
+            app.workspace().toast(Ffmpeg.MISSING, Tone.INFO);
+            return;
+        }
+        pause();
+        calculating = true;
+        setDisable(true);
+        Activity.Task task = app.activity.start("Calculating the sound …");
+        Async.run(() -> MediaFiles.effects(file, edit.sound, next, edit.frames(next.speed()), app.dirs.root().resolve("preview")), made -> {
+            task.done("The sound is ready");
+            calculated();
+            edit.hear(made, next);
+            change(work);
+        }, t -> {
+            task.failed("Couldn't change the sound");
+            calculated();
+            refresh();
+            app.workspace().toast("Couldn't change the sound: " + Texts.message(t), Tone.ERROR);
+        });
+    }
+
+    private void calculated() {
+        calculating = false;
+        setDisable(false);
+        focus();
+    }
+
+    private void setSpeed(double factor) {
+        double rounded = Math.round(factor * 20) / 20.0;
+        if (!showing && Double.compare(rounded, edit.now().speed()) != 0) go(edit.now().faster(rounded, edit.frames(rounded)));
     }
 
     // ---------------------------------------------------------------- Abspielen
@@ -237,7 +295,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         long start = selected ? wave.selectionFrom() : 0;
         long end = selected ? wave.selectionTo() : edit.length();
         long from = wave.cursor() < start || wave.cursor() >= end ? start : wave.cursor();
-        player.play(edit.take(), edit.sound.format(), from, end);
+        player.play(edit.take(), edit.heard().format(), from, end);
         showPlaying(true);
         follow.start();
     }
@@ -254,6 +312,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
 
     @Override
     public void command(String command) {
+        if (calculating) return;
         switch (command) {
             case "play" -> {
                 if (player.playing()) pause();
@@ -267,8 +326,12 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
             case "cancel" -> wave.select(0, 0);
             case "delete" -> deleteSelection();
             case "split" -> change(() -> edit.split(wave.cursor()));
-            case "undo" -> change(edit.history::undo);
-            case "redo" -> change(edit.history::redo);
+            case "undo" -> go(edit.history.before(), edit.history::undo);
+            case "redo" -> go(edit.history.after(), edit.history::redo);
+            case "sound" -> {
+                setRight(getRight() == null ? soundNode : null);
+                focus();
+            }
             case "save" -> save();
             case "saveAs" -> chooseName();
             default -> { } // Befehle fuer Bilder
@@ -306,12 +369,12 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
 
     private void setVolume(double db) {
         double rounded = Math.round(db * 10) / 10.0;
-        if (Double.compare(rounded, edit.now().decibels()) != 0) change(() -> edit.volume(rounded));
+        if (!showing && Double.compare(rounded, edit.now().decibels()) != 0) change(() -> edit.volume(rounded));
     }
 
     private void normalize() {
         State state = edit.now();
-        measure("Measuring the loudness", () -> AudioEdit.normalizing(edit.sound, state), db -> {
+        measure("Measuring the loudness", () -> AudioEdit.normalizing(edit.heard(), state), db -> {
             if (db.isNaN()) app.workspace().toast("There is nothing to hear in this recording.", Tone.INFO);
             else setVolume(Math.max(-MAX_VOLUME, Math.min(MAX_VOLUME, db)));
         });
@@ -319,7 +382,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
 
     private void shortenPauses() {
         State state = edit.now();
-        measure("Looking for pauses", () -> AudioEdit.shortenPauses(edit.sound, state, PAUSE_SECONDS), cuts -> {
+        measure("Looking for pauses", () -> AudioEdit.shortenPauses(edit.heard(), state, PAUSE_SECONDS), cuts -> {
             long saved = state.cuts().length() - cuts.length();
             if (saved > 0) change(() -> edit.history.push(state.with(cuts)));
             app.workspace().toast(saved > 0 ? "Shortened by " + clock(seconds(saved)) + "." : "No long pauses found.", Tone.INFO);
@@ -382,7 +445,8 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
     /** Schreibt die Datei; danach zeigt der Betrachter sie. */
     public void write(Path target) {
         State state = edit.now();
-        saving(Texts.name(target), () -> MediaFiles.writeSound(edit.sound, state, target, file), () -> {
+        Sound heard = edit.heard(); // waehrend des Schreibens kann schon etwas anderes gelten
+        saving(Texts.name(target), () -> MediaFiles.writeSound(heard, state, target, file), () -> {
             edit.history.saved(state);
             refresh();
             if (modified.get()) return; // inzwischen weitergearbeitet
@@ -395,13 +459,14 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
     /** Aus "rede.wav" werden rede-1.wav, rede-2.wav und so weiter. */
     private void saveParts() {
         List<State> all = edit.parts();
+        Sound heard = edit.heard();
         String extension = overwritable() ? FileTypes.extension(file) : "wav";
         List<Path> targets = new ArrayList<>();
         for (int i = 1; i <= all.size(); i++) targets.add(file.resolveSibling(ImageFiles.baseName(file) + "-" + i + "." + extension));
         int there = (int) targets.stream().filter(Files::exists).count();
         if (there > 0 && !app.workspace().confirm("Save parts", "Overwrite " + Texts.count(there, "existing file", "existing files") + "?", "Overwrite")) return;
         saving(all.size() + " parts", () -> {
-            for (int i = 0; i < all.size(); i++) MediaFiles.writeSound(edit.sound, all.get(i), targets.get(i), file);
+            for (int i = 0; i < all.size(); i++) MediaFiles.writeSound(heard, all.get(i), targets.get(i), file);
         }, () -> { });
     }
 
@@ -442,7 +507,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
             return false;
         }
         try {
-            MediaFiles.writeSound(edit.sound, edit.now(), file, file);
+            MediaFiles.writeSound(edit.heard(), edit.now(), file, file);
             edit.history.saved(edit.now());
             return true;
         } catch (IOException | RuntimeException e) {

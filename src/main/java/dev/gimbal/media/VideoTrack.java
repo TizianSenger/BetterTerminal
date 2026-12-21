@@ -56,7 +56,7 @@ final class VideoTrack implements WaveView.Model {
     private Image loadPictures(Path file) throws IOException {
         Path png = MediaFiles.temp(folder, ".png");
         try {
-            Ffmpeg.run(VideoEdit.strip(edit.info, PICTURES, PICTURE_HEIGHT, file, png), new Ffmpeg.Job(), s -> { });
+            Ffmpeg.run(VideoPlan.strip(edit.info, PICTURES, PICTURE_HEIGHT, file, png).arguments(), new Ffmpeg.Job(), s -> { });
             try (var in = Files.newInputStream(png)) {
                 return new Image(in);
             }
@@ -91,8 +91,8 @@ final class VideoTrack implements WaveView.Model {
         CutList cuts = edit.now().cuts();
         double perMilli = sound.sound.rate() / 1000.0;
         Take take = sound.take();
-        boolean muted = edit.now().muted();
-        double gain = muted ? 0 : Math.pow(10, edit.now().decibels() / 20);
+        boolean muted = edit.now().audio().muted();
+        double gain = muted ? 0 : Math.pow(10, edit.now().audio().decibels() / 20);
         return (from, length, width) -> {
             float[] out = new float[width];
             for (int x = 0; x < width; x++) {

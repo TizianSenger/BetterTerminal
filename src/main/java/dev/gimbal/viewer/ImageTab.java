@@ -6,14 +6,16 @@ import dev.gimbal.core.Async;
 import dev.gimbal.core.FileStamp;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
+import dev.gimbal.media.ConvertDialog;
+import dev.gimbal.media.Ffmpeg;
 import dev.gimbal.media.ImageEditor;
 import dev.gimbal.media.ImageOps;
+import dev.gimbal.media.Pictures;
 import dev.gimbal.ui.ImageStage;
 import dev.gimbal.ui.MediaCommands;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.control.Button;
 import dev.gimbal.files.FileTypes;
-import dev.gimbal.ui.Images;
 import dev.gimbal.ui.FileTab;
 import dev.gimbal.ui.Ui;
 import javafx.geometry.Pos;
@@ -61,6 +63,7 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
                 Ui.iconButton("fth-maximize", "Fit (0)", stage::fitToWindow),
                 Ui.button("1:1", null, stage::actualSize, "flat"),
                 Ui.iconButton("fth-rotate-cw", "Rotate (R)", this::rotate),
+                Ui.button("Convert", "fth-repeat", () -> ConvertDialog.open(app, List.of(file())), "flat"),
                 Ui.button("Edit", "fth-edit-2", this::edit, "flat"));
         // SVG ist Text: Wer es aendern will, braucht den Editor
         editAsText = Ui.button("Edit as text", "fth-code", this::editAsText, "flat");
@@ -98,7 +101,7 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         boolean svg = "svg".equals(FileTypes.extension(f));
         editAsText.setVisible(svg);
         editAsText.setManaged(svg);
-        Async.run(() -> new Loaded(Images.read(f), FileStamp.of(f)), loaded -> {
+        Async.run(() -> new Loaded(Pictures.read(f), FileStamp.of(f)), loaded -> {
             if (!f.equals(file())) return;
             stamp = loaded.stamp();
             stage.show(loaded.image());
@@ -106,7 +109,7 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         }, t -> {
             if (!f.equals(file())) return; // ein spaeteres Bild ist schon unterwegs
             stage.replace(null);
-            info.setText("Can't read image: " + f.getFileName());
+            info.setText("Can't read image: " + f.getFileName() + (FileTypes.needsImageConversion(f) && !Ffmpeg.available() ? ". " + Ffmpeg.MISSING : ""));
         });
     }
 
@@ -119,7 +122,7 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         Path f = file();
         Async.run(() -> {
             FileStamp now = FileStamp.changed(f, known);
-            return now == null ? null : new Loaded(Images.read(f), now);
+            return now == null ? null : new Loaded(Pictures.read(f), now);
         }, loaded -> {
             checking = false;
             if (loaded == null || editing() || !f.equals(file()) || stamp != known) return;
@@ -161,7 +164,7 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         opening = true;
         // Frisch von der Platte statt aus der Anzeige: Die kann aelter sein
         Async.run(() -> {
-            Image image = Images.read(f);
+            Image image = Pictures.read(f);
             return new Original(image, ImageOps.argb(SwingFXUtils.fromFXImage(image, null)));
         }, original -> {
             opening = false;

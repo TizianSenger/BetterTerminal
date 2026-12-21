@@ -38,6 +38,16 @@ final class History<T> {
         return current < states.size() - 1;
     }
 
+    /** Der Stand, zu dem {@link #undo} fuehrt. */
+    synchronized T before() {
+        return states.get(Math.max(0, current - 1));
+    }
+
+    /** Der Stand, zu dem {@link #redo} fuehrt. */
+    synchronized T after() {
+        return states.get(Math.min(states.size() - 1, current + 1));
+    }
+
     synchronized void undo() {
         if (canUndo()) current--;
     }

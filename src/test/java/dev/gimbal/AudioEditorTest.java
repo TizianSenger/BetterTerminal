@@ -190,6 +190,47 @@ class AudioEditorTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIf("dev.gimbal.media.Films#available")
+    void changesSoundAndSpeed() throws Exception {
+        drag(0.5, 0.75);
+        press(KeyCode.DELETE);
+        assertShows("/ 0:03.0");
+        command("sound");
+        layout();
+        Fx.run(() -> slider("Bass").setValue(0.5));
+        settle();
+        Fx.run(() -> assertEquals(0.5, slider("Bass").getValue()));
+        Fx.run(() -> slider("Speed").setValue(2));
+        settle();
+        assertShows("/ 0:01.5");
+        command("undo");
+        settle();
+        assertShows("/ 0:03.0");
+        Fx.run(() -> assertEquals(1, slider("Speed").getValue()));
+        command("redo");
+        settle();
+        answer(() -> test.app.commands.run("media.save"), "Overwrite");
+        Fx.await("gespeichert", 10, () -> test.active() instanceof MediaTab t && !t.editing());
+        assertEquals(1.5, seconds(file), 0.01);
+    }
+
+    private static void layout() throws Exception {
+        Fx.run(() -> {
+            test.window.applyCss();
+            test.window.layout();
+        });
+    }
+
+    private static void settle() throws Exception {
+        Fx.await("gerechnet", 15, () -> !test.active().content().lookup(".audio-editor").isDisabled());
+    }
+
+    private static Slider slider(String name) {
+        return test.active().content().lookupAll(".slider").stream().map(Slider.class::cast)
+                .filter(s -> name.equals(s.getAccessibleText())).findFirst().orElseThrow(() -> new AssertionError("kein Regler " + name));
+    }
+
+    @Test
     void savesParts() throws Exception {
         drag(0.25, 0.25);
         press(KeyCode.S);

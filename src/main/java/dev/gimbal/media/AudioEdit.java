@@ -35,28 +35,53 @@ final class AudioEdit {
         }
     }
 
-    /** @param splits Stellen in der Quelle, an denen die Aufnahme in Dateien geteilt wird */
-    record State(CutList cuts, double decibels, List<Fade> fades, List<Long> splits) {
+    /**
+     * Alle Stellen zaehlen in der Aufnahme mit Klang und Tempo, also in der, die man hoert.
+     *
+     * @param splits Stellen, an denen die Aufnahme in Dateien geteilt wird
+     */
+    record State(CutList cuts, double decibels, List<Fade> fades, List<Long> splits, SoundEffects effects, double speed) {
         State {
             fades = List.copyOf(fades);
             splits = splits.stream().sorted().distinct().toList();
         }
 
         State with(CutList now) {
-            return new State(now, decibels, fades, splits);
+            return new State(now, decibels, fades, splits, effects, speed);
         }
 
         State louder(double db) {
-            return new State(cuts, db, fades, splits);
+            return new State(cuts, db, fades, splits, effects, speed);
+        }
+
+        State with(SoundEffects next) {
+            return new State(cuts, decibels, fades, splits, next, speed);
+        }
+
+        /** Anderes Tempo: Alle Stellen ruecken zusammen oder auseinander. @param frames so lang ist die Aufnahme dann */
+        State faster(double factor, long frames) {
+            double f = speed / factor;
+            CutList moved = new CutList(cuts.pieces().stream().map(p -> new Piece(at(p.from(), f, frames), at(p.to(), f, frames))).toList());
+            return new State(moved, decibels, fades.stream().map(x -> new Fade(at(x.from(), f, frames), at(x.to(), f, frames), x.in())).toList(),
+                    splits.stream().map(s -> at(s, f, frames)).toList(), effects, factor);
+        }
+
+        private static long at(long frame, double factor, long frames) {
+            return Math.min(frames, Math.round(frame * factor));
         }
     }
 
+    /** Wie in der Datei. */
     final Sound sound;
+    /** Mit Klang und Tempo, passend zu {@link #heardAs}. */
+    private Sound heard;
+    private State heardAs;
     final History<State> history;
 
     AudioEdit(Sound sound) {
         this.sound = sound;
-        history = new History<>(new State(CutList.whole(sound.frames()), 0, List.of(), List.of()));
+        history = new History<>(new State(CutList.whole(sound.frames()), 0, List.of(), List.of(), SoundEffects.NONE, 1));
+        heard = sound;
     }
 
     State now() {
@@ -68,7 +93,29 @@ final class AudioEdit {
     }
 
     Take take() {
-        return new Take(sound, now());
+        return new Take(heard, now());
+    }
+
+    /** Die Aufnahme mit Klang und Tempo des jetzigen Stands. */
+    Sound heard() {
+        return heard;
+    }
+
+    /** True, wenn {@link #heard} auch zu diesem Stand passt; sonst muss erst gerechnet werden. */
+    boolean fits(State s) {
+        boolean plain = heardAs == null;
+        return s.effects().equals(plain ? SoundEffects.NONE : heardAs.effects()) && Double.compare(s.speed(), plain ? 1 : heardAs.speed()) == 0;
+    }
+
+    /** Ab jetzt gilt diese Fassung. Danach muss der Stand auf einen wechseln, zu dem sie passt. */
+    void hear(Sound next, State as) {
+        heard = next;
+        heardAs = as;
+    }
+
+    /** So viele Werte hat die Aufnahme in diesem Tempo. */
+    long frames(double speed) {
+        return Math.max(1, Math.round(sound.frames() / speed));
     }
 
     // ---------------------------------------------------------------- Bearbeiten; alle Stellen im Schnitt
@@ -90,7 +137,7 @@ final class AudioEdit {
         if (to <= from) return;
         List<Fade> fades = new ArrayList<>(now().fades());
         fades.add(new Fade(now().cuts().source(from), now().cuts().source(to - 1) + 1, in));
-        history.push(new State(now().cuts(), now().decibels(), fades, now().splits()));
+        history.push(new State(now().cuts(), now().decibels(), fades, now().splits(), now().effects(), now().speed()));
     }
 
     /** Setzt eine Teilung oder nimmt sie wieder weg. */
@@ -99,7 +146,7 @@ final class AudioEdit {
         long at = now().cuts().source(position);
         List<Long> splits = new ArrayList<>(now().splits());
         if (!splits.remove((Long) at)) splits.add(at);
-        history.push(new State(now().cuts(), now().decibels(), now().fades(), splits));
+        history.push(new State(now().cuts(), now().decibels(), now().fades(), splits, now().effects(), now().speed()));
     }
 
     void volume(double decibels) {

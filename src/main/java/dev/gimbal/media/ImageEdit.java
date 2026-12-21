@@ -7,6 +7,7 @@ import java.awt.geom.Line2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.UnaryOperator;
 
 /**
@@ -22,26 +23,34 @@ public final class ImageEdit {
         private final UnaryOperator<BufferedImage> work;
         private final boolean geometry;
         private final Mark mark;
+        private final Style style;
 
-        private Step(UnaryOperator<BufferedImage> work, boolean geometry, Mark mark) {
+        private Step(UnaryOperator<BufferedImage> work, boolean geometry, Mark mark, Style style) {
             this.work = work;
             this.geometry = geometry;
             this.mark = mark;
+            this.style = style;
         }
 
         /** Farben und Inhalt; jeder Bildpunkt bleibt an seinem Platz. */
         public static Step paint(UnaryOperator<BufferedImage> work) {
-            return new Step(work, false, null);
+            return new Step(work, false, null, null);
         }
 
         /** Zuschneiden, Drehen, Groesse: Danach liegen die Bildpunkte woanders. */
         public static Step reshape(UnaryOperator<BufferedImage> work) {
-            return new Step(work, true, null);
+            return new Step(work, true, null, null);
         }
 
         /** Eine Markierung; sie laesst sich danach noch verschieben und loeschen. */
         public static Step mark(Mark mark) {
-            return new Step(img -> ImageOps.draw(img, mark), false, mark);
+            return new Step(img -> ImageOps.draw(img, mark), false, mark, null);
+        }
+
+        /** Look und Farbregler; davon gibt es hoechstens einen Schritt. */
+        private static Step style(Style style) {
+            Grade grade = style.grade();
+            return new Step(img -> Develop.apply(img, grade), false, null, style);
         }
 
         public Mark mark() {
@@ -71,8 +80,35 @@ public final class ImageEdit {
 
     public synchronized void add(Step step) {
         List<Step> next = new ArrayList<>(steps());
-        next.add(step);
+        int last = next.size() - 1;
+        // Farben gelten nach dem Zuschneiden, sonst schnitte es die Vignette ab
+        if (step.geometry && last >= 0 && next.get(last).style != null) next.add(last, step);
+        else next.add(step);
         history.push(List.copyOf(next));
+    }
+
+    /** Look und Farben, wie sie jetzt gelten. */
+    Style style() {
+        return steps().stream().map(s -> s.style).filter(Objects::nonNull).findFirst().orElse(Style.NONE);
+    }
+
+    /**
+     * Setzt Look und Farben. Sie bleiben ein einziger Schritt, unter den Markierungen: Ein Pfeil behaelt seine Farbe.
+     *
+     * @param amend aendert den jetzigen Stand, statt einen neuen anzulegen; fuer Regler, an denen noch gezogen wird
+     */
+    synchronized void style(Style style, boolean amend) {
+        List<Step> next = new ArrayList<>(steps());
+        int at = 0;
+        while (at < next.size() && next.get(at).style == null) at++;
+        if (at < next.size()) {
+            next.remove(at);
+        } else {
+            while (at > 0 && next.get(at - 1).mark != null) at--;
+        }
+        next.add(at, Step.style(style));
+        if (amend) history.amend(List.copyOf(next));
+        else history.push(List.copyOf(next));
     }
 
     /** Tauscht einen Schritt aus, etwa eine verschobene Markierung. Laesst sich rueckgaengig machen. */
@@ -94,11 +130,17 @@ public final class ImageEdit {
      * egal wie viele Zwischenwerte es gab.
      */
     public synchronized void amend(Step last, Step now) {
-        List<Step> steps = steps();
-        if (steps.isEmpty() || steps.get(steps.size() - 1) != last) return;
-        List<Step> next = new ArrayList<>(steps);
-        next.set(next.size() - 1, now);
+        if (!isLatest(last)) return;
+        List<Step> next = new ArrayList<>(steps());
+        next.set(next.indexOf(last), now);
         history.amend(List.copyOf(next));
+    }
+
+    /** True, wenn nach diesem Schritt hoechstens noch die Farben kommen. */
+    synchronized boolean isLatest(Step step) {
+        List<Step> steps = steps();
+        int at = steps.indexOf(step);
+        return at >= 0 && (at == steps.size() - 1 || at == steps.size() - 2 && steps.get(at + 1).style != null);
     }
 
     public boolean canUndo() {

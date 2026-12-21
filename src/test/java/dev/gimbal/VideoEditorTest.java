@@ -8,7 +8,10 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.Slider;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
@@ -216,6 +219,114 @@ class VideoEditorTest {
         Fx.run(() -> assertNull(find(".media-panel")));
     }
 
+    private static Slider slider(String name) {
+        return test.active().content().lookupAll(".slider").stream().map(Slider.class::cast)
+                .filter(s -> name.equals(s.getAccessibleText())).findFirst().orElseThrow(() -> new AssertionError("kein Regler " + name));
+    }
+
+    /** Farbe des Bildes mit Look, links in der Mitte; -1 = es ist keins zu sehen. */
+    private static int graded() {
+        ImageView view = (ImageView) find(".video-stage").lookupAll("*").stream().filter(n -> n instanceof ImageView && n.getParent() == find(".video-stage")).findFirst().orElseThrow();
+        if (!view.isVisible() || view.getImage() == null) return -1;
+        return view.getImage().getPixelReader().getArgb((int) view.getImage().getWidth() / 5, (int) view.getImage().getHeight() / 2) & 0xFFFFFF;
+    }
+
+    @Test
+    void showsLooksWhilePlayingAndExportsThem() throws Exception {
+        command("adjust");
+        Fx.await("Looks", 15, () -> test.active().content().lookupAll(".look-card").size() > 10);
+        click("Black & white");
+        Fx.await("graues Bild", 10, () -> {
+            int c = graded();
+            return c > 0 && Math.abs((c >> 16 & 0xFF) - (c & 0xFF)) < 8;
+        });
+        Fx.run(() -> {
+            button("Compare").getOnMousePressed().handle(null);
+            assertEquals(-1, graded(), "gedrueckt: das Original");
+            button("Compare").getOnMouseReleased().handle(null);
+            slider("Fade in").setValue(1);
+        });
+        press(KeyCode.SPACE);
+        Fx.await("laeuft und bleibt grau", 10, () -> {
+            int c = graded();
+            return !TestApp.text(find(".media-bar")).contains("0:00.0 /") && Math.abs((c >> 16 & 0xFF) - (c & 0xFF)) < 8;
+        });
+        press(KeyCode.SPACE);
+        Fx.run(() -> {
+            ((javafx.scene.control.CheckBox) test.active().content().lookup(".media-panel .check-box")).fire();
+        });
+        Fx.await("Auto", 10, () -> {
+            button("Auto").fire();
+            return slider("Exposure").getValue() != 0;
+        });
+        answer(() -> test.app.commands.run("media.save"), "Overwrite");
+        Fx.await("wieder im Betrachter", 30, () -> test.active() instanceof MediaTab t && !t.editing());
+        assertEquals("320x240, 4 s, sound", Films.describe(file));
+    }
+
+    @Test
+    void writesTextIntoTheVideo() throws Exception {
+        select(0.25, 0.25);
+        command("text");
+        click("Add text here");
+        Fx.run(() -> {
+            TextArea text = (TextArea) find(".media-panel .text-area");
+            text.setText("H");
+            text.setText("Hallo");
+        });
+        assertShows("0:01.0 to 0:04.0");
+        assertTrue(Fx.get(() -> titlesShown() == 1));
+        select(0.5, 0.5);
+        click("Ends here");
+        assertShows("0:01.0 to 0:02.0");
+        select(0.1, 0.1);
+        assertEquals(0, Fx.get(VideoEditorTest::titlesShown), "vorher ist er nicht zu sehen");
+        click("Starts here");
+        assertShows("0:00.4 to 0:02.0");
+        Fx.run(() -> slider("Size").setValue(0.2));
+        click("Dark box behind the text");
+        command("undo");
+        command("undo");
+        Fx.run(() -> assertEquals(0.08, slider("Size").getValue(), 1e-6));
+        click("Delete text");
+        assertEquals(0, Fx.get(VideoEditorTest::titlesShown));
+        command("undo");
+        assertEquals(1, Fx.get(VideoEditorTest::titlesShown));
+        command("saveAs");
+        Fx.run(() -> assertTrue(button("Copy command").isDisabled(), "der Befehl allein genuegt hier nicht"));
+    }
+
+    private static int titlesShown() {
+        return (int) find(".video-stage").lookupAll("*").stream().filter(n -> n instanceof ImageView && n.getParent() != find(".video-stage")).count();
+    }
+
+    @Test
+    void addsMusicAndCalculatesAPreview() throws Exception {
+        command("sound");
+        Fx.run(() -> {
+            @SuppressWarnings("unchecked")
+            ComboBox<Object> preset = (ComboBox<Object>) find(".media-panel .combo-box");
+            preset.setValue(preset.getItems().get(1));
+            assertTrue(slider("Noise reduction").getValue() > 0);
+        });
+        Path song = dev.gimbal.media.Wavs.write(dir.resolve("musik.wav"), 8000, 16, 1, 1, t -> 0.2 * dev.gimbal.media.Wavs.sine(300, t));
+        dev.gimbal.media.VideoEditor editor = Fx.get(() -> (dev.gimbal.media.VideoEditor) find(".video-editor"));
+        Fx.run(() -> editor.setMusic(song));
+        Fx.await("Musik", 10, () -> TestApp.text(test.active().content()).contains("musik.wav"));
+        Fx.run(() -> slider("Music volume").setValue(-3));
+        Fx.run(() -> editor.setMusic(dir.resolve("gibt-es-nicht.mp3")));
+        Fx.await("Meldung", 10, () -> TestApp.text(test.stage.getScene().getRoot()).contains("Can't use gibt-es-nicht.mp3"));
+        command("preview");
+        Fx.await("Vorschau", 30, () -> find(".video-preview").isVisible());
+        layout();
+        press(KeyCode.ESCAPE);
+        Fx.run(() -> assertFalse(find(".video-preview").isVisible()));
+        click("Remove music");
+        assertShows("No music");
+        click("Reset");
+        Fx.run(() -> assertEquals(0, slider("Noise reduction").getValue()));
+    }
+
     @Test
     void savesWhileClosing() throws Exception {
         click("Rotate");
@@ -237,7 +348,13 @@ class VideoEditorTest {
         Fx.await("spielt", 20, () -> test.active() instanceof MediaTab t && "PLAYING".equals(t.status()));
         edit(mkv);
         click("Rotate");
-        command("save"); // MKV wird nie ueberschrieben
+        answer(() -> test.app.commands.run("media.save"), "Overwrite");
+        Fx.await("gespeichert", 30, () -> test.active() instanceof MediaTab t && !t.editing());
+        assertEquals("240x320, 4 s, sound", Films.describe(mkv));
+        Path mpg = Films.convert(master, dir.resolve("alt.mpg"));
+        edit(mpg);
+        click("Rotate");
+        command("save"); // MPG kann Gimbal nur lesen
         assertShows("Choose name");
     }
 

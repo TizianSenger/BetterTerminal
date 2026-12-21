@@ -66,6 +66,7 @@ public final class AppContext {
     public final ObjectProperty<RunResult> lastRun = new SimpleObjectProperty<>();
 
     public final List<FileOpener> fileOpeners = new ArrayList<>();
+    public final List<FileAction> fileActions = new ArrayList<>();
     public final List<GitSegment> gitSegments = new ArrayList<>();
     public final List<HomeWidget> homeWidgets = new ArrayList<>();
     public final List<SettingsPage> settingsPages = new ArrayList<>();

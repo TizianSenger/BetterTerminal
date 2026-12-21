@@ -7,6 +7,7 @@ import dev.gimbal.core.Texts;
 import dev.gimbal.core.Trash;
 import dev.gimbal.core.Async;
 import dev.gimbal.ext.AppContext;
+import dev.gimbal.ext.FileAction;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.git.GitStatus;
 import dev.gimbal.terminal.ShellRegistry;
@@ -442,6 +443,8 @@ public final class FileExplorer extends BorderPane {
                 new SeparatorMenuItem(),
                 Ui.menuItem("Rename …", "fth-edit-2", () -> rename(p)),
                 Ui.menuItem("Move to recycle bin", "fth-trash-2", () -> delete(p)));
+        int at = 1; // gleich unter "Open"
+        for (FileAction a : app.fileActions) if (!dir && a.accepts().test(p)) m.getItems().add(at++, Ui.menuItem(a.title(), a.icon(), () -> a.run().accept(app, p)));
         return m;
     }
 

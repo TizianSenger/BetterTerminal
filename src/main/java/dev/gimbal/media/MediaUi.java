@@ -15,11 +15,13 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 import java.util.Locale;
+import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 
 /** Bausteine, die Bild- und Videobearbeitung teilen. */
 final class MediaUi {
-    private static final double PANEL_WIDTH = 240;
+    static final double PANEL_WIDTH = 280;
 
     private MediaUi() {}
 
@@ -49,6 +51,24 @@ final class MediaUi {
         return s;
     }
 
+    /** Meldet den Wert erst, wenn der Regler losgelassen ist: Einmal ziehen ist einmal rueckgaengig. */
+    static void onSettled(Slider s, DoubleConsumer settled) {
+        s.valueProperty().addListener((o, a, v) -> {
+            if (!s.isValueChanging()) settled.accept(v.doubleValue());
+        });
+        s.valueChangingProperty().addListener((o, a, changing) -> {
+            if (!changing) settled.accept(s.getValue());
+        });
+    }
+
+    /** Knopf, der zeigt, solange er gedrueckt ist, das Original. */
+    static Button compare(Consumer<Boolean> original) {
+        Button b = button("Compare", "fth-eye", "Hold to see the original", null);
+        b.setOnMousePressed(e -> original.accept(true));
+        b.setOnMouseReleased(e -> original.accept(false));
+        return b;
+    }
+
     /** Beschrifteter Regler mit Wert; Doppelklick auf den Namen stellt ihn zurueck. */
     static VBox slider(String name, Slider slider, double normal, DoubleFunction<String> format) {
         Label value = Ui.label(format.apply(slider.getValue()), "slider-value");
@@ -75,6 +95,21 @@ final class MediaUi {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("media-panel-scroll");
         return scroll;
+    }
+
+    /** Ein Abschnitt in einem Feld; ein Klick auf den Titel klappt ihn auf und zu. */
+    static Node section(String title, boolean open, Node... rows) {
+        VBox content = new VBox(10, rows);
+        content.managedProperty().bind(content.visibleProperty());
+        content.setVisible(open);
+        Button head = button(title, open ? "fth-chevron-down" : "fth-chevron-right", "Show or hide", null);
+        head.getStyleClass().add("media-section");
+        head.setMaxWidth(Double.MAX_VALUE);
+        head.setOnAction(e -> {
+            content.setVisible(!content.isVisible());
+            head.setGraphic(Ui.icon(content.isVisible() ? "fth-chevron-down" : "fth-chevron-right"));
+        });
+        return new VBox(8, head, content);
     }
 
     static String size(long bytes) {

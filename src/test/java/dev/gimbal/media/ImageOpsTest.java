@@ -1,6 +1,5 @@
 package dev.gimbal.media;
 
-import dev.gimbal.media.ImageOps.Adjust;
 import dev.gimbal.media.ImageOps.Box;
 import dev.gimbal.media.ImageOps.Mark;
 import org.junit.jupiter.api.Test;
@@ -55,20 +54,18 @@ class ImageOpsTest {
     }
 
     @Test
-    void adjustsAndLooks() {
-        BufferedImage grey = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
-        grey.setRGB(0, 0, 0xFF808080);
-        assertEquals(0x808080, rgb(ImageOps.adjust(grey, Adjust.NONE), 0, 0));
-        int brighter = rgb(ImageOps.adjust(grey, new Adjust(0.4, 0, 0, 0, 0)), 0, 0) & 0xFF;
-        assertTrue(brighter > 0x80, "heller");
-        int warm = rgb(ImageOps.adjust(grey, new Adjust(0, 0, 0, 0, 1)), 0, 0);
-        assertTrue((warm >> 16 & 0xFF) > (warm & 0xFF), "waermer: mehr Rot als Blau");
-        int noColor = rgb(ImageOps.adjust(redBlue(), new Adjust(0, 0, -1, 0, 0)), 0, 0);
-        assertEquals(noColor >> 16 & 0xFF, noColor & 0xFF, "ohne Saettigung grau");
-        assertEquals(0x00FFFF, rgb(ImageOps.look(redBlue(), ImageOps.Look.INVERT), 0, 0));
-        int g = rgb(ImageOps.look(redBlue(), ImageOps.Look.GRAYSCALE), 0, 0);
-        assertEquals(g >> 16 & 0xFF, g & 0xFF);
-        assertNotNull(ImageOps.sharpen(redBlue(), 1));
+    void invertsAndStraightens() {
+        assertEquals(0x00FFFF, rgb(ImageOps.invert(redBlue()), 0, 0));
+        BufferedImage grey = new BufferedImage(200, 100, BufferedImage.TYPE_INT_ARGB);
+        for (int x = 0; x < 200; x++) for (int y = 0; y < 100; y++) grey.setRGB(x, y, 0xFF808080);
+        for (double angle : new double[]{-15, 3, 10}) {
+            BufferedImage out = ImageOps.straighten(grey, angle);
+            assertEquals(2, (double) out.getWidth() / out.getHeight(), 0.05, "gleiches Seitenverhaeltnis");
+            for (int[] corner : new int[][]{{1, 1}, {out.getWidth() - 2, 1}, {1, out.getHeight() - 2}, {out.getWidth() - 2, out.getHeight() - 2}}) {
+                assertEquals(0xFF808080, out.getRGB(corner[0], corner[1]), "keine leere Ecke bei " + angle + " Grad");
+            }
+        }
+        assertEquals(200, ImageOps.straighten(grey, 0).getWidth());
     }
 
     @Test

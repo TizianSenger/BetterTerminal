@@ -10,6 +10,7 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.Slider;
@@ -254,11 +255,13 @@ class ImageEditorTest {
     }
 
     @Test
-    void adjustsColorsAsOneStep() throws Exception {
-        click("Adjust");
+    void adjustsColorsAndUndoesEachDrag() throws Exception {
+        command("adjust");
         Fx.run(() -> {
-            Slider brightness = (Slider) test.active().content().lookup(".media-panel .slider");
-            for (double v = -0.1; v > -0.9; v -= 0.1) brightness.setValue(v);
+            Slider exposure = slider("Exposure");
+            exposure.setValueChanging(true);
+            for (double v = -0.1; v > -0.9; v -= 0.1) exposure.setValue(v);
+            exposure.setValueChanging(false);
         });
         settle();
         assertNotEquals(0xFFFFFF, rgb(10, 10));
@@ -270,13 +273,105 @@ class ImageEditorTest {
         });
         settle();
         assertNotEquals(0xFFFFFF, rgb(10, 10));
+        Fx.run(() -> slider("Contrast").setValue(0.5));
         command("undo");
-        assertEquals(0xFFFFFF, rgb(10, 10), "ein Schritt, egal wie oft gezogen");
-        Fx.run(() -> assertEquals(0, ((Slider) test.active().content().lookup(".media-panel .slider")).getValue(), "der Regler geht mit zurueck"));
-        click("Invert");
+        Fx.run(() -> {
+            assertEquals(0, slider("Contrast").getValue(), "der Regler geht mit zurueck");
+            assertTrue(slider("Exposure").getValue() < -0.7, "die Belichtung bleibt");
+        });
+        command("undo");
+        assertEquals(0xFFFFFF, rgb(10, 10), "einmal ziehen ist ein Schritt");
+        Fx.run(() -> assertEquals(0, slider("Exposure").getValue()));
+        shape("Invert the colors");
         assertEquals(0, rgb(10, 10));
+    }
+
+    private static Slider slider(String name) {
+        return test.active().content().lookupAll(".slider").stream().map(Slider.class::cast)
+                .filter(s -> name.equals(s.getAccessibleText())).findFirst().orElseThrow(() -> new AssertionError("kein Regler " + name));
+    }
+
+    private static boolean hasButton(String name) {
+        return test.active().content().lookupAll(".button").stream().anyMatch(b -> name.equals(((Button) b).getText()));
+    }
+
+    @Test
+    void putsLooksOnImages() throws Exception {
+        click("Adjust");
+        Fx.await("Looks", 10, () -> hasButton("Noir"));
         click("Black & white");
+        int grey = rgb(150, 50);
+        assertEquals(grey & 0xFF, grey >> 16 & 0xFF, "das Blau ist weg");
+        Fx.run(() -> slider("Strength").setValue(0.5));
+        settle();
+        assertNotEquals(rgb(150, 50) & 0xFF, rgb(150, 50) >> 16 & 0xFF, "halb so stark");
+        // Ein Pfeil danach behaelt seine Farbe, und die Regler gelten weiter
+        Fx.run(() -> slider("Strength").setValue(1));
+        click("Frame");
+        drag(20, 20, 80, 80);
+        Fx.run(() -> assertEquals(1, slider("Strength").getValue()));
+        int red = rgb(20, 50);
+        assertTrue((red >> 16 & 0xFF) > (red & 0xFF) + 60, "roter Rahmen auf grauem Bild: " + Integer.toHexString(red));
+        Fx.run(() -> slider("Highlights").setValue(-0.8));
+        settle();
+        assertEquals(red, rgb(20, 50));
+        // Der Farbmischer
+        click("Reset");
+        Fx.run(() -> {
+            ComboBox<?> color = test.active().content().lookupAll(".combo-box").stream().map(ComboBox.class::cast)
+                    .filter(c -> "Color to change".equals(c.getAccessibleText())).findFirst().orElseThrow();
+            color.getSelectionModel().select(5);
+            slider("Lightness").setValue(1);
+        });
+        settle();
+        assertTrue((rgb(150, 50) >> 16 & 0xFF) > 0x40, "helleres Blau");
+    }
+
+    @Test
+    void savesOwnLooks() throws Exception {
+        click("Adjust");
+        Fx.await("Looks", 10, () -> hasButton("Noir"));
+        click("Save look …");
+        Fx.await("nichts zu speichern", 5, () -> TestApp.text(test.stage.getScene().getRoot()).contains("Change something first"));
         click("Sepia");
+        for (String name : new String[]{"noir", "Mein Look"}) {
+            javafx.application.Platform.runLater(() -> button("Save look …").fire());
+            Fx.await("Name", 5, () -> dialogButton("OK") != null);
+            Fx.run(() -> {
+                ((TextField) dialogButton("OK").getScene().getRoot().lookup(".text-field")).setText(name);
+                dialogButton("OK").fire();
+            });
+        }
+        Fx.await("neuer Look", 10, () -> hasButton("Mein Look"));
+        Fx.run(() -> assertTrue(TestApp.text(test.stage.getScene().getRoot()).contains("please choose another name")));
+        command("undo");
+        click("Mein Look");
+        assertNotEquals(0xFFFFFF, rgb(10, 10));
+        Fx.run(() -> ((Button) button("Mein Look")).getContextMenu().getItems().get(0).fire());
+        Fx.await("geloescht", 10, () -> !hasButton("Mein Look"));
+    }
+
+    @Test
+    void improvesAutomaticallyAndStraightens() throws Exception {
+        click("Adjust");
+        Fx.await("Looks", 10, () -> hasButton("Noir"));
+        Fx.await("Auto", 10, () -> {
+            button("Auto").fire();
+            return !button("Undo").isDisabled();
+        });
+        settle();
+        click("Crop:");
+        Fx.run(() -> {
+            slider("Straighten").setValue(5);
+            slider("Straighten").setValue(8);
+        });
+        settle();
+        int width = Fx.get(() -> (int) stage().image().getWidth());
+        assertTrue(width < 200 && width > 100);
+        command("undo");
+        settle();
+        assertSize(200, 100);
+        Fx.run(() -> assertEquals(0, slider("Straighten").getValue(), "beide Male ziehen war ein Schritt"));
     }
 
     @Test

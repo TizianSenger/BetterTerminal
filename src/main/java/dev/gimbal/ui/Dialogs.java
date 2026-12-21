@@ -38,6 +38,22 @@ public final class Dialogs {
         return a.showAndWait();
     }
 
+    /** Ein Dialog mit eigenem Inhalt. @return true, wenn der Nutzer auf den Knopf ok gedrueckt hat */
+    public static boolean show(Scene owner, String title, javafx.scene.Node content, String ok) {
+        Dialog<ButtonType> d = new Dialog<>();
+        d.setTitle(title);
+        d.setResizable(true);
+        d.getDialogPane().setContent(content);
+        ButtonType yes = new ButtonType(ok, ButtonData.OK_DONE);
+        d.getDialogPane().getButtonTypes().addAll(yes, new ButtonType("Cancel", ButtonData.CANCEL_CLOSE));
+        style(d, owner);
+        // Klappt der Inhalt etwas auf, waechst das Fenster mit
+        content.layoutBoundsProperty().addListener((o, a, b) -> javafx.application.Platform.runLater(() -> {
+            if (d.isShowing()) d.getDialogPane().getScene().getWindow().sizeToScene();
+        }));
+        return d.showAndWait().filter(b -> b == yes).isPresent();
+    }
+
     public static boolean confirm(Scene owner, String title, String message, String yes) {
         ButtonType ok = new ButtonType(yes, ButtonData.OK_DONE);
         ButtonType cancel = new ButtonType("Cancel", ButtonData.CANCEL_CLOSE);

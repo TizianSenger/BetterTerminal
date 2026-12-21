@@ -7,6 +7,7 @@ import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
 import dev.gimbal.files.FileTypes;
 import dev.gimbal.media.AudioEditor;
+import dev.gimbal.media.ConvertDialog;
 import dev.gimbal.media.Ffmpeg;
 import dev.gimbal.media.MediaEditor;
 import dev.gimbal.media.MediaFiles;
@@ -35,6 +36,7 @@ import javafx.util.Duration;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -68,7 +70,8 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
         time.setMinWidth(Label.USE_PREF_SIZE);
         HBox.setHgrow(seek, Priority.ALWAYS);
         bar = new HBox(12, play, time, seek, Ui.icon("fth-volume-2", "muted-icon"), volume);
-        bar.getChildren().add(Ui.button("Edit", "fth-edit-2", this::edit, "flat"));
+        bar.getChildren().addAll(Ui.button("Convert", "fth-repeat", () -> ConvertDialog.open(app, List.of(file())), "flat"),
+                Ui.button("Edit", "fth-edit-2", this::edit, "flat"));
         bar.setAlignment(Pos.CENTER);
         bar.getStyleClass().add("viewer-bar");
         screen.setMinSize(0, 0);

@@ -152,6 +152,46 @@ class AudioEditTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIf("dev.gimbal.media.Films#available")
+    void changesSoundAndSpeed() throws Exception {
+        Path file = Wavs.write(dir.resolve("klang.wav"), 44_100, 16, 2, 2, t -> 0.2 * Wavs.sine(200, t) + 0.2 * Wavs.sine(8000, t));
+        AudioEdit e = new AudioEdit(Sound.read(file));
+        e.delete(44_100, 66_150);
+        e.fade(0, 4410, true);
+        e.split(22_050);
+        assertTrue(e.fits(e.now()));
+        // Jeder Klang laesst die Laenge, wie sie ist
+        for (SoundEffects.Preset p : SoundEffects.PRESETS) {
+            State s = e.now().with(p.effects());
+            Sound made = MediaFiles.effects(file, e.sound, s, e.frames(1), dir.resolve("temp"));
+            assertEquals(88_200, made.frames(), p.toString());
+            assertEquals(2, made.channels());
+            assertEquals(p.effects().none(), e.fits(s), p.name());
+        }
+        State deep = e.now().with(SoundEffects.NONE.with(SoundEffects.Knob.TREBLE, -1).with(SoundEffects.Knob.PHONE, 0.0));
+        e.hear(MediaFiles.effects(file, e.sound, deep, e.frames(1), dir), deep);
+        e.history.push(deep);
+        assertTrue(e.fits(e.now()));
+        assertTrue(e.take().peak() < 0.33, "ohne Hoehen kleiner als " + new Take(e.sound, e.now()).peak());
+        State fast = e.now().faster(2, e.frames(2));
+        e.hear(MediaFiles.effects(file, e.sound, fast, e.frames(2), dir), fast);
+        e.history.push(fast);
+        assertEquals((88_200 - 22_050) / 2, e.length(), 2);
+        assertEquals(List.of(11_025L), e.splitPositions());
+        assertEquals(2205, e.now().fades().get(0).to());
+        assertFalse(e.fits(e.history.before()), "zurueck geht es nur mit der alten Fassung");
+        assertSame(e.now(), e.history.after());
+        // Auch bei wenig Abtastwerten, etwa von einem Diktiergeraet
+        Path small = Wavs.write(dir.resolve("klein.wav"), 8000, 24, 1, 1, t -> 0.2 * Wavs.sine(300, t));
+        Sound dry = Sound.read(small);
+        SoundEffects everything = SoundEffects.NONE;
+        for (SoundEffects.Knob k : SoundEffects.Knob.values()) everything = everything.with(k, 1);
+        Sound wet = MediaFiles.effects(small, dry, new AudioEdit(dry).now().with(everything), 8000, dir);
+        assertEquals(8000, wet.frames());
+        assertEquals(24, wet.format().getSampleSizeInBits());
+    }
+
+    @Test
     void drawsPeaks() throws Exception {
         AudioEdit e = edit(1, t -> t < 0.5 ? 0 : 0.8);
         float[] p = WaveView.peaks(e.take(), 0, 8000, 100);

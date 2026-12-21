@@ -14,14 +14,18 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -34,7 +38,8 @@ public final class ImageFiles {
     static final int[] PNG_SIZES = {16, 32, 48, 64, 128, 256, 512};
 
     public enum Format {
-        PNG("PNG", "png"), JPEG("JPEG", "jpg"), BMP("BMP", "bmp"), ICO("Icon (.ico)", "ico"), PNG_SET("PNGs, 16 to 512 px", "png");
+        PNG("PNG", "png"), JPEG("JPEG", "jpg"), WEBP("WebP", "webp"), AVIF("AVIF, very small", "avif"), JXL("JPEG XL", "jxl"), TIFF("TIFF", "tiff"),
+        GIF("GIF", "gif"), BMP("BMP", "bmp"), ICO("Icon (.ico)", "ico"), PNG_SET("PNGs, 16 to 512 px", "png");
 
         private final String title;
         private final String extension;
@@ -42,6 +47,21 @@ public final class ImageFiles {
         Format(String title, String extension) {
             this.title = title;
             this.extension = extension;
+        }
+
+        /** Kleiner auf Kosten der Genauigkeit; wie sehr, sagt die Qualitaet. */
+        boolean lossy() {
+            return this == JPEG || needsFfmpeg();
+        }
+
+        private boolean needsFfmpeg() {
+            return this == WEBP || this == AVIF || this == JXL;
+        }
+
+        /** Was sich hier schreiben laesst. */
+        static List<Format> available() {
+            boolean all = Ffmpeg.available();
+            return Arrays.stream(values()).filter(f -> all || !f.needsFfmpeg()).toList();
         }
 
         public String extension() {
@@ -60,20 +80,61 @@ public final class ImageFiles {
     public static Format writable(Path file) {
         return switch (FileTypes.extension(file)) {
             case "png" -> Format.PNG;
-            case "jpg", "jpeg" -> Format.JPEG;
+            case "jpg", "jpeg", "jfif" -> Format.JPEG;
             case "bmp" -> Format.BMP;
+            case "tif", "tiff" -> Format.TIFF;
+            case "webp" -> Ffmpeg.available() && !animated(file) ? Format.WEBP : null;
+            case "avif" -> Ffmpeg.available() ? Format.AVIF : null;
+            case "jxl" -> Ffmpeg.available() ? Format.JXL : null;
             default -> null;
         };
     }
 
-    /** @param quality 0 bis 1, nur fuer JPEG */
+    /** Bei einem animierten WebP ginge alles ausser dem ersten Bild verloren. Der Kopf der Datei verraet es. */
+    private static boolean animated(Path webp) {
+        try (InputStream in = Files.newInputStream(webp)) {
+            byte[] head = in.readNBytes(21);
+            return head.length == 21 && "VP8X".equals(new String(head, 12, 4, StandardCharsets.US_ASCII)) && (head[20] & 2) != 0;
+        } catch (IOException e) {
+            return true; // im Zweifel nicht ueberschreiben
+        }
+    }
+
+    /** @param quality 0 bis 1, nur fuer Formate mit Verlust */
     public static byte[] encode(BufferedImage image, Format format, double quality) throws IOException {
         return switch (format) {
             case PNG, PNG_SET -> plain(image, "png");
             case BMP -> plain(opaque(image), "bmp");
             case JPEG -> jpeg(opaque(image), quality);
             case ICO -> ico(image);
+            case TIFF -> plain(image, "tiff");
+            case GIF -> plain(image, "gif");
+            case WEBP, AVIF, JXL -> modern(image, format, Math.max(0.05, Math.min(1, quality)));
         };
+    }
+
+    /** Neuere Formate schreibt FFmpeg. Bei voller Qualitaet geht nichts verloren, ausser bei AVIF. */
+    private static byte[] modern(BufferedImage image, Format format, double quality) throws IOException {
+        Path folder = Files.createTempDirectory("gimbal-image-");
+        Path in = folder.resolve("in.png");
+        Path out = folder.resolve("out." + format.extension);
+        try {
+            // FFmpeg speichert in AVIF keine Durchsichtigkeit
+            Files.write(in, plain(format == Format.AVIF ? opaque(image) : image, "png"));
+            List<String> a = new ArrayList<>(List.of("-i", in.toString(), "-frames:v", "1"));
+            a.addAll(switch (format) {
+                case WEBP -> List.of("-c:v", "libwebp", "-lossless", quality == 1 ? "1" : "0", "-quality", String.valueOf(Math.round(quality * 100)));
+                case AVIF -> List.of("-c:v", "libaom-av1", "-still-picture", "1", "-cpu-used", "6", "-crf", String.valueOf(Math.round(60 - 45 * quality)), "-pix_fmt", "yuv444p");
+                default -> List.of("-c:v", "libjxl", "-distance", String.format(Locale.ROOT, "%.2f", (1 - quality) * 12));
+            });
+            a.add(out.toString());
+            Ffmpeg.run(a, new Ffmpeg.Job(), s -> { });
+            return Files.readAllBytes(out);
+        } finally {
+            Files.deleteIfExists(in);
+            Files.deleteIfExists(out);
+            Files.deleteIfExists(folder);
+        }
     }
 
     private static byte[] plain(BufferedImage image, String format) throws IOException {
