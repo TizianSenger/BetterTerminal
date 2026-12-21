@@ -57,6 +57,7 @@ public final class MeineErweiterung implements GimbalExtension {
 
 | Anmelden bei | Wofür |
 |---|---|
+| `app.fileActions` | eigene Einträge im Menü einer Datei im Explorer |
 | `app.fileOpeners` | Dateiarten mit eigenem Tab, der zuletzt angemeldete passende gewinnt |
 | `app.homeWidgets` | Widgets der Startseite |
 | `app.gitSegments` | Angaben im Git-Prompt |

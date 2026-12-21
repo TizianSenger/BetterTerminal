@@ -51,7 +51,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`. Ist VS C
 | `lsp` | Sprachserver starten und ansprechen |
 | `editor` | Editor, Farben, Vorschläge, Markdown, Problemliste |
 | `files`, `viewer` | Explorer; Bild, Video, PDF |
-| `media` | Bilder, Videos und Ton bearbeiten. Rechnen (`ImageEdit`, `VideoEdit`, `AudioEdit`, `CutList`) ist von der Oberfläche getrennt (`ImageEditor`, `VideoEditor`, `AudioEditor`). Nur `Ffmpeg` startet FFmpeg |
+| `media` | Bilder, Videos und Ton bearbeiten. Rechnen (`ImageEdit`, `VideoEdit`, `AudioEdit`, `CutList`) ist von der Oberfläche getrennt (`ImageEditor`, `VideoEditor`, `AudioEditor`). Nur `Ffmpeg` startet FFmpeg; die Aufrufe baut `VideoPlan`. Farben (`Grade`) rechnet `Develop` in Bilder ein, für Videos wird daraus eine Tabelle (`Lut`). Beide müssen gleich aussehen, das prüft `VideoEditTest` |
 | `companion` | Roboter auf dem Desktop: Fenster in Swing, eigener 3D-Renderer, Musikerkennung. Quelltext der Figur: `scripts/companion` |
 | `search` | Suche im ganzen Projekt und ihr Panel |
 | `run` | Projekte erkennen, Aufgaben starten, bauen, testen |

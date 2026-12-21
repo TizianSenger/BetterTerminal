@@ -776,7 +776,9 @@ class AppTest {
             for (KeyCode k : new KeyCode[]{KeyCode.PLUS, KeyCode.MINUS, KeyCode.R, KeyCode.DIGIT0, KeyCode.RIGHT}) {
                 Event.fireEvent(stage.getScene().getFocusOwner() != null ? stage.getScene().getFocusOwner() : content, key(k));
             }
-            content.lookupAll(".button").forEach(b -> ((javafx.scene.control.ButtonBase) b).fire());
+            // "Convert" oeffnet einen Dialog und wartet auf eine Antwort, siehe ConvertDialogTest
+            content.lookupAll(".button").stream().map(javafx.scene.control.ButtonBase.class::cast).filter(b -> !"Convert".equals(b.getText()))
+                    .forEach(javafx.scene.control.ButtonBase::fire);
         });
         Path kaputt = Files.writeString(Files.createDirectories(dir.resolve("kaputt")).resolve("kaputt.png"), "kein Bild");
         Fx.run(() -> window.openFile(kaputt));

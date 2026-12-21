@@ -82,7 +82,7 @@ final class Lut {
     String cube() {
         StringBuilder out = new StringBuilder(table.length * 9).append("LUT_3D_SIZE ").append(SIZE).append('\n');
         for (int i = 0; i < table.length; i += 3) {
-            out.append(String.format(Locale.ROOT, "%.5f %.5f %.5f\n", table[i], table[i + 1], table[i + 2]));
+            out.append(String.format(Locale.ROOT, "%.5f %.5f %.5f", table[i], table[i + 1], table[i + 2])).append('\n');
         }
         return out.toString();
     }

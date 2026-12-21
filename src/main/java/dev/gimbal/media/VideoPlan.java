@@ -221,7 +221,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
     static Size size(Info info, State s, Output out) {
         double w = s.crop() == null ? info.width() : s.crop().width();
         double h = s.crop() == null ? info.height() : s.crop().height();
-        if (s.turns() % 2 == 1) {
+        if (s.turns() % 2 != 0) {
             double swap = w;
             w = h;
             h = swap;

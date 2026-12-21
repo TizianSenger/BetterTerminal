@@ -89,7 +89,7 @@ WAV kann Java selbst lesen und schreiben. Alles andere läuft über FFmpeg.
 
 ## Was ich bewusst weglasse
 
-- **Mehrere Spuren, Übergänge, Effekte und Farbkorrektur:** Das ist ein eigenes Schnittprogramm, und es gibt gute.
+- **Mehrere Spuren und Übergänge:** Das ist ein eigenes Schnittprogramm, und es gibt gute. (Farbkorrektur und Effekte standen hier auch, seit dem 21.12. auf Wunsch doch dabei, siehe unten.)
 - **Ebenen, Pinsel und Retusche im Bild:** Dafür gibt es GIMP und Co.
 - **Aufnehmen** von Bildschirm oder Mikrofon: wäre eine eigene Idee, eventuell später.
 - **Mehrere Clips zusammenfügen:** erst in einer späteren Stufe, siehe unten.
@@ -158,8 +158,16 @@ So halten wir es fest, damit es morgen nahtlos weitergeht.
 - **Videoeditor** (`VideoEdit`, `VideoEditor`): alles aus der Tabelle „Videos“.
 - **Andere Tonformate:** MP3, M4A, OGG und FLAC lesen und schreiben, AIFF und AAC nur lesen.
 
+- **Looks, Farben, Klang, Umwandeln** (Wunsch vom 21.12.: „sowas wie Lightroom, abgespeckt, für Bilder und Videos“):
+  - `Grade` hält alle Regler als Zahlen, `Looks` die fertigen und eigenen Looks. `Develop` rechnet sie in Bilder ein, `Lut` macht für FFmpeg eine Farbtabelle daraus. So sieht der Export aus wie die Vorschau.
+  - Die Vorschau im Video nimmt jedes gezeigte Bild auf und legt es umgerechnet darüber (`VideoStage`), weil JavaFX beim Abspielen keine Farbtabelle kennt.
+  - `Title` zeichnet Text für Vorschau und Export mit demselben Code, `SoundEffects` beschreibt den Klang für Aufnahmen und Videos.
+  - `Converter` und `ConvertDialog` wandeln um und fügen Videos zusammen, `MediaFormat` kennt die Formate, `Pictures` liest Bilder, die Java nicht versteht.
+  - HDR-Aufnahmen vom Handy rechnet `VideoPlan` in normale Farben um, sonst wären sie flau.
+
 **Noch offen**
 
 - Das Linux-Paket mit FFmpeg ist nie gebaut worden, für den Mac gibt es keins zum Mitliefern.
-- Stufe 4: Clips zusammenfügen, Text einblenden, Tempo nur für Teile.
+- HEIC ist nur mit einer selbst gebauten, gekachelten Datei geprüft, nicht mit einem echten iPhone-Foto.
+- Von Stufe 4 fehlt: Tempo nur für Teile.
 - Encoder der Grafikkarte (NVENC, AMF, Quick Sync) wären bei langen Videos schneller.
