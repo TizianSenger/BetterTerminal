@@ -9,6 +9,7 @@ import dev.gimbal.files.FileTypes;
 import dev.gimbal.media.Converter.Kind;
 import dev.gimbal.media.ExportPanel.Resolution;
 import dev.gimbal.media.Style.Look;
+import dev.gimbal.media.VideoEdit.Boost;
 import dev.gimbal.media.VideoPlan.Output;
 import dev.gimbal.ui.Dialogs;
 import dev.gimbal.ui.Ui;
@@ -42,6 +43,8 @@ public final class ConvertDialog {
     private final Slider megabytes = new Slider(1, 100, 10);
     private final Slider quality = new Slider(10, 100, ImageFiles.QUALITY * 100);
     private final ComboBox<Look> look = new ComboBox<>();
+    private final CheckBox smooth = new CheckBox("Smooth motion: 60 frames per second");
+    private final CheckBox larger = new CheckBox("Upscale to 4K");
     private final CheckBox join = new CheckBox("Join them into one video, in this order");
     private final Node limitRow = MediaUi.slider("At most, per file", megabytes, 10, v -> Math.round(v) + " MB");
     private final Node qualityRow = MediaUi.slider("Quality", quality, ImageFiles.QUALITY * 100, v -> Math.round(v) + " %");
@@ -118,14 +121,16 @@ public final class ConvertDialog {
             }
         });
         Async.run(new Looks(app.dirs.root().resolve("looks.json"))::all, all -> look.getItems().setAll(all));
-        for (Node n : new Node[]{resolution, limited, limitRow, qualityRow, look, join}) n.managedProperty().bind(n.visibleProperty());
+        for (Node n : new Node[]{resolution, limited, limitRow, qualityRow, look, larger, smooth, join}) n.managedProperty().bind(n.visibleProperty());
         format.setOnAction(e -> refresh());
         limited.setOnAction(e -> refresh());
         look.setOnAction(e -> refresh());
         join.setOnAction(e -> refresh());
+        larger.setOnAction(e -> refresh());
+        smooth.setOnAction(e -> refresh());
         resolution.setOnAction(e -> refresh());
         refresh();
-        VBox box = new VBox(10, files, tools, Ui.label("Convert to", "row-label"), format, resolution, limited, limitRow, qualityRow, look, join, note);
+        VBox box = new VBox(10, files, tools, Ui.label("Convert to", "row-label"), format, resolution, limited, limitRow, qualityRow, look, larger, smooth, join, note);
         box.setPrefWidth(440);
         return box;
     }
@@ -139,14 +144,16 @@ public final class ConvertDialog {
         boolean video = f instanceof MediaFormat m && m.video();
         boolean picture = kind == Kind.IMAGE;
         boolean several = kind == Kind.VIDEO && files.getItems().size() > 1;
-        resolution.setVisible(video);
+        resolution.setVisible(video && !larger.isSelected());
+        larger.setVisible(video && !joining());
+        smooth.setVisible(video && !joining());
         limited.setVisible(video);
         limitRow.setVisible(video && limited.isSelected());
         qualityRow.setVisible(f instanceof ImageFiles.Format i && i.lossy());
         join.setVisible(several && video);
         look.setVisible(picture || kind == Kind.VIDEO && !(f instanceof MediaFormat m && m.soundOnly()) && !joining());
         note.setText("The new file goes next to the original, which stays as it is."
-                + (video && !joining() ? " Where possible, picture and sound are taken over without any loss." : ""));
+                + (video && !joining() && !larger.isSelected() && !smooth.isSelected() ? " Where possible, picture and sound are taken over without any loss." : ""));
     }
 
     private boolean joining() {
@@ -185,10 +192,11 @@ public final class ConvertDialog {
             return;
         }
         MediaFormat f = (MediaFormat) format.getValue();
-        int side = f.video() ? resolution.getValue().side() : f == MediaFormat.GIF ? 640 : 0;
+        Boost boost = joining() || !f.video() ? Boost.NONE : new Boost(larger.isSelected() ? 2160 : 0, smooth.isSelected() ? 60 : 0);
+        int side = f.video() && boost.side() > 0 ? 0 : f.video() ? resolution.getValue().side() : f == MediaFormat.GIF ? 640 : 0;
         Output out = new Output(f, f.video() && limited.isSelected() ? megabytes.getValue() : 0, side, false);
         if (joining()) run(app, List.of(sources.get(0)), (p, job, progress) -> Converter.join(sources, out, job, progress::accept));
-        else run(app, sources, (p, job, progress) -> Converter.media(p, out, style, job, progress::accept));
+        else run(app, sources, (p, job, progress) -> Converter.media(p, out, style, boost, job, progress::accept));
     }
 
     @FunctionalInterface

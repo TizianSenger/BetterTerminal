@@ -170,4 +170,4 @@ So halten wir es fest, damit es morgen nahtlos weitergeht.
 - Das Linux-Paket mit FFmpeg ist nie gebaut worden, für den Mac gibt es keins zum Mitliefern.
 - HEIC ist nur mit einer selbst gebauten, gekachelten Datei geprüft, nicht mit einem echten iPhone-Foto.
 - Von Stufe 4 fehlt: Tempo nur für Teile.
-- Encoder der Grafikkarte (NVENC, AMF, Quick Sync) wären bei langen Videos schneller.
+- `Gpu` probiert aus, was die Karte kann: Zwischenbilder (`fruc_vulkan`, braucht NVIDIA), Vergrößern (`libplacebo`) und H.264 (NVENC, AMF). Fehlt etwas, rechnet der Prozessor. AMD ist nicht geprüft.

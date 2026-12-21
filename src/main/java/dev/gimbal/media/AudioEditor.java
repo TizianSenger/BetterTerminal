@@ -14,13 +14,11 @@ import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 
@@ -156,21 +154,14 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         volume.setAccessibleText("Volume");
         save.getStyleClass().remove("flat");
         save.getStyleClass().add("primary");
-        play.getStyleClass().add("studio-play");
         HBox left = new HBox(4, cut, keep,
                 MediaUi.button("Fade in", "fth-trending-up", "The selection, otherwise the first " + FADE_SECONDS + " seconds", () -> fade(true)),
                 MediaUi.button("Fade out", "fth-trending-down", "The selection, otherwise the last " + FADE_SECONDS + " seconds", () -> fade(false)),
                 MediaUi.button("Split", "fth-columns", "Set or remove a split mark here (S)", () -> command("split")), parts);
-        HBox middle = new HBox(8, Ui.iconButton("fth-rewind", "Back 5 seconds (J)", () -> command("back")), play,
-                Ui.iconButton("fth-fast-forward", "Forward 5 seconds (L)", () -> command("forward")), time);
         HBox right = new HBox(6, Ui.icon("fth-volume-2"), volume, decibels,
                 MediaUi.button("Normalize", "fth-bar-chart-2", "Bring the recording to a usual loudness", this::normalize),
                 MediaUi.button("Shorten pauses", "fth-minimize-2", "Cut long silence down to " + PAUSE_SECONDS + " seconds", this::shortenPauses));
-        FlowPane bar = new FlowPane(18, 4, left, middle, right);
-        for (HBox b : new HBox[]{left, middle, right}) b.setAlignment(Pos.CENTER_LEFT);
-        bar.setAlignment(Pos.CENTER);
-        bar.getStyleClass().addAll("viewer-bar", "media-bar", "studio-transport");
-        return bar;
+        return Studio.transport(left, play, time, this::command, right);
     }
 
     // ---------------------------------------------------------------- Zustand

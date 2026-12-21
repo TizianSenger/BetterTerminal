@@ -44,7 +44,7 @@ In dieser Reihenfolge würde ich weitermachen:
 |---|---|---|
 | Übergänge zwischen Clips, Bild im Bild, Tempo nur für Teile | groß | Dafür bräuchte die Zeitleiste mehrere Spuren, siehe [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md) |
 | Rohdaten von Kameras (CR2, NEF, ARW) | mittel | FFmpeg kann sie nicht entwickeln, es bräuchte LibRaw |
-| Export mit der Grafikkarte | klein | Schneller bei langen Videos |
+| Hochskalieren mit KI (Real-ESRGAN) | mittel | Erfindet fehlende Einzelheiten dazu, statt nur Kanten zu schärfen. Käme als eigenes Programm ins Paket, rund 45 MB |
 
 ## Git
 

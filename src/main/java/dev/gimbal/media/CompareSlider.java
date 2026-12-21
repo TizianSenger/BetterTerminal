@@ -16,9 +16,10 @@ import java.util.function.Supplier;
 /** Vorher und nachher nebeneinander: links vom Schieber das Original, rechts das Ergebnis. */
 final class CompareSlider {
     private static final double HANDLE = 34;
+    /** Nicht in der Mitte, dort liegen oft die Griffe eines Bereichs. */
+    private static final double HANDLE_AT = 0.8;
 
     private final Supplier<Bounds> frame;
-    private final Runnable moved;
     private final Pane layer = new Pane();
     private final ImageView before = new ImageView();
     private final Rectangle clip = new Rectangle();
@@ -31,7 +32,6 @@ final class CompareSlider {
     /** @param frame wo das Bild liegt. @param moved der Schieber steht woanders */
     CompareSlider(Supplier<Bounds> frame, Runnable moved) {
         this.frame = frame;
-        this.moved = moved;
         layer.setPickOnBounds(false);
         layer.setVisible(false);
         before.setClip(clip);
@@ -44,6 +44,7 @@ final class CompareSlider {
         left.setMouseTransparent(true);
         right.setMouseTransparent(true);
         layer.getChildren().addAll(before, line, left, right, handle);
+        layer.getChildren().forEach(n -> n.setManaged(false));
         handle.setOnMousePressed(e -> e.consume());
         handle.setOnMouseReleased(e -> e.consume());
         handle.setOnMouseDragged(e -> {
@@ -85,7 +86,7 @@ final class CompareSlider {
         clip.setWidth(b.getWidth() * part);
         clip.setHeight(b.getHeight());
         line.resizeRelocate(x - 1, b.getMinY(), 2, b.getHeight());
-        handle.resizeRelocate(x - HANDLE / 2, b.getMinY() + b.getHeight() / 2 - HANDLE / 2, HANDLE, HANDLE);
+        handle.resizeRelocate(x - HANDLE / 2, b.getMinY() + b.getHeight() * HANDLE_AT - HANDLE / 2, HANDLE, HANDLE);
         for (Label tag : new Label[]{left, right}) tag.autosize();
         left.relocate(b.getMinX() + 10, b.getMinY() + 10);
         right.relocate(b.getMaxX() - right.getWidth() - 10, b.getMinY() + 10);

@@ -178,10 +178,10 @@ class AudioEditorTest {
     void changesTheSound() throws Exception {
         click("Fade in");
         click("Fade out");
-        Fx.run(() -> ((Slider) test.active().content().lookup(".slider")).setValue(-6));
+        Fx.run(() -> slider("Volume").setValue(-6));
         assertShows("-6.0 dB");
         click("Normalize");
-        Fx.await("lauter", 10, () -> ((Slider) test.active().content().lookup(".slider")).getValue() > 10);
+        Fx.await("lauter", 10, () -> slider("Volume").getValue() > 10);
         click("Shorten pauses");
         assertShows("/ 0:03.2");
         for (int i = 0; i < 5; i++) command("undo");
@@ -195,8 +195,6 @@ class AudioEditorTest {
         drag(0.5, 0.75);
         press(KeyCode.DELETE);
         assertShows("/ 0:03.0");
-        command("sound");
-        layout();
         Fx.run(() -> slider("Bass").setValue(0.5));
         settle();
         Fx.run(() -> assertEquals(0.5, slider("Bass").getValue()));

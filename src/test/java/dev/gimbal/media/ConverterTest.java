@@ -40,7 +40,7 @@ class ConverterTest {
     }
 
     private static Path convert(Path source, Output out, Style style) throws IOException {
-        return Converter.media(source, out, style, new Ffmpeg.Job(), p -> assertTrue(p >= 0 && p <= 1));
+        return Converter.media(source, out, style, VideoEdit.Boost.NONE, new Ffmpeg.Job(), p -> assertTrue(p >= 0 && p <= 1));
     }
 
     private static Path convert(Path source, MediaFormat format) throws IOException {
@@ -104,6 +104,9 @@ class ConverterTest {
         assertEquals("160x120, 4 s, sound", Films.describe(convert(source, new Output(MediaFormat.MP4, 0, 120, false), noir)));
         Path small = convert(source, new Output(MediaFormat.WEBM, 0.1, 0, false), Style.NONE);
         assertTrue(Files.size(small) < 130_000, "etwa 0,1 MB: " + Files.size(small));
+        Path better = Converter.media(source, new Output(MediaFormat.MKV, 0, 0, false), Style.NONE, new VideoEdit.Boost(480, 50), new Ffmpeg.Job(), p -> { });
+        assertEquals("640x480, 4 s, sound", Films.describe(better));
+        assertEquals(50, Ffmpeg.probe(better).fps(), 1);
     }
 
     @Test
@@ -131,7 +134,7 @@ class ConverterTest {
         assertEquals("320x240, 4 s, silent", Films.describe(convert(silent, MediaFormat.WEBM)));
         Ffmpeg.Job stopped = new Ffmpeg.Job();
         stopped.cancel();
-        assertThrows(CancellationException.class, () -> Converter.media(silent, new Output(MediaFormat.MKV, 0, 0, false), Style.NONE, stopped, p -> { }));
+        assertThrows(CancellationException.class, () -> Converter.media(silent, new Output(MediaFormat.MKV, 0, 0, false), Style.NONE, VideoEdit.Boost.NONE, stopped, p -> { }));
         assertFalse(Files.exists(dir.resolve("stumm.mkv")));
     }
 

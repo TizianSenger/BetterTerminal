@@ -50,7 +50,7 @@ Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts, das beim Tippe
 | Markierung ändern | mit dem Pfeil links anklicken, ziehen oder mit `Entf` löschen. Nach dem Zuschneiden oder Drehen geht das nicht mehr, dann hilft Rückgängig |
 | Unkenntlich machen | schwarzer Balken, verpixeln, weichzeichnen. **Für Passwörter den schwarzen Balken nehmen**, Verpixeltes lässt sich manchmal zurückrechnen |
 | Farbe aufnehmen | Klick ins Bild kopiert den Wert, etwa `#1E2A3B` |
-| **Adjust** (`C`) | [Looks und Farben](#looks-und-farben) |
+| Seiten rechts | [Looks und Farben](#looks-und-farben), **Size** (`6`) zum Vergrößern bis 4K und für jede andere Größe |
 
 - `Ctrl+Z` und `Ctrl+Y` gehen beliebig weit zurück und vor. **Compare** gedrückt halten zeigt das Original.
 - **Save** überschreibt die Datei nach einer Rückfrage, die alte Fassung kommt in den Papierkorb.
@@ -60,12 +60,16 @@ Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts, das beim Tippe
 
 ## Looks und Farben
 
-Gilt für Bilder und Videos gleich. **Adjust** oder die Taste `C` öffnet das Feld rechts:
+Gilt für Bilder und Videos gleich. Die Leiste rechts teilt alles in Seiten auf, `1` bis `5` öffnen sie:
 
-- **Looks:** 14 fertige Stimmungen wie **Cinematic**, **Vintage** oder **Noir**, jede als kleine Vorschau mit deinem Bild. **Strength** regelt, wie stark der Look wirkt.
-- **Auto** schlägt Werte für Licht und Farbe vor, **Reset** nimmt alles zurück.
-- **Regler:** Licht (Belichtung, Kontrast, Lichter, Schatten, Weiß, Schwarz), Farbe (Temperatur, Tönung, Dynamik, Sättigung), **Color mixer** für einzelne Farben, **Toning** für Schatten und Lichter in verschiedenen Farben, Klarheit, Vignette, Korn, Schärfe und Rauschen. Doppelklick auf den Namen stellt einen Regler zurück.
-- **Save look** hebt die jetzige Einstellung als eigenen Look auf. Er steht danach auch bei Videos und beim Umwandeln bereit; Rechtsklick löscht ihn. Eigene Looks liegen in `looks.json` im Profilordner.
+- **Looks** (`1`): 28 fertige Stimmungen wie **Cinematic**, **Vintage** oder **Noir**, jede als kleine Vorschau mit deinem Bild. Fährst du mit der Maus darüber, siehst du den Look sofort im großen Bild. **Strength** regelt, wie stark er wirkt.
+- **Light** (`2`): Belichtung, Kontrast, Lichter, Schatten, Weiß und Schwarz, dazu eine Gradationskurve für alles zusammen oder je Farbe. **Auto** schlägt Werte vor. Am Histogramm kannst du direkt ziehen, jeder Abschnitt gehört zu einem Regler.
+- **Color** (`3`): Temperatur, Tönung, Dynamik, Sättigung, drei Farbräder für Schatten, Mitten und Lichter und Regler für einzelne Farben.
+- **Effects** (`4`): Klarheit, Leuchten, Vignette, Korn, Schärfe und Rauschen.
+- **Areas** (`5`): ändert nur einen Teil des Bildes, etwa einen zu hellen Himmel oder die Schärfe im Hintergrund. Vorlage anklicken, dann die Punkte im Bild an ihren Platz ziehen.
+- **Vergleichen:** **Compare** gedrückt halten zeigt das Original, `B` stellt Vorher und Nachher mit einem Schieber nebeneinander.
+- Doppelklick auf den Namen stellt einen Regler zurück, **Reset all** alles.
+- **Save as look** hebt die jetzige Einstellung als eigenen Look auf. Er steht danach auch bei Videos und beim Umwandeln bereit; Rechtsklick löscht ihn. Eigene Looks liegen in `looks.json` im Profilordner.
 
 Look und Regler bleiben bis zum Speichern änderbar und liegen unter den Markierungen: Ein roter Pfeil bleibt rot.
 
@@ -76,10 +80,12 @@ Look und Regler bleiben bis zum Speichern änderbar und liegen unter den Markier
 - **Zuschneiden:** Knopf mit dem Rahmen drücken und im Bild ziehen. **Remove crop** nimmt den Rahmen wieder weg.
 - **Drehen**, **Tempo** von 0,25× bis 4×, **stumm** und **Lautstärke**.
 - **Kamera:** speichert das Bild an dieser Stelle als PNG und öffnet es, dort lässt es sich gleich beschriften.
-- **Adjust** (`C`): [Looks und Farben](#looks-und-farben), auch beim Abspielen zu sehen. Darunter Ein- und Ausblenden und **Steady a shaky recording** gegen leichtes Wackeln.
-- **Text** (`T`): blendet Text ein, mit Größe, Farbe und Position. **Starts here** und **Ends here** legen fest, von wo bis wo. Schneidest du davor etwas heraus, wandert der Text mit.
+- [Looks und Farben](#looks-und-farben), auch beim Abspielen zu sehen. Auf der Seite **Effects** stehen außerdem Ein- und Ausblenden und **Steady a shaky recording** gegen leichtes Wackeln.
+- **Cut pauses:** schneidet alle Stellen heraus, an denen niemand spricht.
+- **Text** (`T`): sechs Stile, vier Animationen. Den Text ziehst du im Bild an seinen Platz und in der Zeitleiste auf seine Zeit, an den Enden wird er länger oder kürzer. Schneidest du davor etwas heraus, wandert der Text mit.
 - **Sound** (`M`): [Klang](#klang) wie beim Ton, dazu Musik unter dem ganzen Video.
 - **Preview** (`P`): rechnet die nächsten 10 Sekunden genau so, wie sie exportiert werden. Nur dort hörst du Klang und Musik und siehst das beruhigte Bild. `Esc` geht zurück.
+- **Enhance** (`6`): vergrößert bis 4K und rechnet fehlende Zwischenbilder dazu, bis 120 Bilder je Sekunde. Das macht ruckelige Kameras und Zeitlupen flüssig. Mit einer neueren NVIDIA-Karte dauert das Sekunden, sonst rechnet der Prozessor, und das dauert. Vergrößern macht Kanten sauber und scharf, erfindet aber keine Einzelheiten.
 
 **Save** überschreibt MP4, MOV, MKV, WebM, AVI und WMV nach einer Rückfrage, die alte Fassung kommt in den Papierkorb; bei mehreren Tonspuren bleibt nur die erste. **Export** schreibt eine Kopie in einem dieser Formate, als GIF oder nur den Ton, auf Wunsch kleiner oder bis zu einer Größe in MB. Den Fortschritt zeigt die Leiste unten, **Stop export** bricht ab. **Copy command** kopiert den genauen FFmpeg-Befehl; mit Farben oder Text geht das nicht, weil dafür Hilfsdateien nötig sind.
 
@@ -115,7 +121,7 @@ Wer nur Anfang oder Ende kürzt, bekommt das in Sekunden und ohne Verlust, der S
 
 - **Videos:** MP4, MOV, MKV, WebM, AVI, WMV, GIF oder nur der Ton. Passen Bild und Ton unverändert in das neue Format, etwa von MP4 nach MOV, dauert es Sekunden und verliert nichts. Untertitel fallen weg.
 - **Bilder und Ton:** alle Formate, die Gimbal speichern kann.
-- **Mehrere Dateien:** mit **Add files** dazunehmen. Bilder und Videos bekommen auf Wunsch alle denselben Look.
+- **Mehrere Dateien:** mit **Add files** dazunehmen. Bilder und Videos bekommen auf Wunsch alle denselben Look, Videos auch 4K und 60 Bilder je Sekunde.
 - **Videos zusammenfügen:** bei mehreren Videos **Join them into one video** ankreuzen. Alle bekommen die Größe des ersten.
 
 **Media: stop converting** bricht ab.

@@ -106,6 +106,7 @@ class ConvertDialogTest {
             ((CheckBox) d.lookupAll(".check-box").stream().filter(c -> ((CheckBox) c).getText().startsWith("Join")).findFirst().orElseThrow()).fire();
             choose("Resolution", "480");
             assertFalse(box("Look").isVisible());
+            assertTrue(d.lookupAll(".check-box").stream().noneMatch(c -> ((CheckBox) c).getText().contains("4K") && c.isVisible()), "beim Zusammenfuegen nicht");
         }, "Convert");
         Path joined = dir.resolve("zweiter-joined.webm");
         Fx.await("ein Video", 60, () -> test.active() instanceof MediaTab t && t.file().equals(joined));
@@ -122,7 +123,7 @@ class ConvertDialogTest {
         Files.writeString(b, "kein Bild");
         convert(() -> ConvertDialog.open(test.app, List.of(a, b)), d -> {
             choose("Format", "JPEG");
-            box("Look").getSelectionModel().select(11);
+            choose("Look", "name=Black & white");
         }, "Convert");
         Path made = dir.resolve("a.jpg");
         Fx.await("offen", 20, () -> test.active() instanceof ImageTab t && t.file().equals(made));

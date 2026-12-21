@@ -2,6 +2,7 @@ package dev.gimbal.media;
 
 import dev.gimbal.files.FileTypes;
 import dev.gimbal.media.Ffmpeg.Info;
+import dev.gimbal.media.VideoEdit.Boost;
 import dev.gimbal.media.VideoPlan.Output;
 import javafx.embed.swing.SwingFXUtils;
 
@@ -40,12 +41,12 @@ final class Converter {
     }
 
     /** @param progress Anteil, der fertig ist, von 0 bis 1 */
-    static Path media(Path source, Output out, Style style, Ffmpeg.Job job, DoubleConsumer progress) throws IOException {
+    static Path media(Path source, Output out, Style style, Boost boost, Ffmpeg.Job job, DoubleConsumer progress) throws IOException {
         Info info = Ffmpeg.probe(source);
         if (out.format().soundOnly() && !info.sound()) throw new IOException("there is no sound in it");
         if (!out.format().soundOnly() && !info.video()) throw new IOException("there is no picture in it");
         Path target = ImageFiles.freeName(source, "", out.format().extension);
-        run(target, temp -> VideoPlan.convert(info, style, out, source, temp), info.seconds(), job, progress);
+        run(target, temp -> VideoPlan.convert(info, style, boost, out, source, temp, Gpu.powers()), info.seconds(), job, progress);
         return target;
     }
 

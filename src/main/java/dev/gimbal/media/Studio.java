@@ -6,10 +6,13 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -17,6 +20,7 @@ import javafx.scene.layout.VBox;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Der Rahmen aller drei Bearbeitungen: oben eine schmale Leiste mit dem, was immer gilt, rechts am Rand die Themen und
@@ -119,6 +123,18 @@ final class Studio {
 
     ReadOnlyStringProperty shownProperty() {
         return current.getReadOnlyProperty();
+    }
+
+    /** Die Leiste zum Abspielen fuer Ton und Video: in der Mitte der grosse Knopf, links Schneiden, rechts der Rest. */
+    static Node transport(HBox left, Button play, Label time, Consumer<String> command, HBox right) {
+        play.getStyleClass().add("studio-play");
+        HBox middle = new HBox(8, Ui.iconButton("fth-rewind", "Back 5 seconds (J)", () -> command.accept("back")), play,
+                Ui.iconButton("fth-fast-forward", "Forward 5 seconds (L)", () -> command.accept("forward")), time);
+        for (HBox b : new HBox[]{left, middle, right}) b.setAlignment(Pos.CENTER_LEFT);
+        FlowPane bar = new FlowPane(18, 4, left, middle, right);
+        bar.setAlignment(Pos.CENTER);
+        bar.getStyleClass().addAll("viewer-bar", "media-bar");
+        return bar;
     }
 
     /** Der Inhalt einer Seite: eine Ueberschrift, darunter so viel, wie gerade passt; der Rest scrollt. */

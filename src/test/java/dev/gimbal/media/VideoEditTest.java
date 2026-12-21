@@ -177,7 +177,6 @@ class VideoEditTest {
         BufferedImage plain = frame(film, 1);
         for (Style.Look look : Looks.BUILT_IN) {
             Style style = Style.NONE.with(look);
-            if (look.grade().get(Param.GRAIN) > 0) style = style.with(Param.GRAIN, -look.grade().get(Param.GRAIN)).with(look.grade().with(Param.GRAIN, 0).scaled(0));
             Grade grade = style.grade().with(Param.GRAIN, 0);
             e.set(e.now().with(Style.NONE.with(grade)));
             export(e, output(MediaFormat.MP4));
@@ -201,9 +200,9 @@ class VideoEditTest {
     @EnabledIf("ffmpeg")
     void showsTitlesAndFades() throws Exception {
         VideoEdit e = new VideoEdit(Ffmpeg.probe(film));
-        Title t = new Title("MMMM\nMMMM", 1000, 2000, Title.Place.MIDDLE, 0.3, 0xFFFFFF, true);
+        Title t = new Title("MMMM\nMMMM", 1000, 2000, 0.5, 0.5, 0.3, 0xFFFFFF, Title.Design.BOX, Title.Motion.NONE);
         e.set(e.now().titled(null, t));
-        assertEquals(e.now(), e.now().titled(new Title("fremd", 0, 1, Title.Place.TOP, 0.1, 0, false), null), "nichts zu tauschen");
+        assertEquals(e.now(), e.now().titled(Title.of("fremd", 0, 1), null), "nichts zu tauschen");
         Path out = exported(e, output(MediaFormat.MP4));
         assertTrue(bright(frame(out, 1.5)) > 500, "Text zu sehen");
         assertEquals(0, bright(frame(out, 0.5)));
@@ -224,9 +223,99 @@ class VideoEditTest {
         assertTrue((frame(out, 2).getRGB(80, 120) >> 16 & 0xFF) > 200);
         assertEquals(new Fade(1, 0), e.now().window(0, 1000).fade());
         assertEquals(new Fade(0, 1), e.now().window(1000, 4000).fade());
-        for (Title.Place p : Title.Place.values()) {
-            BufferedImage layer = new Title("Ein ziemlich langer Text, der gar nicht passt", 0, 1, p, 0.3, 0xFFFFFF, false).layer(320, 240);
-            for (int y = 0; y < 240; y++) assertEquals(0, layer.getRGB(1, y) >>> 24 | layer.getRGB(318, y) >>> 24, p + " bleibt im Bild");
+        for (Title.Design d : Title.Design.values()) {
+            for (double at : new double[]{0, 0.5, 1}) {
+                BufferedImage layer = Title.of("Ein ziemlich langer Text, der gar nicht passt", 0, 1).at(at, at).sized(0.3).with(d).layer(320, 240);
+                assertTrue(java.util.stream.IntStream.range(0, 240).anyMatch(y -> layer.getRGB(160, y) >>> 24 > 0), d + " ist zu sehen");
+                for (int y = 0; y < 240; y++) assertEquals(0, layer.getRGB(1, y) >>> 24 | layer.getRGB(318, y) >>> 24, d + " bleibt im Bild");
+            }
+        }
+    }
+
+    @Test
+    void titlesMoveAndCanBeDragged() {
+        Title t = Title.of("Hallo", 0, 2000).with(Title.Motion.RISE);
+        assertEquals(0, t.pose(0, 2).opacity());
+        assertEquals(0.07, t.pose(0, 2).down(), 1e-9);
+        assertEquals(new Title.Pose(1, 0, 0), t.pose(1, 2));
+        assertTrue(t.pose(1.9, 2).opacity() < 0.5);
+        assertTrue(t.with(Title.Motion.SLIDE).pose(0.1, 2).left() < 0);
+        assertEquals(new Title.Pose(1, 0, 0), t.with(Title.Motion.NONE).pose(0, 2));
+        Title up = t.dragged(0.2, -0.4, 640, 360);
+        assertTrue(up.x() > 0.5 && up.y() < 0.7);
+        assertEquals(0.5, t.dragged(0.01, 0, 640, 360).x(), "rastet in der Mitte ein");
+        assertEquals(1, t.dragged(9, 9, 640, 360).x(), "bleibt im Bild");
+        assertTrue(up.bounds(640, 360).getWidth() > 20);
+        assertEquals("neu", t.write("neu").colored(1).text());
+        assertEquals("Slide in", Title.Motion.SLIDE.toString());
+    }
+
+    @Test
+    @EnabledIf("ffmpeg")
+    void exportsMovingTitles() throws Exception {
+        VideoEdit e = new VideoEdit(Ffmpeg.probe(film));
+        for (Title.Motion m : Title.Motion.values()) {
+            e.set(State.of(CutList.whole(4000)).with(List.of(new Title("MMMM", 1000, 3000, 0.5, 0.5, 0.3, 0xFFFFFF, Title.Design.PLAIN, m))));
+            Path out = exported(e, output(MediaFormat.MP4));
+            assertTrue(bright(frame(out, 2)) > 500, m + " steht");
+            assertEquals(0, bright(frame(out, 0.9)), m + " noch nicht");
+            assertEquals(0, bright(frame(out, 3.1)), m + " nicht mehr");
+            if (m != Title.Motion.NONE) assertTrue(bright(frame(out, 1.12)) < bright(frame(out, 2)) / 2, m + " kommt erst");
+        }
+    }
+
+    @Test
+    @EnabledIf("ffmpeg")
+    void exportsAreasAndGlowLikeThePreview() throws Exception {
+        VideoEdit e = new VideoEdit(Ffmpeg.probe(film));
+        BufferedImage plain = frame(film, 1);
+        List<Area> areas = List.of(new Area(Area.Kind.LINEAR, 0.5, 0.2, 0.5, 0.8, false, Grade.NONE.with(Param.EXPOSURE, -0.4)),
+                new Area(Area.Kind.RADIAL, 0.25, 0.5, 0.5, 0.9, false, Grade.NONE.with(Param.SATURATION, -0.8).with(Param.CLARITY, 0.3)),
+                new Area(Area.Kind.RADIAL, 0.5, 0.5, 0.7, 0.8, true, Grade.NONE.with(Param.BLUR, 0.2)), Area.IDEAS.get(0).area().with(Grade.NONE));
+        Style style = Style.NONE.with(Param.GLOW, 0.6).with(areas);
+        e.set(e.now().with(style));
+        BufferedImage expected = Develop.apply(plain, style);
+        BufferedImage actual = frame(exported(e, output(MediaFormat.MP4)), 1);
+        for (int[] p : new int[][]{{80, 20}, {80, 120}, {80, 220}, {240, 120}, {240, 200}}) assertColor(expected.getRGB(p[0], p[1]), actual.getRGB(p[0], p[1]), p[0] + "," + p[1]);
+    }
+
+    @Test
+    @EnabledIf("ffmpeg")
+    void enlargesAndSmoothes() throws Exception {
+        VideoEdit e = new VideoEdit(Ffmpeg.probe(film));
+        State s = e.now().with(e.now().cuts().without(500, 3500)).with(new VideoEdit.Boost(480, 50));
+        assertEquals(new VideoPlan.Size(640, 480), VideoPlan.size(e.info, s, Output.STANDARD));
+        assertEquals(new VideoPlan.Size(1280, 960), VideoPlan.size(e.info, s.with(new VideoEdit.Boost(9999, 0)), Output.STANDARD), "hoechstens viermal");
+        assertFalse(s.onlyTrimmed());
+        // Einmal nur mit dem Prozessor und einmal mit dem, was dieser Rechner kann
+        for (Gpu.Powers powers : new Gpu.Powers[]{Gpu.Powers.NONE, Gpu.powers()}) {
+            Path out = dir.resolve("gross.mp4");
+            run(VideoPlan.export(e.info, s, Output.STANDARD, film, out, powers));
+            Info i = Ffmpeg.probe(out);
+            assertEquals("640x480", i.width() + "x" + i.height(), powers.toString());
+            assertEquals(50, i.fps(), 3, powers.toString()); // am Rand eines Stuecks fehlt ein Bild
+            assertEquals(1, i.seconds(), 0.15, powers.toString());
+            assertColor(frame(film, 0.2).getRGB(80, 120), frame(out, 0.2).getRGB(160, 240), "gleiche Farben, " + powers);
+        }
+        String slow = String.join(" ", VideoPlan.export(e.info, State.of(CutList.whole(4000)).faster(0.5).with(new VideoEdit.Boost(0, 60)), Output.STANDARD, film, dir.resolve("x.mp4")).arguments());
+        assertTrue(slow.contains("minterpolate=fps=120"), "Zeitlupe braucht doppelt so viele");
+        String fast = String.join(" ", VideoPlan.export(e.info, State.of(CutList.whole(4000)).faster(4).with(new VideoEdit.Boost(0, 60)), Output.STANDARD, film, dir.resolve("x.mp4")).arguments());
+        assertFalse(fast.contains("minterpolate"), "es sind schon genug");
+    }
+
+    @Test
+    @EnabledIf("ffmpeg")
+    void enlargesPictures() throws Exception {
+        BufferedImage small = new BufferedImage(40, 20, BufferedImage.TYPE_INT_ARGB);
+        for (int x = 0; x < 40; x++) for (int y = 0; y < 20; y++) small.setRGB(x, y, x < 20 ? 0xFFC02020 : 0x00000000);
+        assertEquals(new VideoPlan.Size(160, 80), Enlarger.size(40, 20, 4));
+        assertEquals(new VideoPlan.Size(40, 20), Enlarger.size(40, 20, 0.5), "nie kleiner");
+        assertTrue(Enlarger.size(12_000, 12_000, 4).width() <= ResizePanel.MAX);
+        for (Gpu.Powers powers : new Gpu.Powers[]{Gpu.Powers.NONE, Gpu.powers()}) {
+            BufferedImage large = Enlarger.run(small, Enlarger.size(40, 20, 4), powers);
+            assertEquals(160, large.getWidth());
+            assertColor(0xC02020, large.getRGB(40, 40), powers.toString());
+            assertTrue(large.getRGB(140, 40) >>> 24 < 10, "Durchsichtiges bleibt es, " + powers);
         }
     }
 

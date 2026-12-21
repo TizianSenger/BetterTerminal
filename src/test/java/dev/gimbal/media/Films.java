@@ -21,6 +21,13 @@ public final class Films {
         return target;
     }
 
+    /** 4 s, davon in der Mitte 2 s still. */
+    public static Path talk(Path target) throws IOException {
+        run(List.of("-f", "lavfi", "-i", "color=gray:s=320x240:r=25:d=4", "-f", "lavfi", "-i", "aevalsrc='0.4*sin(2000*t)*(lt(t,1)+gt(t,3))':d=4",
+                "-c:v", "libopenh264", "-b:v", "300k", "-pix_fmt", "yuv420p", "-c:a", "aac", target.toString()));
+        return target;
+    }
+
     /** 60 s, so schwer zu kodieren, dass man es abbrechen kann. */
     public static void longFilm(Path target) throws IOException {
         run(List.of("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=25:d=60", "-c:v", "libopenh264", "-b:v", "3M", target.toString()));

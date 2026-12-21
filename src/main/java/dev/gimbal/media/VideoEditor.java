@@ -28,7 +28,6 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -216,7 +215,8 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
 
             @Override
             public int selected() {
-                return edit.now().titles().indexOf(titles.selected());
+                Title t = titles.selected();
+                return t == null ? -1 : edit.now().titles().indexOf(t); // unveraenderliche Listen vertragen kein null
             }
         });
         getStyleClass().addAll("viewer", "video-editor");
@@ -309,17 +309,10 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         MediaUi.onSettled(volume, v -> soundChanged());
         mute.setDisable(!edit.info.sound());
         volume.setDisable(!edit.info.sound());
-        play.getStyleClass().add("studio-play");
-        HBox left = new HBox(4, cut, keep, MediaUi.button("Cut pauses", "fth-fast-forward", "Cut out every moment in which nobody speaks", this::cutPauses));
-        HBox middle = new HBox(8, Ui.iconButton("fth-rewind", "Back 5 seconds (J)", () -> command("back")), play,
-                Ui.iconButton("fth-fast-forward", "Forward 5 seconds (L)", () -> command("forward")), time);
+        HBox left = new HBox(4, cut, keep, MediaUi.button("Cut pauses", "fth-mic-off", "Cut out every moment in which nobody speaks", this::cutPauses));
         HBox right = new HBox(4, cropping, cropOptions, Ui.iconButton("fth-rotate-cw", "Rotate", () -> change(edit.now().turned())), speed, mute, volume,
                 Ui.iconButton("fth-camera", "Save this frame as an image", this::saveFrame));
-        FlowPane bar = new FlowPane(18, 4, left, middle, right);
-        for (HBox b : new HBox[]{left, middle, right}) b.setAlignment(Pos.CENTER_LEFT);
-        bar.setAlignment(Pos.CENTER);
-        bar.getStyleClass().addAll("viewer-bar", "media-bar", "studio-transport");
-        return bar;
+        return Studio.transport(left, play, time, this::command, right);
     }
 
     // ---------------------------------------------------------------- Zustand

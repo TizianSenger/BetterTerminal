@@ -110,7 +110,7 @@ final class TitlesPanel implements VideoStage.TitleMover {
             b.setTooltip(Ui.tooltip("Add text in this style, or change the selected one"));
             ImageView sample = new ImageView(SwingFXUtils.toFXImage(sample(d).layer(180, 76), null));
             sample.setPreserveRatio(true);
-            b.prefWidthProperty().bind(cards.widthProperty().subtract(18).divide(3));
+            b.prefWidthProperty().bind(cards.widthProperty().subtract(20).divide(3));
             sample.fitWidthProperty().bind(b.prefWidthProperty().subtract(6));
             b.setGraphic(sample);
             b.setOnAction(e -> pick(d));

@@ -9,7 +9,6 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -20,6 +19,7 @@ import java.util.function.Supplier;
 /** Die Gradationskurve zum Anfassen, fuer alles zusammen oder je Farbe. Doppelklick setzt einen Punkt zurueck. */
 final class CurveView extends VBox {
     /** Der Nutzer will diesen Stand. */
+    @FunctionalInterface
     interface Change {
         void to(Grade next, boolean amend);
     }
@@ -78,7 +78,6 @@ final class CurveView extends VBox {
         HBox head = new HBox(Ui.label("Curve", "section-title"), Ui.spacer(), dots);
         head.setAlignment(Pos.CENTER_LEFT);
         getChildren().addAll(head, field);
-        VBox.setVgrow(field, Priority.NEVER);
         field.setAccessibleText("Curve");
         field.setOnMouseMoved(e -> hover(nearest(e.getX(), e.getY())));
         field.setOnMouseExited(e -> {

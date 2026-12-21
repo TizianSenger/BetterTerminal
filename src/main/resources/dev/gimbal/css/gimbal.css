@@ -327,9 +327,9 @@
 .studio-dock { -fx-background-color: -gimbal-surface; -fx-background-radius: 6; -fx-border-color: -gimbal-border; -fx-border-radius: 6; -fx-padding: 5 8 5 8; }
 .studio-dock .ikonli-font-icon { -fx-icon-size: 17; }
 .studio-dock-area { -fx-padding: 8; }
-.studio-play { -fx-background-color: -gimbal-accent; -fx-background-radius: 20; -fx-min-width: 38; -fx-min-height: 38; -fx-max-width: 38; -fx-max-height: 38; -fx-padding: 0; }
-.studio-play:hover { -fx-background-color: -gimbal-accent; -fx-opacity: 0.9; }
-.studio-play .ikonli-font-icon { -fx-icon-color: -gimbal-on-accent; -fx-icon-size: 17; }
+.media-bar .button.studio-play { -fx-background-color: -gimbal-accent; -fx-background-radius: 20; -fx-min-width: 38; -fx-min-height: 38; -fx-max-width: 38; -fx-max-height: 38; -fx-padding: 0; }
+.media-bar .button.studio-play:hover { -fx-background-color: -gimbal-accent; -fx-opacity: 0.9; }
+.media-bar .button.studio-play .ikonli-font-icon { -fx-icon-color: -gimbal-on-accent; -fx-icon-size: 17; }
 .histogram { -fx-background-color: -gimbal-bg; }
 .media-line { -fx-background-color: -gimbal-border; -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; }
 .curve-field { -fx-background-color: -gimbal-bg; -fx-background-radius: 4; }

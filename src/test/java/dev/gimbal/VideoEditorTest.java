@@ -117,7 +117,7 @@ class VideoEditorTest {
     }
 
     private static void select(double from, double to) throws Exception {
-        drag(".wave-view", from, 0.5, to, 0.5);
+        drag(".wave-view", from, 0.92, to, 0.92); // unter der Spur mit den Texten
     }
 
     private static void assertShows(String text) throws Exception {
@@ -216,7 +216,7 @@ class VideoEditorTest {
         click("Rotate");
         assertShows("encoded again");
         command("saveAs");
-        Fx.run(() -> assertNull(find(".media-panel")));
+        Fx.run(() -> assertFalse(find(".studio-side").isVisible()));
     }
 
     private static Slider slider(String name) {
@@ -233,9 +233,9 @@ class VideoEditorTest {
 
     @Test
     void showsLooksWhilePlayingAndExportsThem() throws Exception {
-        command("adjust");
         Fx.await("Looks", 15, () -> test.active().content().lookupAll(".look-card").size() > 10);
-        click("Black & white");
+        Fx.run(() -> test.active().content().lookupAll(".look-card").stream().map(Button.class::cast).filter(b -> "Black & white".equals(b.getText())).findFirst().orElseThrow().fire());
+        command("effects");
         Fx.await("graues Bild", 10, () -> {
             int c = graded();
             return c > 0 && Math.abs((c >> 16 & 0xFF) - (c & 0xFF)) < 8;
@@ -255,6 +255,7 @@ class VideoEditorTest {
         Fx.run(() -> {
             ((javafx.scene.control.CheckBox) test.active().content().lookup(".media-panel .check-box")).fire();
         });
+        command("light");
         Fx.await("Auto", 10, () -> {
             button("Auto").fire();
             return slider("Exposure").getValue() != 0;
@@ -268,7 +269,7 @@ class VideoEditorTest {
     void writesTextIntoTheVideo() throws Exception {
         select(0.25, 0.25);
         command("text");
-        click("Add text here");
+        click("Classic");
         Fx.run(() -> {
             TextArea text = (TextArea) find(".media-panel .text-area");
             text.setText("H");
@@ -284,10 +285,19 @@ class VideoEditorTest {
         click("Starts here");
         assertShows("0:00.4 to 0:02.0");
         Fx.run(() -> slider("Size").setValue(0.2));
-        click("Dark box behind the text");
+        click("Neon"); // aendert den ausgewaehlten Text
+        assertEquals(1, Fx.get(VideoEditorTest::titlesShown));
+        click("Top left");
+        command("undo");
         command("undo");
         command("undo");
         Fx.run(() -> assertEquals(0.08, slider("Size").getValue(), 1e-6));
+        click("Middle");
+        drag(".video-stage", 0.5, 0.5, 0.5, 0.4); // im Bild ziehen
+        command("undo");
+        drag(".video-stage", 0.5, 0.5, 0.5, 0.45); // sitzt also wieder in der Mitte
+        command("undo");
+        command("undo");
         click("Delete text");
         assertEquals(0, Fx.get(VideoEditorTest::titlesShown));
         command("undo");
@@ -297,16 +307,14 @@ class VideoEditorTest {
     }
 
     private static int titlesShown() {
-        return (int) find(".video-stage").lookupAll("*").stream().filter(n -> n instanceof ImageView && n.getParent() != find(".video-stage")).count();
+        return (int) find(".video-stage").lookupAll("*").stream().filter(n -> n instanceof ImageView && n.getParent() != find(".video-stage") && n.getParent().isVisible()).count();
     }
 
     @Test
     void addsMusicAndCalculatesAPreview() throws Exception {
         command("sound");
         Fx.run(() -> {
-            @SuppressWarnings("unchecked")
-            ComboBox<Object> preset = (ComboBox<Object>) find(".media-panel .combo-box");
-            preset.setValue(preset.getItems().get(1));
+            button("Clear voice").fire();
             assertTrue(slider("Noise reduction").getValue() > 0);
         });
         Path song = dev.gimbal.media.Wavs.write(dir.resolve("musik.wav"), 8000, 16, 1, 1, t -> 0.2 * dev.gimbal.media.Wavs.sine(300, t));
@@ -325,6 +333,61 @@ class VideoEditorTest {
         assertShows("No music");
         click("Reset");
         Fx.run(() -> assertEquals(0, slider("Noise reduction").getValue()));
+    }
+
+    @Test
+    void movesTextInTheTimeline() throws Exception {
+        command("text");
+        click("Name tag");
+        assertShows("0:00.0 to 0:03.0");
+        // Spur unter Zeitmarken und Vorschaubildern; die Bilder kommen aus dem Hintergrund
+        double y = Fx.get(() -> {
+            Node wave = find(".wave-view");
+            double h = wave.getLayoutBounds().getHeight();
+            for (double at = 0.02; at < 1; at += 0.02) {
+                var b = wave.localToScene(wave.getLayoutBounds());
+                TestApp.mouse(wave, MouseEvent.MOUSE_MOVED, b.getMinX() + 0.3 * b.getWidth(), b.getMinY() + at * h);
+                if (wave.getCursor() == javafx.scene.Cursor.OPEN_HAND) return at + 0.02;
+            }
+            throw new AssertionError("kein Balken in der Zeitleiste");
+        });
+        drag(".wave-view", 0.3, y, 0.5, y);
+        assertShows("0:00.8 to 0:03.8");
+        drag(".wave-view", 0.948, y, 0.7, y);
+        assertShows("0:00.8 to 0:02.8");
+        command("undo");
+        assertShows("0:00.8 to 0:03.8");
+    }
+
+    @Test
+    void enhancesAndComparesSideBySide() throws Exception {
+        command("enhance");
+        Fx.await("Karte erkannt", 30, () -> TestApp.text(find(".studio-side")).matches("(?s).*(graphics card calculates|graphics card does|No suitable).*"));
+        click("Full HD");
+        click("60 fps");
+        command("compare");
+        Fx.run(() -> assertTrue(find(".compare-handle").getParent().isVisible()));
+        command("compare");
+        command("undo");
+        Fx.run(() -> assertFalse(button("60 fps").getStyleClass().contains("active")));
+        command("areas");
+        click("Soft background");
+        drag(".video-stage", 0.5, 0.5, 0.6, 0.5);
+        command("saveAs");
+        assertShows("encoded again");
+    }
+
+    @Test
+    void cutsPauses() throws Exception {
+        test.reset();
+        Path talk = Films.talk(dir.resolve("rede.mp4"));
+        edit(talk);
+        Fx.await("geschnitten", 20, () -> {
+            if (!button("Undo").isDisabled()) return true;
+            button("Cut pauses").fire();
+            return false;
+        });
+        assertShows("/ 0:02.4");
     }
 
     @Test

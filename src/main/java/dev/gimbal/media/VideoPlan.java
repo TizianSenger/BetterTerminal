@@ -7,6 +7,7 @@ import dev.gimbal.media.Grade.Param;
 import dev.gimbal.media.ImageFiles.Format;
 import dev.gimbal.media.ImageOps.Box;
 import dev.gimbal.media.VideoEdit.Audio;
+import dev.gimbal.media.VideoEdit.Boost;
 import dev.gimbal.media.VideoEdit.Fade;
 import dev.gimbal.media.VideoEdit.Music;
 import dev.gimbal.media.VideoEdit.State;
@@ -132,8 +133,12 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
 
     /** Ein anderes Format. Was hineinpasst, wird unveraendert uebernommen; das geht schnell und ohne Verlust. */
     static VideoPlan convert(Info info, Style style, Output out, Path source, Path target) {
+        return convert(info, style, Boost.NONE, out, source, target, Powers.NONE);
+    }
+
+    static VideoPlan convert(Info info, Style style, Boost boost, Output out, Path source, Path target, Powers powers) {
         MediaFormat format = out.format();
-        State whole = State.of(CutList.whole(info.millis())).with(style);
+        State whole = State.of(CutList.whole(info.millis())).with(style).with(boost);
         if (format.soundOnly()) {
             List<String> a = new ArrayList<>(List.of("-i", source.toString(), "-map", "0:a:0"));
             a.addAll(format.keepsSound(info.sounds()) ? List.of("-c:a", "copy") : format.soundCodec());
@@ -141,14 +146,14 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
             a.add(target.toString());
             return plain(a);
         }
-        if (format == MediaFormat.GIF || !out.untouched() || !style.none()) return export(info, whole, out, source, target);
+        if (format == MediaFormat.GIF || !out.untouched() || !style.none() || !boost.equals(Boost.NONE)) return export(info, whole, out, source, target, powers);
         List<String> a = new ArrayList<>(List.of("-i", source.toString(), "-map", "0:v:0", "-map", "0:a?"));
         if (format.keepsPicture(info.codec())) {
             a.addAll(List.of("-c:v", "copy"));
             a.addAll(tag(info, format));
         } else {
             a.addAll(List.of("-vf", (info.hdr() ? FROM_HDR + "," : "") + "scale=trunc(iw/2)*2:trunc(ih/2)*2"));
-            a.addAll(format.pictureCodec(bits(info, whole, out, info.sound())));
+            a.addAll(format.pictureCodec(bits(info, whole, out, info.sound()), Math.max(info.width(), info.height()) <= MOST_ENCODED ? powers.encoder() : ""));
         }
         a.addAll(format.keepsSound(info.sounds()) ? List.of("-c:a", "copy") : format.soundCodec());
         a.addAll(format.container());

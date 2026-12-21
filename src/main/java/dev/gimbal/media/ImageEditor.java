@@ -266,7 +266,15 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private Node dock() {
         ToggleGroup group = new ToggleGroup();
         for (Tool t : Tool.values()) tools.put(t, MediaUi.tool(group, t.icon, t.tooltip, () -> select(t)));
-        FlowPane bar = new FlowPane(3, 4);
+        // Nur so breit wie noetig; ein FlowPane nimmt sonst immer die ganze Zeile
+        FlowPane bar = new FlowPane(3, 4) {
+            @Override
+            protected double computePrefWidth(double height) {
+                double sum = getInsets().getLeft() + getInsets().getRight();
+                for (Node n : getManagedChildren()) sum += Math.ceil(n.prefWidth(-1)) + getHgap();
+                return Math.min(sum, getPrefWrapLength());
+            }
+        };
         bar.setAlignment(Pos.CENTER);
         bar.getStyleClass().addAll("media-bar", "studio-dock");
         for (Tool t : Tool.values()) {
