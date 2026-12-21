@@ -13,6 +13,8 @@ if (Get-Process Gimbal -ErrorAction SilentlyContinue | Where-Object { $_.Path -l
 
 & $PSScriptRoot\fetch-bundle.ps1
 
+# jlink schreibt manche Dateien schreibgeschuetzt; daran scheiterte sonst das Aufraeumen beim naechsten Mal
+if (Test-Path build\runtime) { Remove-Item -Recurse -Force build\runtime }
 $mavenArgs = @('-q', '-B', 'clean', 'package', '-Dbuild.dir=build')
 if ($SkipTests) { $mavenArgs += '-DskipTests' }
 & mvn @mavenArgs
