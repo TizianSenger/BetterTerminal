@@ -91,6 +91,21 @@ Copy-Item "$unpacked\*\bin\ffmpeg.exe", "$unpacked\*\bin\*.dll", "$unpacked\*\LI
 Remove-Item -Recurse -Force $unpacked
 Write-Host "FFmpeg ist bereit"
 
+# Modelle fuer die Bildbearbeitung, rund 340 MB; Quellen, Lizenzen und Pruefsummen in scripts/servers/ai.json
+New-Item -ItemType Directory -Force "$bundle\ai" | Out-Null
+foreach ($m in (Get-Content -Raw scripts\servers\ai.json | ConvertFrom-Json).models) {
+    $archive = ".cache\ai-$($m.file)"
+    if (-not (Test-Path $archive)) {
+        Write-Host "Lade $($m.name) ..."
+        Invoke-WebRequest -UseBasicParsing $m.url -OutFile "$archive.part"
+        Move-Item "$archive.part" $archive
+    }
+    if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $m.sha256) { throw "Pruefsumme von $archive stimmt nicht. Datei loeschen und erneut bauen." }
+    Copy-Item $archive "$bundle\ai\$($m.file)"
+}
+Copy-Item scripts\servers\ai-licenses\* "$bundle\ai"
+Write-Host "KI-Modelle sind bereit"
+
 if (Test-Path $final) { Remove-Item -Recurse -Force $final }
 Move-Item $bundle $final
 Write-Host "Fertig: alles liegt in $final"

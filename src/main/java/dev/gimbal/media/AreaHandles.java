@@ -90,6 +90,7 @@ final class AreaHandles {
     }
 
     private static List<Grip> grips(Area a) {
+        if (a.kind() == Kind.MASK) return List.of(); // liegt fest auf dem Motiv
         return a.kind() == Kind.LINEAR ? List.of(Grip.START, Grip.END, Grip.MOVE) : List.of(Grip.RIGHT, Grip.BOTTOM, Grip.MOVE);
     }
 
@@ -109,7 +110,7 @@ final class AreaHandles {
         grip = a == null ? null : gripAt(a, x, y);
         if (grip == null) {
             for (int i = 0; i < subject.areas().size(); i++) {
-                if (place(subject.areas().get(i), Grip.MOVE).distance(x, y) >= REACH) continue;
+                if (subject.areas().get(i).kind() == Kind.MASK || place(subject.areas().get(i), Grip.MOVE).distance(x, y) >= REACH) continue;
                 subject.select(i);
                 grip = Grip.MOVE;
             }
@@ -151,10 +152,10 @@ final class AreaHandles {
         if (!active) return;
         Area chosen = current();
         for (Area a : subject.areas()) {
-            if (a == chosen) continue;
+            if (a == chosen || a.kind() == Kind.MASK) continue;
             dot(place(a, Grip.MOVE), Color.gray(0.8, 0.7));
         }
-        if (chosen == null) return;
+        if (chosen == null || chosen.kind() == Kind.MASK) return;
         if (chosen.kind() == Kind.LINEAR) linear(chosen);
         else radial(chosen);
         for (Grip g : grips(chosen)) dot(place(chosen, g), g == Grip.MOVE ? Color.web("#ff5a5f") : Color.WHITE);

@@ -354,6 +354,9 @@
 .compare-handle .ikonli-font-icon { -fx-icon-color: #1b1f27; -fx-icon-size: 17; }
 .compare-tag { -fx-background-color: rgba(10,12,18,0.7); -fx-background-radius: 4; -fx-text-fill: white; -fx-padding: 3 8 3 8; -fx-font-size: 12px; }
 .media-panel { -fx-background-color: -gimbal-surface; -fx-padding: 16 18 22 18; }
+.ai-button { -fx-alignment: center-left; -fx-padding: 9 12 9 12; -fx-graphic-text-gap: 10; }
+.busy-pane { -fx-background-color: rgba(8,10,16,0.55); }
+.busy-box { -fx-background-color: -gimbal-surface; -fx-background-radius: 6; -fx-border-color: -gimbal-border; -fx-border-radius: 6; -fx-padding: 22 26 20 26; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 18, 0, 0, 5); }
 .filmstrip { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-padding: 2 6 0 6; }
 .filmstrip .list-cell { -fx-background-color: transparent; -fx-padding: 3; -fx-border-color: transparent; -fx-border-width: 2; -fx-border-radius: 5; -fx-opacity: 0.65; -fx-cursor: hand; }
 .filmstrip .list-cell:filled:hover { -fx-opacity: 1; -fx-background-color: transparent; }

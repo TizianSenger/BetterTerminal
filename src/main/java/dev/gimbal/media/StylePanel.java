@@ -390,6 +390,22 @@ final class StylePanel implements AreaHandles.Subject {
         subject.change(withArea(index, next), amend);
     }
 
+    private static String title(Area a) {
+        return switch (a.kind()) {
+            case LINEAR -> "Gradient";
+            case RADIAL -> a.inverted() ? "Around a circle" : "Circle";
+            case MASK -> a.inverted() ? "Background" : "Subject";
+        };
+    }
+
+    /** Fuegt fertige Bereiche als einen Schritt hinzu und waehlt den letzten aus. */
+    void addAreas(List<Area> more) {
+        List<Area> all = new ArrayList<>(areas());
+        all.addAll(more);
+        area = all.size() - 1;
+        subject.change(subject.style().with(all), false);
+    }
+
     private void addArea(Area a) {
         area = areas().size();
         change(area, a, false);
@@ -408,8 +424,8 @@ final class StylePanel implements AreaHandles.Subject {
         for (int i = 0; i < all.size(); i++) {
             int index = i;
             Area a = all.get(i);
-            Button b = MediaUi.button((i + 1) + "   " + (a.kind() == Area.Kind.LINEAR ? "Gradient" : a.inverted() ? "Around a circle" : "Circle"),
-                    a.kind() == Area.Kind.LINEAR ? "fth-sunset" : "fth-circle", "Select this area", () -> select(index));
+            Button b = MediaUi.button((i + 1) + "   " + title(a),
+                    a.kind() == Area.Kind.LINEAR ? "fth-sunset" : a.kind() == Area.Kind.MASK ? "fth-user" : "fth-circle", "Select this area", () -> select(index));
             b.setMaxWidth(Double.MAX_VALUE);
             b.getStyleClass().add("area-row");
             if (i == area) b.getStyleClass().add("active");

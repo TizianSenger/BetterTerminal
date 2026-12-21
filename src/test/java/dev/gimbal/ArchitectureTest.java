@@ -25,10 +25,11 @@ class ArchitectureTest {
     /** Paket -> was es hoechstens benutzen darf. */
     private static final Map<String, Set<String>> ALLOWED = Map.of(
             "core", Set.of(),
+            "ai", Set.of("core"),
             "theme", Set.of("core"),
             "lsp", Set.of("core", "git", "terminal"),
             "viewer", Set.of("core", "ext", "files", "ui", "media"),
-            "media", Set.of("core", "ext", "files", "terminal", "theme", "ui"),
+            "media", Set.of("ai", "core", "ext", "files", "terminal", "theme", "ui"),
             "search", Set.of("core", "ext", "files", "ui"),
             "run", Set.of("core", "ext", "terminal", "ui"),
             "weather", Set.of("core", "ext", "theme", "ui"));

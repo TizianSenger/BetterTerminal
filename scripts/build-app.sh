@@ -37,6 +37,15 @@ mkdir -p .cache/bundle/ffmpeg
 tar -xJf ".cache/$FFMPEG_FILE" -C .cache/bundle/ffmpeg --strip-components=2 "${FFMPEG_FILE%.tar.xz}/bin/ffmpeg"
 tar -xJf ".cache/$FFMPEG_FILE" -C .cache/bundle/ffmpeg --strip-components=1 "${FFMPEG_FILE%.tar.xz}/LICENSE.txt"
 
+# Modelle fuer die Bildbearbeitung; Quellen, Lizenzen und Pruefsummen in scripts/servers/ai.json
+mkdir -p .cache/bundle/ai
+node -p 'require("./scripts/servers/ai.json").models.map(m => [m.file, m.url, m.sha256].join(" ")).join("\n")' | while read -r FILE URL SHA; do
+  [ -f ".cache/ai-$FILE" ] || { curl -fSL -o ".cache/ai-$FILE.part" "$URL"; mv ".cache/ai-$FILE.part" ".cache/ai-$FILE"; }
+  echo "$SHA  .cache/ai-$FILE" | sha256sum -c --quiet
+  cp ".cache/ai-$FILE" ".cache/bundle/ai/$FILE"
+done
+cp scripts/servers/ai-licenses/* .cache/bundle/ai/
+
 mvn -q -B clean package -Dbuild.dir=build
 
 # Schneller starten (AppCDS), wie in build-app.ps1

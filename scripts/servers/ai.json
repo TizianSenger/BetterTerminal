@@ -1,0 +1,45 @@
+{
+  "comment": "Modelle fuer die Bildbearbeitung. Alle duerfen kommerziell benutzt und weitergegeben werden; die Lizenzhinweise liegen in ai-licenses und kommen mit ins Paket. Real-ESRGAN: Gewichte Zahl fuer Zahl mit den Originalen der Autoren verglichen.",
+  "models": [
+    {
+      "file": "enlarge-fast.onnx",
+      "name": "Real-ESRGAN general x4v3",
+      "license": "BSD-3-Clause, Copyright (c) 2021 Xintao Wang",
+      "source": "https://github.com/xinntao/Real-ESRGAN",
+      "url": "https://huggingface.co/julienkay/Real-ESRGAN-onnx/resolve/1ce5efdac214aba21df96f678ccbb8f823c4ab56/onnx/realesr-general-x4v3.onnx",
+      "sha256": "2320f29a244ab02758a81283d627d9d86f4f7621da18f3ff51f48ceff4856a8a"
+    },
+    {
+      "file": "enlarge-fine.onnx",
+      "name": "Real-ESRGAN x4plus",
+      "license": "BSD-3-Clause, Copyright (c) 2021 Xintao Wang",
+      "source": "https://github.com/xinntao/Real-ESRGAN",
+      "url": "https://huggingface.co/julienkay/Real-ESRGAN-onnx/resolve/1ce5efdac214aba21df96f678ccbb8f823c4ab56/onnx/RealESRGAN_x4plus.onnx",
+      "sha256": "249541812cd304f157c230e5019e2710c3ae91204e7f5bb292cd792b4a44cd0d"
+    },
+    {
+      "file": "fill.onnx",
+      "name": "LaMa (big-lama)",
+      "license": "Apache-2.0, Copyright (c) 2021 Samsung Research",
+      "source": "https://github.com/advimman/lama",
+      "url": "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx",
+      "sha256": "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6"
+    },
+    {
+      "file": "subject.onnx",
+      "name": "BiRefNet lite",
+      "license": "MIT, Copyright (c) 2024 ZhengPeng",
+      "source": "https://github.com/ZhengPeng7/BiRefNet",
+      "url": "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/de15b22ba131738a16dff04aab8bdf8dc32e3ac1/onnx/model_fp16.onnx",
+      "sha256": "d39b897ceb16ae654c1731f3dba0cf9b368d9cae74b5a57459b455cc8bfec402"
+    },
+    {
+      "file": "faces.onnx",
+      "name": "YuNet",
+      "license": "MIT, Copyright (c) 2020 Shiqi Yu",
+      "source": "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet",
+      "url": "https://huggingface.co/opencv/face_detection_yunet/resolve/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    }
+  ]
+}

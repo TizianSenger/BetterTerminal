@@ -41,6 +41,7 @@ public final class MediaCommands {
         add(app, active, "effects", "page: effects", "fth-star", "4");
         add(app, active, "areas", "page: areas", "fth-target", "5");
         add(app, active, "enhance", "page: upscale and smooth motion", "fth-trending-up", "6");
+        add(app, active, "ai", "page: AI", "fth-cpu", "7");
         add(app, active, "compare", "before and after side by side", "fth-columns", "B");
         add(app, active, "text", "text in the video", "fth-type", "T");
         add(app, active, "sound", "sound and effects", "fth-music", "M");

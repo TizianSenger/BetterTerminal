@@ -48,6 +48,23 @@ public final class ImageEdit {
         }
 
         /** Look und Farbregler; davon gibt es hoechstens einen Schritt. */
+        /**
+         * Ein Schritt der KI: Das Ergebnis liegt schon vor. Neu gerechnet wird nur, wenn sich davor etwas geaendert hat.
+         *
+         * @param geometry die Bildpunkte liegen danach woanders
+         * @param again    rechnet noch einmal
+         */
+        static Step ready(BufferedImage in, BufferedImage out, boolean geometry, UnaryOperator<BufferedImage> again) {
+            return new Step(img -> same(img, in) ? out : again.apply(img), geometry, null, null);
+        }
+
+        private static boolean same(BufferedImage a, BufferedImage b) {
+            if (a == b) return true;
+            int w = a.getWidth();
+            int h = a.getHeight();
+            return w == b.getWidth() && h == b.getHeight() && java.util.Arrays.equals(a.getRGB(0, 0, w, h, null, 0, w), b.getRGB(0, 0, w, h, null, 0, w));
+        }
+
         private static Step style(Style style) {
             return new Step(img -> Develop.apply(img, style), false, null, style);
         }
@@ -84,6 +101,62 @@ public final class ImageEdit {
         if (step.geometry && last >= 0 && next.get(last).style != null) next.add(last, step);
         else next.add(step);
         history.push(List.copyOf(next));
+    }
+
+    /** Zuschneiden; die Bereiche bleiben dabei an ihrer Stelle im Bild. @param w Breite, h Hoehe davor */
+    synchronized void crop(ImageOps.Box box, int w, int h) {
+        Style now = style();
+        List<Step> next = new ArrayList<>(steps());
+        int last = next.size() - 1;
+        Step step = Step.reshape(img -> ImageOps.crop(img, box));
+        if (last >= 0 && next.get(last).style != null) {
+            next.set(last, step);
+            next.add(Step.style(now.with(now.areas().stream().map(a -> a.cropped(box, w, h)).toList())));
+        } else {
+            next.add(step);
+        }
+        history.push(List.copyOf(next));
+    }
+
+    /** Bis hier ist es das Bild selbst; danach kommen Farben, Markierungen und Geschwaerztes. */
+    private int below(List<Step> steps) {
+        for (int i = 0; i < steps.size(); i++) if (steps.get(i).style != null) return i;
+        for (int i = steps.size(); i > 0; i--) if (steps.get(i - 1).geometry) return i;
+        return 0;
+    }
+
+    /** Das Bild ohne Farben und Markierungen; damit arbeitet die KI. Blockiert. */
+    BufferedImage base() {
+        List<Step> steps = steps();
+        return renderAside(steps.subList(0, below(steps)));
+    }
+
+    /**
+     * Fuegt etwas unter den Farben und Markierungen ein. Die bleiben aenderbar, und ein Regler loest die KI nicht noch
+     * einmal aus.
+     *
+     * @param scale so viel groesser ist das Bild danach; Markierungen wachsen mit
+     */
+    synchronized void insertBelow(Step step, double scale) {
+        List<Step> next = new ArrayList<>(steps());
+        int at = below(next);
+        if (scale != 1) {
+            // Geschwaerztes laesst sich nicht mitvergroessern; dann kommt der Schritt eben zuletzt
+            if (next.subList(at, next.size()).stream().anyMatch(s -> s.style == null && s.mark == null)) at = next.size();
+            for (int i = at; i < next.size(); i++) if (next.get(i).mark != null) next.set(i, Step.mark(scaled(next.get(i).mark, scale)));
+        }
+        next.add(at, step);
+        history.push(List.copyOf(next));
+    }
+
+    /** False, wenn etwas dabei ist, das sich nicht mitvergroessern laesst. */
+    boolean canScale() {
+        List<Step> steps = steps();
+        return steps.subList(below(steps), steps.size()).stream().allMatch(s -> s.style != null || s.mark != null);
+    }
+
+    private static Mark scaled(Mark m, double f) {
+        return new Mark(m.shape(), m.points().stream().map(p -> new double[]{p[0] * f, p[1] * f}).toList(), m.argb(), m.width() * f, m.text());
     }
 
     /** Look und Farben, wie sie jetzt gelten. */

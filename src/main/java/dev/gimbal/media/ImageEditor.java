@@ -1,5 +1,6 @@
 package dev.gimbal.media;
 
+import dev.gimbal.ai.Vision;
 import dev.gimbal.core.Activity;
 import dev.gimbal.core.Async;
 import dev.gimbal.core.Texts;
@@ -14,6 +15,7 @@ import dev.gimbal.media.ImageOps.Shape;
 import dev.gimbal.ui.Dialogs;
 import dev.gimbal.ui.ImageStage;
 import dev.gimbal.ui.Ui;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.embed.swing.SwingFXUtils;
@@ -24,6 +26,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -40,17 +43,22 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 
 /**
  * Die Oberflaeche zum Bearbeiten eines Bildes: oben das Bild, unten die Werkzeuge. Was getan wird, merkt sich
@@ -72,6 +80,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         BLACK("fth-eye-off", "Black out, e.g. a password", null, Redaction.BLACK),
         PIXELATE("fth-grid", "Pixelate", null, Redaction.PIXELATE),
         BLUR("fth-droplet", "Blur", null, Redaction.BLUR),
+        ERASE("fth-delete", "Remove: paint over what should disappear", null, null),
         PICK("fth-target", "Pick a color: a click copies it", null, null);
 
         final String icon;
@@ -89,6 +98,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     /** Schrift und Nummern sind so viel groesser als der Strich. */
     private static final double TEXT_SCALE = 6;
+    /** Zum Entfernen uebermalt man grosszuegig. */
+    private static final double BRUSH_SCALE = 6;
+    private static final int ERASER = 0xFFFF3B5C;
     /** So nah muss die Maus an etwas sein, in Punkten auf dem Schirm. */
     private static final double REACH = 8;
     /** Laengere Seite eines 4K-Bildes. */
@@ -123,6 +135,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private final ToggleButton splitButton = MediaUi.tool(null, "fth-columns", "Before and after side by side (B)", () -> command("compare"));
     /** Farbe und Strich; nur zu sehen, wenn das Werkzeug sie braucht. */
     private final HBox penOptions = new HBox(6);
+    private final BusyPane busy = new BusyPane(this::stopThinking);
+    private final CheckBox withAi = new CheckBox("Draw new details with AI");
+    /** Was die KI gerade rechnet; null = nichts. */
+    private Vision.Job thinking;
     /** Ein Look, der nur zum Ausprobieren zu sehen ist; null = keiner. */
     private Style peeked;
 
@@ -185,6 +201,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         studio = new Studio(this);
         style.addTo(studio);
         studio.gap();
+        studio.page("ai", "fth-cpu", "AI", "Remove things, portraits, repair (7)", aiPage());
         studio.page("size", "fth-maximize-2", "Size", "Upscale to 4K, or any other size (6)", sizePage());
         studio.page("save", "fth-share", "Export", "Save a copy, in any format (Ctrl+Shift+S)", saveAs.node(this::chooseName));
         studio.shownProperty().addListener((o, a, id) -> {
@@ -216,7 +233,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         thickness.setTooltip(Ui.tooltip("Thickness and text size"));
         thickness.setFocusTraversable(false);
 
-        setCenter(stage);
+        setCenter(new StackPane(stage, busy));
         setBottom(dock());
         top();
         stage.show(originalImage);
@@ -244,7 +261,134 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         for (int f : new int[]{2, 4}) factors.getChildren().add(Ui.button(f + "× larger", "fth-maximize-2", () -> enlarge(f)));
         factors.getChildren().add(Ui.button("To 4K", "fth-monitor", () -> enlarge((double) UHD / Math.max(shown.getWidth(), shown.getHeight()))));
         return Studio.sheet("Size", Ui.label("Upscale", "section-title"),
-                Ui.label("Makes small pictures larger, with smooth and sharp edges.", "muted", "wrap"), factors, resize.node());
+                Ui.label("Makes small pictures larger. With AI, fine details are drawn anew.", "muted", "wrap"), withAi, factors, resize.node());
+    }
+
+    private Node aiPage() {
+        withAi.setSelected(Vision.available());
+        withAi.setDisable(!Vision.available());
+        Label note = Ui.label(Vision.available() ? "Everything runs on this computer, no picture leaves it." : Vision.MISSING, "muted", "wrap");
+        VBox all = new VBox(16,
+                group("Remove", ai("Paint over something", "fth-delete", "Paint over what should disappear", () -> select(Tool.ERASE)),
+                        ai("Remove the subject", "fth-user-x", "Finds the main person or thing and removes it", () -> think("Removing the subject", Retouch.removeSubject(), false)),
+                        ai("Remove the background", "fth-scissors", "Keeps only the subject, on a transparent background", () -> think("Cutting out the subject", Retouch.removeBackground(), false))),
+                group("Subject and background", ai("Blur the background", "fth-aperture", "Sharp subject, soft background",
+                                () -> findSubject(true, Grade.NONE.with(Grade.Param.BLUR, 0.4))),
+                        ai("Brighten the subject", "fth-sun", "Lifts the subject out of the picture", () -> findSubject(false, Grade.NONE.with(Grade.Param.EXPOSURE, 0.18).with(Grade.Param.CLARITY, 0.15))),
+                        ai("Gray background", "fth-droplet", "Only the subject stays in color", () -> findSubject(true, Grade.NONE.with(Grade.Param.SATURATION, -1)))),
+                group("Portrait", ai("Bright eyes", "fth-eye", "Makes the eyes a little brighter and clearer", () -> findFaces(Retouch::brightEyes)),
+                        ai("Soft skin", "fth-smile", "Smooths the skin in every face", () -> findFaces(Retouch::softSkin))),
+                group("Repair", ai("Repair a pixelated picture", "fth-grid", "Draws blocky or very coarse pictures anew", this::repair)));
+        all.setDisable(!Vision.available());
+        return Studio.sheet("AI", note, all);
+    }
+
+    private static Node group(String title, Node... buttons) {
+        VBox box = new VBox(6, Ui.label(title, "section-title"));
+        box.getChildren().addAll(buttons);
+        return box;
+    }
+
+    private static Button ai(String title, String icon, String help, Runnable action) {
+        Button b = Ui.button(title, icon, action, "ai-button");
+        b.setMaxWidth(Double.MAX_VALUE);
+        b.setTooltip(Ui.tooltip(help));
+        b.setFocusTraversable(false);
+        return b;
+    }
+
+    // ---------------------------------------------------------------- KI
+
+    private void stopThinking() {
+        if (thinking != null) thinking.cancel();
+    }
+
+    /** Laesst die KI rechnen; so lange ist nur Abbrechen moeglich. */
+    private <T> void think(String what, Callable<T> work, Consumer<T> then, Vision.Job job) {
+        if (thinking != null) return;
+        thinking = job;
+        busy.begin(what + " …");
+        for (Node n : new Node[]{getTop(), getRight(), getBottom()}) n.setDisable(true);
+        Activity.Task task = app.activity.start(what + " …");
+        Async.run(work, result -> {
+            task.done(what + " is done");
+            calm();
+            then.accept(result);
+        }, t -> {
+            calm();
+            if (t instanceof CancellationException) {
+                task.failed("Stopped: " + what);
+                return;
+            }
+            task.failed(what + " failed");
+            app.workspace().toast(what + " failed: " + Texts.message(t), Tone.ERROR);
+        });
+    }
+
+    private void calm() {
+        thinking = null;
+        busy.end();
+        for (Node n : new Node[]{getTop(), getRight(), getBottom()}) n.setDisable(false);
+        focus();
+    }
+
+    private record Thought(BufferedImage in, BufferedImage out) {}
+
+    /** Aendert das Bild selbst, unter Farben und Markierungen. @param geometry es wird dabei groesser */
+    private void think(String what, Retouch.Work work, boolean geometry) {
+        Vision.Job job = new Vision.Job();
+        think(what, () -> {
+            BufferedImage in = geometry && !edit.canScale() ? edit.render() : edit.base();
+            return new Thought(in, work.run(in, job, part -> Platform.runLater(() -> busy.progress(part))));
+        }, t -> {
+            Step step = Step.ready(t.in(), t.out(), geometry, img -> {
+                try {
+                    return work.run(img, new Vision.Job(), part -> { });
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            edit.insertBelow(step, geometry ? (double) t.out().getWidth() / t.in().getWidth() : 1);
+            crop = null;
+            changed();
+        }, job);
+    }
+
+    /** Legt einen Bereich genau auf das Motiv oder auf alles dahinter. */
+    private void findSubject(boolean background, Grade grade) {
+        Vision.Job job = new Vision.Job();
+        think("Looking for the subject", () -> Mask.of(Vision.subject(edit.base(), job, part -> Platform.runLater(() -> busy.progress(part)))), mask -> {
+            style.addAreas(List.of(Area.of(mask, background, grade)));
+            studio.show(StylePanel.AREAS);
+        }, job);
+    }
+
+    @FunctionalInterface
+    private interface Portrait {
+        List<Area> areas(List<Vision.Face> faces, int width, int height);
+    }
+
+    private void findFaces(Portrait portrait) {
+        Vision.Job job = new Vision.Job();
+        think("Looking for faces", () -> {
+            BufferedImage image = edit.base();
+            return portrait.areas(Vision.faces(image, job), image.getWidth(), image.getHeight());
+        }, areas -> {
+            if (areas.isEmpty()) {
+                app.workspace().toast("No face found in this picture.", Tone.INFO);
+                return;
+            }
+            style.addAreas(areas);
+            studio.show(StylePanel.AREAS);
+        }, job);
+    }
+
+    private void repair() {
+        think("Repairing the picture", (image, job, progress) -> {
+            int block = Mask.blockSize(image);
+            // Ohne erkennbare Kloetzchen ist es nur unscharf; dann steckt meist etwa halb so viel darin
+            return Retouch.repair(block > 1 ? block : 2).run(image, job, progress);
+        }, false);
     }
 
     private void enlarge(double factor) {
@@ -253,6 +397,11 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             app.workspace().toast("The picture is already that large.", Tone.INFO);
             return;
         }
+        if (withAi.isSelected() && Retouch.canEnlarge(shown.getWidth(), shown.getHeight())) {
+            think("Enlarging to " + size.width() + " × " + size.height(), Retouch.enlarge(size), true);
+            return;
+        }
+        if (withAi.isSelected() && Vision.available()) app.workspace().toast("The picture is too large for the AI, Gimbal enlarges it without.", Tone.INFO);
         app.activity.note("Enlarging to " + size.width() + " × " + size.height());
         add(Step.reshape(img -> Enlarger.apply(img, size)));
     }
@@ -268,6 +417,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private Node dock() {
         ToggleGroup group = new ToggleGroup();
         for (Tool t : Tool.values()) tools.put(t, MediaUi.tool(group, t.icon, t.tooltip, () -> select(t)));
+        tools.get(Tool.ERASE).setDisable(!Vision.available());
         // Nur so breit wie noetig; ein FlowPane nimmt sonst immer die ganze Zeile
         FlowPane bar = new FlowPane(3, 4) {
             @Override
@@ -280,7 +430,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         bar.setAlignment(Pos.CENTER);
         bar.getStyleClass().addAll("media-bar", "studio-dock");
         for (Tool t : Tool.values()) {
-            if (t == Tool.ARROW || t == Tool.BLACK || t == Tool.PICK) bar.getChildren().add(MediaUi.separator());
+            if (t == Tool.ARROW || t == Tool.BLACK || t == Tool.ERASE) bar.getChildren().add(MediaUi.separator());
             bar.getChildren().add(tools.get(t));
             if (t == Tool.CROP) bar.getChildren().addAll(cropOptions, shapeMenu());
         }
@@ -321,9 +471,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         stage.requestFocus();
     }
 
-    /** True, solange das gezeigte Bild noch nicht zum letzten Schritt passt. */
+    /** True, solange das gezeigte Bild noch nicht zum letzten Schritt passt oder die KI rechnet. */
     public boolean rendering() {
-        return rendering;
+        return rendering || thinking != null;
     }
 
     /** Zum Speichern fehlt noch die Angabe, als was. */
@@ -340,7 +490,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         tool = t;
         tools.get(t).setSelected(true);
         cropOptions.setVisible(t == Tool.CROP);
-        penOptions.setVisible(t.shape != null || t == Tool.PICK);
+        penOptions.setVisible(t.shape != null || t == Tool.PICK || t == Tool.ERASE);
         crop = t == Tool.CROP && ratio.getValue().value() > 0 ? centered() : null;
         selected = null;
         stage.setCursor(t == Tool.MOVE ? Cursor.DEFAULT : Cursor.CROSSHAIR);
@@ -449,6 +599,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         if (selected != null) overlay.selection(ImageOps.bounds(selected.mark()));
         if (!path.isEmpty()) {
             if (tool.redaction != null) overlay.selection(corners());
+            else if (tool == Tool.ERASE) overlay.mark(new Mark(Shape.PEN, path, ERASER, thickness.getValue() * BRUSH_SCALE, null));
             else overlay.mark(mark(path, null));
         }
         if (typing != null) placeText();
@@ -569,6 +720,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     }
 
     private void finishShape() {
+        if (tool == Tool.ERASE) {
+            think("Removing it", Retouch.remove(path, thickness.getValue() * BRUSH_SCALE), false);
+            return;
+        }
         double[] c = corners();
         if (tool.redaction != null) {
             ImageOps.Box box = ImageOps.Box.of(c[0], c[1], c[2], c[3]);
@@ -647,6 +802,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     @Override
     public void command(String command) {
+        if (thinking != null) {
+            if ("cancel".equals(command)) stopThinking();
+            return;
+        }
         switch (command) {
             case "undo", "redo" -> {
                 commitText();
@@ -658,7 +817,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             case "apply" -> {
                 if (crop == null) return;
                 ImageOps.Box box = crop.toBox();
-                add(Step.reshape(img -> ImageOps.crop(img, box)));
+                edit.crop(box, shown.getWidth(), shown.getHeight());
+                crop = null;
+                changed();
                 select(Tool.MOVE);
             }
             case "cancel" -> {
@@ -676,6 +837,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             case "adjust", StylePanel.LOOKS -> studio.toggle(StylePanel.LOOKS);
             case StylePanel.LIGHT, StylePanel.COLOR, StylePanel.EFFECTS, StylePanel.AREAS -> studio.toggle(command);
             case "enhance" -> studio.toggle("size");
+            case "ai" -> studio.toggle("ai");
             case "compare" -> {
                 splitButton.setSelected(!split.on());
                 split.show(splitButton.isSelected(), null);
@@ -750,6 +912,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     @Override
     public boolean confirmClose() {
+        stopThinking();
         commitText();
         if (!modified.get()) return true;
         return switch (Dialogs.askSave(app.workspace().scene(), Texts.name(file))) {
