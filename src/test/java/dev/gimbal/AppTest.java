@@ -762,6 +762,26 @@ class AppTest {
         Fx.run(() -> assertEquals(1, window.tabs().stream().filter(t -> t.key().equals(dev.gimbal.ui.FileTab.keyOf(svg))).count()));
     }
 
+    /** Muss public sein, damit JNA sie laden kann. */
+    public interface Dwm extends com.sun.jna.Library {
+        int DwmGetWindowAttribute(com.sun.jna.platform.win32.WinDef.HWND hwnd, int attribute, com.sun.jna.ptr.IntByReference value, int size);
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    void dialogsHaveADarkTitleBar() throws Exception {
+        String title = "Probe " + System.nanoTime();
+        javafx.application.Platform.runLater(() -> window.confirm(title, "?", "OK"));
+        var dwm = com.sun.jna.Native.load("dwmapi", Dwm.class);
+        Fx.await("dunkle Titelleiste", 5, () -> {
+            var hwnd = com.sun.jna.platform.win32.User32.INSTANCE.FindWindow(null, title);
+            var dark = new com.sun.jna.ptr.IntByReference();
+            return hwnd != null && dwm.DwmGetWindowAttribute(hwnd, 20, dark, 4) == 0 && dark.getValue() == 1;
+        });
+        Fx.run(() -> javafx.stage.Window.getWindows().stream().filter(w -> w.getScene() != null && w.getScene().getRoot() instanceof javafx.scene.control.DialogPane)
+                .toList().forEach(javafx.stage.Window::hide));
+    }
+
     @Test
     void showsImagesAndStepsThroughFolder() throws Exception {
         Path bilder = Files.createDirectories(dir.resolve("bilder"));

@@ -32,7 +32,7 @@ final class SoundPanel {
             Slider s = new Slider(k.min, 1, 0);
             sliders.put(k, s);
             MediaUi.onSettled(s, v -> {
-                if (!showing) change.accept(now.get().with(k, Math.abs(v) < 0.02 ? 0 : v));
+                if (!showing) change.accept(now.get().with(k, Math.abs(v) < 0.005 ? 0 : v));
             });
         }
         for (Preset p : SoundEffects.PRESETS) {

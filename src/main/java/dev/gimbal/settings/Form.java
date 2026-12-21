@@ -78,7 +78,7 @@ public final class Form extends VBox {
         Slider slider = new Slider(min, max, get.apply(store.get()).doubleValue());
         slider.setPrefWidth(190);
         slider.setMinWidth(70);
-        slider.setBlockIncrement(step);
+        Ui.steps(slider, step, get.apply(new Settings()).doubleValue());
         slider.setAccessibleText(label);
         Label value = Ui.label(format.apply(slider.getValue()), "slider-value");
         double[] last = {slider.getValue()};

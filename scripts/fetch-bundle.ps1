@@ -5,7 +5,9 @@ $ProgressPreference = 'SilentlyContinue'
 Set-Location (Split-Path $PSScriptRoot)
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen" } }
 
-$bundle = '.cache\bundle'
+# Alles entsteht daneben und tauscht erst ganz am Ende den Platz: Ein gleichzeitig laufendes Gimbal findet so nie einen halben Ordner
+$final = '.cache\bundle'
+$bundle = '.cache\bundle-neu'
 if (Test-Path $bundle) { Remove-Item -Recurse -Force $bundle }
 # Version, Adresse und Pruefsumme stehen nur in JavaServer.java
 $source = Get-Content -Raw src\main\java\dev\gimbal\lsp\JavaServer.java
@@ -41,7 +43,7 @@ Pop-Location
 Assert-Ok 'npm ci'
 & node scripts\servers\pack.js $bundle\servers
 Assert-Ok 'Sprachserver packen'
-Write-Host "Sprachserver liegen in $bundle"
+Write-Host "Sprachserver sind bereit"
 
 # Debug-Adapter fuer Python (debugpy), JavaScript/TypeScript (js-debug) und C# (netcoredbg); Versionen und Pruefsummen in scripts/servers/debug.json
 $debug = Get-Content -Raw scripts\servers\debug.json | ConvertFrom-Json
@@ -69,7 +71,7 @@ Remove-Item -Recurse -Force $wheel
 Assert-Ok 'js-debug entpacken'
 # Das Zip enthaelt schon den Ordner netcoredbg
 Expand-Archive -Path ".cache\$($debug.netcoredbg.file)" -DestinationPath "$bundle\debug" -Force
-Write-Host "Debug-Adapter liegen in $bundle\debug"
+Write-Host "Debug-Adapter sind bereit"
 
 # FFmpeg zum Bearbeiten von Videos und Ton (LGPL-Fassung); Version und Pruefsummen in scripts/servers/ffmpeg.json
 $ffmpeg = (Get-Content -Raw scripts\servers\ffmpeg.json | ConvertFrom-Json).windows
@@ -87,4 +89,8 @@ New-Item -ItemType Directory -Force "$bundle\ffmpeg" | Out-Null
 # Ohne ffplay, Header und Doku; die Lizenz muss mit
 Copy-Item "$unpacked\*\bin\ffmpeg.exe", "$unpacked\*\bin\*.dll", "$unpacked\*\LICENSE.txt" "$bundle\ffmpeg"
 Remove-Item -Recurse -Force $unpacked
-Write-Host "FFmpeg liegt in $bundle\ffmpeg"
+Write-Host "FFmpeg ist bereit"
+
+if (Test-Path $final) { Remove-Item -Recurse -Force $final }
+Move-Item $bundle $final
+Write-Host "Fertig: alles liegt in $final"

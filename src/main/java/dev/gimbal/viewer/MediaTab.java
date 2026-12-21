@@ -65,6 +65,8 @@ public final class MediaTab extends FileTab implements MediaCommands.Target {
         this.app = app;
         play = Ui.iconButton("fth-play", "Play / pause (Space)", this::toggle);
         volume.setPrefWidth(110);
+        Ui.steps(volume, 0.05, 0.8);
+        seek.setBlockIncrement(1);
         seek.setFocusTraversable(false);
         volume.setFocusTraversable(false);
         time.setMinWidth(Label.USE_PREF_SIZE);

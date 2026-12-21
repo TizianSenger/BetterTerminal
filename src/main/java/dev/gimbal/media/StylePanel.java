@@ -66,6 +66,7 @@ final class StylePanel implements AreaHandles.Subject {
     private static final double SHAPE = 1.5;
     /** So nah an der Mitte rastet ein Regler auf 0 ein. */
     private static final double SNAP = 0.02;
+    private static final long TOGETHER_NANOS = 900_000_000L;
     private static final String ALL = "All";
 
     private final AppContext app;
@@ -101,6 +102,9 @@ final class StylePanel implements AreaHandles.Subject {
     private boolean showing;
     /** Der Regler, an dem gerade gezogen wird und der schon etwas geaendert hat. */
     private Slider dragging;
+    /** Der Regler, der zuletzt mit einer Taste bewegt wurde; schnelle Schritte hintereinander sind einer. */
+    private Slider pressed;
+    private long pressedAt;
     private long asked;
 
     StylePanel(AppContext app, Subject subject) {
@@ -158,9 +162,13 @@ final class StylePanel implements AreaHandles.Subject {
     private void listen(Slider s, DoubleFunction<Style> next) {
         s.valueProperty().addListener((o, a, value) -> {
             if (showing) return;
-            double v = Math.abs(value.doubleValue()) < SNAP ? 0 : value.doubleValue();
-            boolean amend = dragging == s;
+            // Nur beim Ziehen: Mit den Pfeiltasten kaeme man sonst nie von der 0 weg
+            double v = s.isValueChanging() && Math.abs(value.doubleValue()) < SNAP ? 0 : value.doubleValue();
+            long now = System.nanoTime();
+            boolean amend = dragging == s || pressed == s && now - pressedAt < TOGETHER_NANOS;
             dragging = s.isValueChanging() ? s : null;
+            pressed = s.isFocused() && dragging == null ? s : null;
+            pressedAt = now;
             subject.change(next.apply(v), amend);
         });
         s.valueChangingProperty().addListener((o, a, changing) -> {

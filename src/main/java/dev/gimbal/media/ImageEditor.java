@@ -201,6 +201,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         cropOptions.setAlignment(Pos.CENTER_LEFT);
         cropOptions.managedProperty().bind(cropOptions.visibleProperty());
         straighten.setPrefWidth(110);
+        Ui.steps(straighten, 0.1, 0);
         straighten.setFocusTraversable(false);
         straighten.setAccessibleText("Straighten");
         straighten.setTooltip(Ui.tooltip("Turn a crooked picture by a few degrees"));
@@ -211,6 +212,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         // Auf einem 4K-Screenshot waeren vier Punkte kaum zu sehen
         thickness.setValue(Math.max(3, Math.min(20, Math.max(shown.getWidth(), shown.getHeight()) / 300.0)));
         thickness.setPrefWidth(80);
+        Ui.steps(thickness, 1, 4);
         thickness.setTooltip(Ui.tooltip("Thickness and text size"));
         thickness.setFocusTraversable(false);
 

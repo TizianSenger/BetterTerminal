@@ -9,6 +9,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.TextInputDialog;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 
 import java.util.Optional;
 
@@ -23,11 +24,9 @@ public final class Dialogs {
         dialog.setHeaderText(null);
         dialog.setGraphic(null);
         dialog.getDialogPane().getStylesheets().setAll(owner.getStylesheets());
-        dialog.setOnShown(e -> {
-            if (dialog.getDialogPane().getScene().getWindow() instanceof Stage stage
-                    && owner.getProperties().get(Theme.class) instanceof Theme theme) {
-                NativeWindow.applyTheme(stage, theme);
-            }
+        // Nicht dialog.setOnShown: Bei wartenden Dialogen kommt das, bevor es das Fenster gibt, und die Titelleiste bliebe weiss
+        dialog.getDialogPane().getScene().getWindow().addEventHandler(WindowEvent.WINDOW_SHOWN, e -> {
+            if (e.getSource() instanceof Stage stage && owner.getProperties().get(Theme.class) instanceof Theme theme) NativeWindow.applyTheme(stage, theme);
         });
     }
 

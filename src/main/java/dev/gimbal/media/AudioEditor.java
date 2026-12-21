@@ -51,6 +51,8 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
     private boolean measuring;
     /** Klang oder Tempo werden gerade gerechnet; so lange laesst sich nichts anderes aendern. */
     private boolean calculating;
+    /** Was vor dem Rechnen den Fokus hatte. */
+    private Node focused;
     private final SoundPanel sound = new SoundPanel(() -> edit().now().effects(), next -> go(edit().now().with(next)));
     private final Slider speed = new Slider(0.5, 2, 1);
     private final Studio studio;
@@ -150,6 +152,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
 
     private Node bar() {
         volume.setPrefWidth(110);
+        Ui.steps(volume, 1, 0);
         volume.setFocusTraversable(false);
         volume.setAccessibleText("Volume");
         save.getStyleClass().remove("flat");
@@ -247,6 +250,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         }
         pause();
         calculating = true;
+        focused = getScene() == null ? null : getScene().getFocusOwner();
         setDisable(true);
         Activity.Task task = app.activity.start("Calculating the sound …");
         Async.run(() -> MediaFiles.effects(file, edit.sound, next, edit.frames(next.speed()), app.dirs.root().resolve("preview")), made -> {
@@ -265,7 +269,9 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
     private void calculated() {
         calculating = false;
         setDisable(false);
-        focus();
+        // Wer mit den Pfeiltasten an einem Regler ist, soll dort weitermachen koennen
+        if (focused instanceof Slider) focused.requestFocus();
+        else focus();
     }
 
     private void setSpeed(double factor) {

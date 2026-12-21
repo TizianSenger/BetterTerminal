@@ -361,6 +361,39 @@ class ImageEditorTest {
         n.fireEvent(new MouseEvent(MouseEvent.MOUSE_EXITED, 0, 0, 0, 0, javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false, false, false, false, true, null));
     }
 
+    private static void key(Node n, KeyCode code, boolean shift) {
+        n.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, false, false, false));
+        n.fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED, "", "", code, shift, false, false, false));
+    }
+
+    @Test
+    void arrowKeysGoStepByStepAndDoubleClickResets() throws Exception {
+        command("light");
+        Fx.run(() -> {
+            Slider contrast = slider("Contrast");
+            contrast.requestFocus();
+            key(contrast, KeyCode.RIGHT, false);
+            assertEquals(0.01, contrast.getValue(), 1e-9, "eins von hundert");
+            key(contrast, KeyCode.RIGHT, false);
+            key(contrast, KeyCode.LEFT, false);
+            key(contrast, KeyCode.LEFT, false);
+            key(contrast, KeyCode.LEFT, false);
+            assertEquals(-0.01, contrast.getValue(), 1e-9);
+            key(contrast, KeyCode.RIGHT, true);
+            assertEquals(0.09, contrast.getValue(), 1e-9, "mit Umschalt zehn");
+        });
+        settle();
+        command("undo");
+        assertTrue(Fx.get(() -> button("Undo").isDisabled()), "schnelle Schritte sind einer");
+        Fx.run(() -> {
+            Slider contrast = slider("Contrast");
+            contrast.setValue(0.6);
+            contrast.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, javafx.scene.input.MouseButton.PRIMARY, 2, false, false, false, false, false, false, false, false, false, true, null));
+            assertEquals(0, contrast.getValue());
+        });
+        settle();
+    }
+
     @Test
     void curveWheelsAndHistogramCanBePulled() throws Exception {
         command("light");

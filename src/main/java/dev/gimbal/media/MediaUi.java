@@ -1,6 +1,7 @@
 package dev.gimbal.media;
 
 import dev.gimbal.ui.Ui;
+import javafx.animation.PauseTransition;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -11,9 +12,12 @@ import javafx.scene.control.Separator;
 import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -55,8 +59,16 @@ final class MediaUi {
 
     /** Meldet den Wert erst, wenn der Regler losgelassen ist: Einmal ziehen ist einmal rueckgaengig. */
     static void onSettled(Slider s, DoubleConsumer settled) {
+        // Wer die Pfeiltaste haelt, will auch nur einen Schritt; gerechnet wird, wenn er kurz innehaelt
+        PauseTransition typed = new PauseTransition(Duration.millis(350));
+        typed.setOnFinished(e -> settled.accept(s.getValue()));
+        boolean[] keys = {false};
+        s.addEventFilter(KeyEvent.KEY_PRESSED, e -> keys[0] = true);
+        s.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> keys[0] = false);
+        s.focusedProperty().addListener((o, a, focused) -> keys[0] = false);
         s.valueProperty().addListener((o, a, v) -> {
-            if (!s.isValueChanging()) settled.accept(v.doubleValue());
+            if (keys[0]) typed.playFromStart();
+            else if (!s.isValueChanging()) settled.accept(v.doubleValue());
         });
         s.valueChangingProperty().addListener((o, a, changing) -> {
             if (!changing) settled.accept(s.getValue());
@@ -73,6 +85,9 @@ final class MediaUi {
 
     /** Beschrifteter Regler mit Wert; Doppelklick auf den Namen stellt ihn zurueck. */
     static VBox slider(String name, Slider slider, double normal, DoubleFunction<String> format) {
+        double range = slider.getMax() - slider.getMin();
+        // Was von -1 bis 1 geht, steht als -100 bis 100 da; Prozente, Megabyte und Bildpunkte gehen ganzzahlig
+        Ui.steps(slider, range <= 5 ? 0.01 : 1, normal);
         Label value = Ui.label(format.apply(slider.getValue()), "slider-value");
         slider.valueProperty().addListener((o, a, v) -> value.setText(format.apply(v.doubleValue())));
         slider.setAccessibleText(name);

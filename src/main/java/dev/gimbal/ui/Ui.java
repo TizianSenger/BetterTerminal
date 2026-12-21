@@ -13,10 +13,15 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -73,6 +78,23 @@ public final class Ui {
         i.setMnemonicParsing(false); // Unterstriche in Dateinamen sind keine Kuerzel
         i.setOnAction(e -> action.run());
         return i;
+    }
+
+    /**
+     * Macht einen Regler bequem: Pfeiltasten gehen einen Schritt, mit Umschalt zehn, Doppelklick stellt ihn zurueck.
+     *
+     * @param normal der Wert, auf den der Doppelklick zurueckstellt
+     */
+    public static void steps(Slider slider, double step, double normal) {
+        slider.setBlockIncrement(step); // ab Werk 10, bei Werten von 0 bis 1 also gleich alles
+        slider.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (!e.isShiftDown() || e.getCode() != KeyCode.LEFT && e.getCode() != KeyCode.RIGHT) return;
+            slider.adjustValue(slider.getValue() + (e.getCode() == KeyCode.LEFT ? -10 : 10) * step);
+            e.consume();
+        });
+        slider.addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
+            if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2) slider.setValue(normal);
+        });
     }
 
     /** Text in die Zwischenablage legen. */

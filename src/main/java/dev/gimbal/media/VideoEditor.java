@@ -303,6 +303,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
             if (!showing && speed.getValue() != null) change(edit.now().faster(speed.getValue()));
         });
         volume.setPrefWidth(90);
+        Ui.steps(volume, 1, 0);
         volume.setFocusTraversable(false);
         volume.setAccessibleText("Volume");
         volume.setTooltip(Ui.tooltip("Volume, the middle leaves it as it is"));
