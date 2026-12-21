@@ -47,7 +47,7 @@ public class GimbalApp extends Application {
         Ui.setAnimations(app.prefs().appearance.animations);
         app.settings.onChange(s -> Ui.setAnimations(s.appearance.animations));
         ConsoleSignals.enableCtrlC();
-        app.shells.detect();
+        app.shells.detect(app.dirs.root().resolve("shell"));
         new BuiltinExtension().register(app);
         loadExtensions();
 

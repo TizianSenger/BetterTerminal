@@ -64,13 +64,11 @@ final class ShellScripts {
             "fi");
 
     /**
-     * Fuer Bash in WSL, in einer Zeile, weil es als Umgebungsvariable hinueberwandert. Git-Infos gibt es dort nicht: Von
-     * Linux aus ist Gimbals Auskunft auf dem Windows-Rechner je nach Netz nicht erreichbar.
+     * Fuer Bash in WSL, in einer Zeile, weil es als Umgebungsvariable hinueberwandert. Ist das Laufwerk von Windows dort
+     * nicht eingebunden, fehlt das Skript; Ordner und Ergebnis melden sich trotzdem.
      */
-    static final String WSL = String.join(" ",
-            "__gimbal_status=$?;",
-            LAST_COMMAND + ";",
-            "printf '\\033]1341;gimbal-prompt;%s;%s\\007' \"$__gimbal_status\" \"$(wslpath -w \"$PWD\" 2>/dev/null || pwd)\"");
+    static final String WSL = "__gimbal_status=$?; if [ -r \"$GIMBAL_SHELL/wsl.bash\" ]; then . \"$GIMBAL_SHELL/wsl.bash\"; else "
+            + "printf '\\033]1341;gimbal-prompt;%s;%s\\007' \"$__gimbal_status\" \"$(wslpath -w \"$PWD\" 2>/dev/null || pwd)\"; fi";
 
     /**
      * Laeuft als PROMPT_COMMAND. Haengt {@code ${GIMBAL_GIT}} einmalig in PS1 ein: vor den letzten Umbruch,

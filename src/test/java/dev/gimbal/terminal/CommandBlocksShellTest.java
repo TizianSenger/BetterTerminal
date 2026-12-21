@@ -26,14 +26,15 @@ class CommandBlocksShellTest {
     Stream<DynamicTest> realShells(@TempDir Path dir) {
         Fx.start();
         ShellRegistry shells = new ShellRegistry();
-        shells.detect();
+        shells.detect(Path.of(System.getProperty("java.io.tmpdir"), "gimbal-shell-test"));
         // WSL laeuft nicht auf jedem Rechner; dasselbe Skript in Git Bash, mit einem nachgebauten wslpath
         Stream<ShellProfile> likeWsl = shells.all().stream().filter(p -> p.kind() == Kind.BASH).map(p -> {
             Map<String, String> env = new java.util.HashMap<>(p.env());
             env.put("PROMPT_COMMAND", "__code=$?; wslpath() { cygpath \"$@\"; }; (exit $__code); " + ShellScripts.WSL);
+            env.put("GIMBAL_SHELL", System.getProperty("java.io.tmpdir").replace('\\', '/') + "/gimbal-shell-test");
             return new ShellProfile("wsl-test", "wie WSL", p.icon(), Kind.WSL, p.command(), env);
         });
-        return Stream.concat(shells.all().stream().filter(ShellProfile::integrated), likeWsl)
+        return Stream.concat(shells.all().stream().filter(ShellProfile::integrated), Stream.concat(likeWsl, LinuxShells.of(shells.all())))
                 .map(p -> DynamicTest.dynamicTest(p.name(), () -> drive(p, dir.toRealPath())));
     }
 

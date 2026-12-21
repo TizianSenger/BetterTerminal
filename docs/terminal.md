@@ -6,11 +6,11 @@ Gimbal findet PowerShell 7, Windows PowerShell, Git Bash, die Eingabeaufforderun
 
 | | PowerShell | Git Bash | cmd | WSL |
 |---|---|---|---|---|
-| Explorer folgt dem `cd` | ja | ja | ja | mit Bash |
-| [Git-Infos im Prompt](git.md) | ja | ja | nein | nein |
-| Erkennt fehlgeschlagene Befehle | ja | ja | nein | mit Bash |
+| Explorer folgt dem `cd` | ja | ja | ja | ja |
+| [Git-Infos im Prompt](git.md) | ja | ja | nein | ja |
+| Erkennt fehlgeschlagene Befehle | ja | ja | nein | ja |
 
-In WSL meldet sich nur Bash. Mit zsh oder fish funktioniert das Terminal, aber ohne Blöcke.
+In WSL gilt das für Bash, zsh und fish. Gimbal ändert dafür nichts an deinen Einstellungen in Linux, sondern gibt der Shell beim Start eigene Skripte mit. In einem Git-Ordner erscheint der Prompt dort rund 0,15 Sekunden später. Mit zsh und fish ist das noch nicht auf einem echten System geprüft.
 
 ## Ordner wechseln
 

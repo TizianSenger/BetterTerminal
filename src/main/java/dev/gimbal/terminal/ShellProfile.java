@@ -11,6 +11,7 @@ import java.util.Map;
  */
 public record ShellProfile(String id, String name, String icon, Kind kind, List<String> command, Map<String, String> env) {
 
+    /** BASH steht auch fuer zsh und fish unter Linux und Mac; sie lassen sich hier genauso bedienen. */
     public enum Kind { POWERSHELL, CMD, BASH, WSL, OTHER }
 
     /** Startbefehl fuer diesen Ordner. Einen Ordner in Linux muss WSL selbst oeffnen, Windows kann dort nichts starten. */

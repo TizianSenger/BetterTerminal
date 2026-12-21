@@ -127,6 +127,11 @@ public final class GitService {
         return s;
     }
 
+    /** Der Stand aus einer Antwort, die Git schon gegeben hat, etwa in WSL. */
+    public static GitStatus statusOf(Path root, String answer) {
+        return GitStatusParser.parse(root, operation(root), answer);
+    }
+
     /** Ohne Upstream zaehlt alles, was auf keinem Remote liegt. */
     private static int countUnpushed(Path root) {
         try {

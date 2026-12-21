@@ -171,7 +171,7 @@ public final class TerminalTab extends GimbalTab {
         }
     }
 
-    /** In WSL meldet sich nur Bash. Laeuft dort zsh oder fish, soll ein gestarteter Befehl trotzdem ankommen. */
+    /** In WSL kann eine Shell laufen, die sich nicht meldet, etwa dash. Ein gestarteter Befehl soll trotzdem ankommen. */
     private void sendAnywayAfter(int seconds) {
         PauseTransition wait = new PauseTransition(Duration.seconds(seconds));
         wait.setOnFinished(e -> {

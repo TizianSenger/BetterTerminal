@@ -93,11 +93,11 @@ public final class AppContext {
         debug = new Debugger(this);
     }
 
-    private String gitPrompt(Path dir, boolean branchShown) throws IOException {
+    private String gitPrompt(Path dir, boolean branchShown, String known) throws IOException {
         Settings.Git g = prefs().git;
         Path root = g.promptEnabled ? GitService.findRoot(dir).orElse(null) : null;
         if (root == null) return "";
-        return GitPrompt.ansi(GitPrompt.parts(GitService.status(root), gitSegments, g, branchShown), g.promptStyle, themes.current());
+        return GitPrompt.ansi(GitPrompt.parts(known.isEmpty() ? GitService.status(root) : GitService.statusOf(root, known), gitSegments, g, branchShown), g.promptStyle, themes.current());
     }
 
     public Settings prefs() {

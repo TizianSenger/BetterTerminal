@@ -12,6 +12,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -24,16 +25,21 @@ import java.util.logging.Logger;
  * ueber Inhalt und Aussehen, und der Text steht trotzdem ganz normal im Terminal.
  *
  * <p>Lauscht nur auf 127.0.0.1. Ein zufaelliges Token, das nur die eigenen Shells kennen, haelt andere
- * Programme draussen. Protokoll: eine Zeile {@code token TAB branchShown TAB ordner}, Antwort eine Zeile.
+ * Programme draussen. Protokoll: eine Zeile {@code token TAB branchShown TAB ordner}, dahinter auf
+ * Wunsch noch ein TAB und der Stand von Git in Base64. Antwort ist eine Zeile.
  */
 public final class PromptServer {
     private static final Logger LOG = Logger.getLogger(PromptServer.class.getName());
     private static final int BUDGET_MS = 700;
 
-@FunctionalInterface
+    @FunctionalInterface
     public interface Source {
-        /** Text fuer diesen Ordner, leer wenn nichts anzuzeigen ist. Laeuft im Hintergrund. */
-        String promptFor(Path directory, boolean branchShown) throws IOException;
+        /**
+         * Text fuer diesen Ordner, leer wenn nichts anzuzeigen ist. Laeuft im Hintergrund.
+         *
+         * @param status was Git schon geantwortet hat, etwa in WSL; leer = noch nicht gefragt
+         */
+        String promptFor(Path directory, boolean branchShown, String status) throws IOException;
     }
 
     private final Source source;
@@ -90,22 +96,32 @@ public final class PromptServer {
              OutputStream out = client.getOutputStream()) {
             client.setSoTimeout(2000);
             String line = in.readLine();
-            String[] parts = line == null ? new String[0] : line.split("\t", 3);
+            String[] parts = line == null ? new String[0] : line.split("\t", 4);
             if (parts.length < 3 || !MessageDigest.isEqual(parts[0].getBytes(StandardCharsets.UTF_8),
                     token.getBytes(StandardCharsets.UTF_8))) return;
-            out.write((compute(parts[2], "1".equals(parts[1])).replace('\n', ' ') + "\n").getBytes(StandardCharsets.UTF_8));
+            out.write((compute(parts[2], "1".equals(parts[1]), parts.length > 3 ? decode(parts[3]) : "").replace('\n', ' ') + "\n").getBytes(StandardCharsets.UTF_8));
             out.flush();
         } catch (IOException e) {
             LOG.log(Level.FINE, "Prompt-Anfrage abgebrochen", e);
         }
     }
 
+    /** Die Shell kuerzt sehr lange Antworten; was dann angefangen dasteht, faellt weg. */
+    private static String decode(String base64) {
+        try {
+            String text = new String(Base64.getDecoder().decode(base64), StandardCharsets.UTF_8);
+            return text.substring(0, text.lastIndexOf('\0') + 1);
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+    }
+
     /** Lieber ein Prompt ohne Git-Infos als einer, auf den man wartet. */
-    private String compute(String dir, boolean branchShown) {
+    private String compute(String dir, boolean branchShown, String status) {
         CompletableFuture<String> f = new CompletableFuture<>();
         Thread.ofVirtual().start(() -> {
             try {
-                f.complete(source.promptFor(Path.of(dir), branchShown));
+                f.complete(source.promptFor(Path.of(dir), branchShown, status));
             } catch (IOException | InvalidPathException e) {
                 f.complete("");
             } catch (RuntimeException e) {

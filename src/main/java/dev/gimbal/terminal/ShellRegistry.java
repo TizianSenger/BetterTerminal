@@ -31,12 +31,14 @@ public final class ShellRegistry {
         return p != null ? p : profiles.values().iterator().next();
     }
 
-    public void detect() {
+    /** @param scripts dorthin schreibt Gimbal, was manche Shells beim Start brauchen */
+    public void detect(Path scripts) {
+        ShellFolder folder = ShellFolder.install(scripts);
         if (!isWindows()) {
             String shell = Optional.ofNullable(System.getenv("SHELL")).orElse("/bin/sh");
-            Kind kind = shell.endsWith("bash") ? Kind.BASH : Kind.OTHER;
-            register(new ShellProfile("shell", dev.gimbal.core.Texts.name(Path.of(shell)), "fth-terminal", kind,
-                    List.of(shell, "-l"), kind == Kind.BASH ? Map.of("PROMPT_COMMAND", ShellScripts.BASH) : Map.of()));
+            Map<String, String> env = shell.endsWith("bash") ? Map.of("PROMPT_COMMAND", ShellScripts.BASH) : folder.unix(shell, System.getenv());
+            register(new ShellProfile("shell", dev.gimbal.core.Texts.name(Path.of(shell)), "fth-terminal", env.isEmpty() ? Kind.OTHER : Kind.BASH,
+                    List.of(shell, "-l"), env));
             return;
         }
         findOnPath("pwsh.exe").ifPresent(p -> register(powershell("pwsh", "PowerShell 7", p)));
@@ -54,11 +56,9 @@ public final class ShellRegistry {
                 Map.of("PROMPT", "$e]1341;gimbal-prompt;0;$P$e\\" + oldPrompt)));
 
         for (String distro : wslDistros()) {
-            // WSLENV sagt, welche Variablen nach Linux mitgehen
-            String shared = System.getenv().getOrDefault("WSLENV", "");
             register(new ShellProfile("wsl-" + distro, distro + " (WSL)", "fth-box", Kind.WSL,
                     List.of(system.resolve("wsl.exe").toString(), "-d", distro),
-                    Map.of("PROMPT_COMMAND", ShellScripts.WSL, "WSLENV", (shared.isEmpty() ? "" : shared + ":") + "PROMPT_COMMAND/u")));
+                    folder.wsl(System.getenv().getOrDefault("WSLENV", ""))));
         }
     }
 

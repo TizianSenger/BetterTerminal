@@ -9,7 +9,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 - **17.12.:** Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil, Vim-Modus, Debugger für Java, alle Ideen für Terminal und Editor.
 - **18.12.:** Projekten vertrauen, auch für Git; einzelne Tests aus dem Editor starten; Debugger für Python, JavaScript, TypeScript und Go.
 - **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys; danach Merge-Konflikte auflösen, Blockauswahl im Vim-Modus (`Ctrl+V`), Git-Stand aller Repositorys einer Gruppe auf der Kachel, alle auf einmal pullen und ein Hinweis, wenn Git fehlt.
-- **21.12.:** Bilder, Videos und Ton bearbeiten (FFmpeg liegt bei), Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter; Looks und Farbregler, Text und Musik im Video, Klangregler, Umwandeln und Zusammenfügen; Bearbeitung wie im Studio mit Kurve, Farbrädern, Bereichen, 4K und Zwischenbildern; Filmstreifen im Bildbetrachter; Haltepunkte mit Bedingung; Bild-KI auf dem eigenen Rechner; RAW-Fotos (CR2, NEF, ARW, DNG); Konflikte im Editor, Rebase und Cherry-Pick.
+- **21.12.:** Bilder, Videos und Ton bearbeiten (FFmpeg liegt bei), Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter; Looks und Farbregler, Text und Musik im Video, Klangregler, Umwandeln und Zusammenfügen; Bearbeitung wie im Studio mit Kurve, Farbrädern, Bereichen, 4K und Zwischenbildern; Filmstreifen im Bildbetrachter; Haltepunkte mit Bedingung; Bild-KI auf dem eigenen Rechner; RAW-Fotos (CR2, NEF, ARW, DNG); Konflikte im Editor, Rebase und Cherry-Pick; Git-Infos im Prompt von WSL.
 
 ## Meine Empfehlungen
 
@@ -34,8 +34,7 @@ In dieser Reihenfolge würde ich weitermachen:
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Git-Infos im Prompt von WSL | mittel | Blöcke gibt es dort, die Angaben hinter dem Pfad noch nicht |
-| Blöcke auch für zsh und fish | klein | In WSL und Linux meldet sich bisher nur Bash |
+| zsh und fish echt ausprobieren | klein | Blöcke und Git-Infos sind eingebaut, liefen aber noch nie. Dafür in WSL `sudo apt install zsh fish`, dann prüfen `TerminalTest` und `CommandBlocksShellTest` beide mit |
 
 ## Medien
 

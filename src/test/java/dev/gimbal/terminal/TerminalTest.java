@@ -72,8 +72,9 @@ class TerminalTest {
     Stream<DynamicTest> realShellsReportFolderAndExitCode(@TempDir Path dir) throws Exception {
         Path target = Files.createDirectory(dir.resolve("ä b; c's"));
         ShellRegistry shells = new ShellRegistry();
-        shells.detect();
-        return shells.all().stream().filter(ShellProfile::integrated)
+        shells.detect(Path.of(System.getProperty("java.io.tmpdir"), "gimbal-shell-test"));
+        Files.createDirectory(dir.resolve(".git")); // in WSL fragt der Prompt nur in Repositorys
+        return Stream.concat(shells.all().stream().filter(ShellProfile::integrated), LinuxShells.of(shells.all()))
                 .map(p -> DynamicTest.dynamicTest(p.name(), () -> drive(p, dir.toRealPath(), target.toRealPath())));
     }
 
@@ -81,7 +82,7 @@ class TerminalTest {
     Stream<DynamicTest> longPathsKeepThePromptOnOneLine(@TempDir Path dir) throws Exception {
         Path deep = Files.createDirectories(dir.resolve("ein-ziemlich-langer-ordner/noch-ein-ziemlich-langer-ordner/ziel"));
         ShellRegistry shells = new ShellRegistry();
-        shells.detect();
+        shells.detect(Path.of(System.getProperty("java.io.tmpdir"), "gimbal-shell-test"));
         return shells.all().stream().filter(p -> p.kind() == Kind.POWERSHELL || p.kind() == Kind.BASH)
                 .map(p -> DynamicTest.dynamicTest(p.name(), () -> {
                     TerminalSession s = onFx(() -> new TerminalSession(p, prompt.environment(), deep.toRealPath(), new TermSize(80, 30), 500, new NoDisplay()));
@@ -102,10 +103,49 @@ class TerminalTest {
 
     /** Was der Prompt-Server zuletzt gefragt wurde. */
     private static volatile String asked = "";
-    private static final PromptServer prompt = new PromptServer((dir, branchShown) -> {
+    private static final PromptServer prompt = new PromptServer((dir, branchShown, status) -> {
         asked = dir + "|" + branchShown;
         return "(GIMBALGIT)";
     });
+
+    /** In WSL fragt die Shell Git selbst und schickt die Antwort mit. */
+    @Test
+    void takesTheAnswerOfGitFromLinux() throws Exception {
+        String git = "# branch.oid abc\0# branch.head main\0? neu.txt\0? abgeschn";
+        String known = java.util.Base64.getEncoder().encodeToString(git.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("[# branch.oid abc|# branch.head main|? neu.txt|]", ask("\t" + known), "Angefangenes faellt weg");
+        assertEquals("[]", ask(""), "ohne Antwort");
+        assertEquals("[]", ask("\tkein Base64!"));
+    }
+
+    private static String ask(String more) throws Exception {
+        PromptServer server = new PromptServer((dir, branchShown, status) -> "[" + status.replace('\0', '|') + "]");
+        server.start();
+        try (java.net.Socket s = new java.net.Socket("127.0.0.1", Integer.parseInt(server.environment().get("GIMBAL_PROMPT_PORT")))) {
+            s.getOutputStream().write((server.environment().get("GIMBAL_PROMPT_TOKEN") + "\t0\tC:/x" + more + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return new String(s.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    void installsScriptsLinuxCanRead(@TempDir Path dir) throws Exception {
+        ShellFolder folder = ShellFolder.install(dir);
+        try (Stream<Path> files = Files.walk(dir)) {
+            List<Path> all = files.filter(Files::isRegularFile).toList();
+            assertEquals(4, all.size());
+            for (Path f : all) assertFalse(Files.readString(f).contains("\r"), f.toString());
+        }
+        assertTrue(Files.exists(dir.resolve("share/fish/vendor_conf.d/gimbal.fish")));
+        var wsl = folder.wsl("EIGENE/p");
+        assertTrue(wsl.get("WSLENV").startsWith("EIGENE/p:PROMPT_COMMAND/u:") && wsl.get("ZDOTDIR").endsWith("/zsh"));
+        assertTrue(wsl.get("XDG_DATA_DIRS").endsWith("/share:/usr/local/share:/usr/share"));
+        var zsh = folder.unix("/usr/bin/zsh", java.util.Map.of("ZDOTDIR", "/home/x/z", "XDG_DATA_DIRS", "/eigene"));
+        assertEquals("/home/x/z", zsh.get("GIMBAL_ZDOTDIR"));
+        assertTrue(zsh.get("XDG_DATA_DIRS").endsWith("/share:/eigene"));
+        assertEquals(java.util.Map.of(), folder.unix("/bin/sh", java.util.Map.of()));
+    }
 
     private static String screen(TerminalSession s) {
         return s.buffer().getScreenLines();
@@ -122,8 +162,7 @@ class TerminalTest {
         await(s::isAtPrompt, "erster Prompt");
         assertEquals(start, s.cwdProperty().get());
 
-        // WSL fragt Gimbal nicht nach Git-Infos (siehe ShellScripts.WSL), cmd kann es nicht
-        if (p.kind() != Kind.CMD && p.kind() != Kind.WSL) {
+        if (p.kind() != Kind.CMD) { // cmd kann nicht fragen
             await(() -> screen(s).contains("(GIMBALGIT)"), "Git-Infos im Prompt:\n" + screen(s));
             assertEquals(start + "|" + (p.kind() == Kind.BASH), Path.of(asked.split("\\|")[0]) + "|" + asked.split("\\|")[1]);
         }
