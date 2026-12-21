@@ -19,7 +19,7 @@ Programme wie `.exe` startet Gimbal nie per Klick.
 |---|---|---|
 | Markdown | `.md` | **Source**, **Split** oder **Preview** oben rechts |
 | PDF | `.pdf` | blättern mit `Bild auf/ab`, suchen mit `Ctrl+F`, Zoom mit `Ctrl+Mausrad` |
-| Bilder | PNG, JPG, GIF, BMP, WebP, SVG, TIFF; mit FFmpeg auch HEIC (iPhone), AVIF, JPEG XL, PSD, ICO, TGA, JPEG 2000, EXR und weitere | Mausrad zoomt, Ziehen verschiebt, `←` `→` blättert im Ordner, `R` dreht, `T` zeigt alle Bilder des Ordners als Streifen. Fotos vom Handy stehen richtig herum. SVG öffnet sich als Bild, **Edit as text** öffnet es im Editor. **Edit** [bearbeitet](#bilder-bearbeiten) das Bild |
+| Bilder | PNG, JPG, GIF, BMP, WebP, SVG, TIFF; mit FFmpeg auch HEIC (iPhone), AVIF, JPEG XL, PSD, ICO, TGA, JPEG 2000, EXR und weitere; [RAW-Fotos](#raw-fotos) von Kameras | Mausrad zoomt, Ziehen verschiebt, `←` `→` blättert im Ordner, `R` dreht, `T` zeigt alle Bilder des Ordners als Streifen. Fotos vom Handy stehen richtig herum. SVG öffnet sich als Bild, **Edit as text** öffnet es im Editor. **Edit** [bearbeitet](#bilder-bearbeiten) das Bild |
 | Video | MP4, MOV, MKV, WebM, AVI, WMV, MPG, VOB, MTS, M2TS, FLV, 3GP, OGV, MXF und weitere | Leertaste startet und hält an, **Edit** [bearbeitet](#videos-bearbeiten) |
 | Audio | MP3, AAC, M4A, M4B, WAV, AIFF, OGG, Opus, FLAC, WMA, AMR, AC3, APE und weitere | wie Video, **Edit** [bearbeitet](#ton-bearbeiten) |
 
@@ -76,6 +76,24 @@ Die Seite **AI** (`7`) rechnet ganz auf deinem Rechner. Kein Bild verlässt ihn,
 - Mit einer Grafikkarte dauert das meiste einige Sekunden, ohne ein Mehrfaches. Das Motiv zu suchen braucht am meisten Speicher, rund 6 GB.
 - **Neu gezeichnet heißt erfunden.** Aus einem verpixelten Gesicht wird ein glaubwürdiges, nicht das echte. Als Beweis oder zum Erkennen einer Person taugt es nicht.
 - Für Videos gibt es das nicht, ein Bild in Full HD braucht dafür mehrere Sekunden. Über etwa 6 Millionen Bildpunkte vergrößert Gimbal ohne KI.
+
+## RAW-Fotos
+
+Gimbal entwickelt RAW-Fotos selbst, ohne Zusatzprogramm. Helligkeit und Farben orientieren sich am Bild, das die Kamera selbst gemacht hat.
+
+| Kamera | Dateien |
+|---|---|
+| Canon | `.cr2` |
+| Nikon | `.nef`, `.nrw`, außer „High Efficiency“ |
+| Sony | `.arw`: unkomprimiert, komprimiert und verlustfrei in voller Größe |
+| Adobe DNG | `.dng`, auch von Pentax, Ricoh, Leica, Drohnen und Handys |
+
+**Edit** öffnet die Seite **RAW**: Belichtung bis vier Stufen heller oder dunkler und Weißabgleich, gerechnet aus den Messwerten des Sensors. Zu helle Himmel und dunkle Ecken bekommen so Zeichnung zurück, die in einem JPEG verloren wäre. Danach gelten Looks, Bereiche und KI wie bei jedem Bild.
+
+- Das RAW bleibt immer unverändert, gespeichert wird eine Kopie, vorgeschlagen ist JPEG.
+- Viele auf einmal: im Explorer markieren, **Convert to another format …**, auf Wunsch mit einem Look für alle.
+- Bei anderen Dateien, etwa Canon `.cr3`, Fujifilm `.raf`, Panasonic `.rw2` und Olympus `.orf`, zeigt und bearbeitet Gimbal das fertige JPEG, das die Kamera mit hineinlegt. Die Seite **RAW** fehlt dann.
+- Objektivfehler wie Verzeichnung gleicht Gimbal nicht aus.
 
 ## Looks und Farben
 

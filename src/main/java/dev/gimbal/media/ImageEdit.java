@@ -2,6 +2,8 @@ package dev.gimbal.media;
 
 import dev.gimbal.media.ImageOps.Mark;
 import dev.gimbal.media.ImageOps.Shape;
+import dev.gimbal.raw.RawPhoto;
+import dev.gimbal.raw.RawPhoto.Settings;
 
 import java.awt.geom.Line2D;
 import java.awt.image.BufferedImage;
@@ -29,6 +31,8 @@ public final class ImageEdit {
         private final UnaryOperator<Area> back;
         /** Nur bei der KI: dasselbe ohne sie, fuer den Vergleich mit vorher. */
         private final UnaryOperator<BufferedImage> plain;
+        /** Nur bei Rohdaten: wie entwickelt wird. */
+        private Settings settings;
 
         private Step(UnaryOperator<BufferedImage> work, boolean geometry, Mark mark, Style style) {
             this(work, geometry, mark, style, UnaryOperator.identity(), UnaryOperator.identity(), null);
@@ -63,6 +67,13 @@ public final class ImageEdit {
         /** @param back nimmt follow zurueck; noetig, wenn der Schritt an einem Regler haengt */
         static Step reshape(UnaryOperator<BufferedImage> work, UnaryOperator<Area> follow, UnaryOperator<Area> back) {
             return new Step(work, true, null, null, follow, back, null);
+        }
+
+        /** Rohdaten, anders entwickelt als am Anfang; davon gibt es hoechstens einen Schritt, und der ist der erste. */
+        private static Step raw(RawPhoto photo, Settings settings) {
+            Step s = new Step(img -> photo.develop(settings), false, null, null, UnaryOperator.identity(), UnaryOperator.identity(), UnaryOperator.identity());
+            s.settings = settings;
+            return s;
         }
 
         /** Eine Markierung; sie laesst sich danach noch verschieben und loeschen. */
@@ -137,10 +148,25 @@ public final class ImageEdit {
     }
 
     /** Bis hier ist es das Bild selbst; danach kommen Farben, Markierungen und Geschwaerztes. */
-    private int below(List<Step> steps) {
+    private static int below(List<Step> steps) {
         for (int i = 0; i < steps.size(); i++) if (steps.get(i).style != null) return i;
         for (int i = steps.size(); i > 0; i--) if (steps.get(i - 1).geometry) return i;
-        return 0;
+        return !steps.isEmpty() && steps.get(0).settings != null ? 1 : 0;
+    }
+
+    /** Wie die Rohdaten gerade entwickelt werden. */
+    Settings developed() {
+        List<Step> steps = steps();
+        return steps.isEmpty() || steps.get(0).settings == null ? Settings.NONE : steps.get(0).settings;
+    }
+
+    /** Entwickelt die Rohdaten anders; alles, was danach kam, gilt weiter. */
+    synchronized void develop(RawPhoto photo, Settings settings) {
+        if (settings.equals(developed())) return;
+        List<Step> next = new ArrayList<>(steps());
+        if (!next.isEmpty() && next.get(0).settings != null) next.remove(0);
+        if (!settings.equals(Settings.NONE)) next.add(0, Step.raw(photo, settings));
+        history.push(List.copyOf(next));
     }
 
     /** Das Bild ohne Farben und Markierungen; damit arbeitet die KI. Blockiert. */

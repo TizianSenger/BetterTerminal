@@ -31,7 +31,7 @@ $jar = (Get-ChildItem build\app\gimbal-*.jar | Select-Object -First 1).Name
 & "$env:JAVA_HOME\bin\jpackage.exe" --type app-image --name Gimbal --app-version 1.0.0 --vendor Gimbal `
     --runtime-image build\runtime --input build\app --main-jar $jar --main-class dev.gimbal.Launcher `
     --app-content .cache\bundle --icon scripts\gimbal.ico --dest dist `
-    --java-options '-Xmx1g' --java-options '-Dgimbal.bundle=$ROOTDIR\bundle' `
+    --java-options '-Xmx2g' --java-options '-Dgimbal.bundle=$ROOTDIR\bundle' `
     --java-options '-XX:+AutoCreateSharedArchive' --java-options '-XX:SharedArchiveFile=$ROOTDIR\app\gimbal.jsa' --java-options '-Xlog:cds=off,cds+dynamic=off'
 Assert-Ok 'jpackage'
 $size = [math]::Round((Get-ChildItem dist\Gimbal -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)

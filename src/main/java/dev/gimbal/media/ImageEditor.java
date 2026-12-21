@@ -12,6 +12,7 @@ import dev.gimbal.media.ImageFiles.Format;
 import dev.gimbal.media.ImageOps.Mark;
 import dev.gimbal.media.ImageOps.Redaction;
 import dev.gimbal.media.ImageOps.Shape;
+import dev.gimbal.raw.RawPhoto;
 import dev.gimbal.ui.Dialogs;
 import dev.gimbal.ui.ImageStage;
 import dev.gimbal.ui.Ui;
@@ -105,6 +106,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private static final double REACH = 8;
     /** Laengere Seite eines 4K-Bildes. */
     private static final int UHD = 3840;
+    private static final String RAW = "raw";
 
     private final AppContext app;
     private final Path file;
@@ -128,6 +130,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     private final StylePanel style;
     private final ResizePanel resize;
+    /** null = keine Rohdaten */
+    private final RawPanel develop;
     private final SavePanel saveAs;
     private final Studio studio;
     private final AreaHandles areas;
@@ -161,9 +165,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     /**
      * @param original die Bildpunkte, image dasselbe zum Anzeigen; beides rechnet der Aufrufer im Hintergrund aus
+     * @param raw      die Rohdaten, aus denen es entwickelt ist; null = ein gewoehnliches Bild
      * @param leave    beendet die Bearbeitung; der Betrachter zeigt dann wieder die Datei
      */
-    public ImageEditor(AppContext app, Path file, BufferedImage original, Image image, Runnable leave) {
+    public ImageEditor(AppContext app, Path file, BufferedImage original, Image image, RawPhoto raw, Runnable leave) {
         this.app = app;
         this.file = file;
         this.leave = leave;
@@ -194,11 +199,21 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         });
         resize = new ResizePanel(this::add);
         Format format = ImageFiles.writable(file);
-        saveAs = new SavePanel(edit, format == null ? Format.PNG : format);
+        saveAs = new SavePanel(edit, raw != null ? Format.JPEG : format == null ? Format.PNG : format);
         style.picture(edit.original());
         areas = new AreaHandles(this::frame, style);
         style.onAreasMoved(areas::draw);
         studio = new Studio(this);
+        if (raw != null && raw.developed()) {
+            develop = new RawPanel(settings -> {
+                edit.develop(raw, settings);
+                changed();
+            });
+            studio.page(RAW, "fth-camera", "RAW", "Exposure and white balance from the sensor data", develop.node());
+            studio.gap();
+        } else {
+            develop = null;
+        }
         style.addTo(studio);
         studio.gap();
         studio.page("ai", "fth-cpu", "AI", "Remove things, portraits, repair (7)", aiPage());
@@ -247,7 +262,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         stage.setOnMouseMoved(e -> hover(e.getX(), e.getY()));
         select(Tool.MOVE);
         changed();
-        studio.show(StylePanel.LOOKS);
+        studio.show(develop == null ? StylePanel.LOOKS : RAW);
+        if (raw != null && !raw.developed()) app.workspace().toast(raw.problem() + " You are editing the picture the camera made itself.", Tone.INFO);
     }
 
     /** Wo das fertige Bild auf der Flaeche liegt. */
@@ -543,6 +559,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         save.setDisable(!modified.get());
         if (selected != null && !edit.steps().contains(selected)) selected = null;
         style.follow();
+        if (develop != null) develop.follow(edit.developed());
         followStraighten();
         render();
     }

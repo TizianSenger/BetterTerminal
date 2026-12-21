@@ -10,6 +10,7 @@ import dev.gimbal.media.Ffmpeg;
 import dev.gimbal.media.ImageEditor;
 import dev.gimbal.media.ImageOps;
 import dev.gimbal.media.Pictures;
+import dev.gimbal.raw.RawPhoto;
 import dev.gimbal.ui.ImageStage;
 import dev.gimbal.ui.MediaCommands;
 import javafx.embed.swing.SwingFXUtils;
@@ -173,7 +174,8 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         return editor != null;
     }
 
-    private record Original(Image image, BufferedImage pixels) {}
+    /** @param raw null = keine Rohdaten */
+    private record Original(Image image, BufferedImage pixels, RawPhoto raw) {}
 
     @Override
     public void edit() {
@@ -182,12 +184,17 @@ public final class ImageTab extends FileTab implements MediaCommands.Target {
         opening = true;
         // Frisch von der Platte statt aus der Anzeige: Die kann aelter sein
         Async.run(() -> {
+            if (RawPhoto.handles(f)) {
+                RawPhoto raw = RawPhoto.open(f);
+                BufferedImage pixels = ImageOps.argb(raw.develop(RawPhoto.Settings.NONE));
+                return new Original(SwingFXUtils.toFXImage(pixels, null), pixels, raw);
+            }
             Image image = Pictures.read(f);
-            return new Original(image, ImageOps.argb(SwingFXUtils.fromFXImage(image, null)));
+            return new Original(image, ImageOps.argb(SwingFXUtils.fromFXImage(image, null)), null);
         }, original -> {
             opening = false;
             if (!f.equals(file())) return;
-            editor = new ImageEditor(app, f, original.pixels(), original.image(), this::leaveEditor);
+            editor = new ImageEditor(app, f, original.pixels(), original.image(), original.raw(), this::leaveEditor);
             modifiedProperty().bind(editor.modifiedProperty());
             root.setCenter(editor);
             root.setBottom(null);

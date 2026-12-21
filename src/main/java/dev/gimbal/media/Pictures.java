@@ -2,6 +2,7 @@ package dev.gimbal.media;
 
 import dev.gimbal.core.Texts;
 import dev.gimbal.files.FileTypes;
+import dev.gimbal.raw.RawPhoto;
 import dev.gimbal.ui.Images;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.image.Image;
@@ -14,7 +15,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Liest jedes Bild, das Gimbal kennt. Was Java nicht versteht, etwa HEIC vom iPhone oder AVIF, uebersetzt FFmpeg. Blockiert. */
+/** Liest jedes Bild, das Gimbal kennt. Was Java nicht versteht, etwa HEIC vom iPhone oder AVIF, uebersetzt FFmpeg;
+ * Rohdaten von Kameras entwickelt Gimbal selbst. Blockiert. */
 public final class Pictures {
     /** Handys speichern grosse HEIC-Bilder in Kacheln; diese Zeile nennt die Groesse des ganzen Bildes. */
     private static final Pattern TILES = Pattern.compile("Tile Grid: .*?, (\\d{2,6})x(\\d{2,6})");
@@ -22,6 +24,7 @@ public final class Pictures {
     private Pictures() {}
 
     public static Image read(Path file) throws IOException {
+        if (RawPhoto.handles(file)) return SwingFXUtils.toFXImage(RawPhoto.open(file).develop(RawPhoto.Settings.NONE), null);
         if (FileTypes.needsImageConversion(file)) return decode(file);
         try {
             return Images.read(file);
@@ -39,7 +42,8 @@ public final class Pictures {
 
     /** Klein und schnell zu zeichnen. @param side laengere Seite in Bildpunkten */
     public static Image thumbnail(Path file, int side) throws IOException {
-        BufferedImage image = SwingFXUtils.fromFXImage(read(file), null);
+        // Rohdaten zu entwickeln dauert; fuer ein kleines Bild reicht das der Kamera
+        BufferedImage image = RawPhoto.handles(file) ? RawPhoto.preview(file) : SwingFXUtils.fromFXImage(read(file), null);
         double f = Math.min(1, (double) side / Math.max(image.getWidth(), image.getHeight()));
         return SwingFXUtils.toFXImage(ImageOps.resize(image, (int) Math.round(image.getWidth() * f), (int) Math.round(image.getHeight() * f)), null);
     }

@@ -56,6 +56,6 @@ JAR=$(basename build/app/gimbal-*.jar)
 "$JAVA_HOME/bin/jpackage" --type app-image --name gimbal --app-version 1.0.0 --vendor Gimbal \
   --runtime-image build/runtime --input build/app --main-jar "$JAR" --main-class dev.gimbal.Launcher \
   --app-content .cache/bundle --icon src/main/resources/dev/gimbal/icon/gimbal-256.png --dest dist \
-  --java-options '-Xmx1g' --java-options '-Dgimbal.bundle=$ROOTDIR/lib/bundle' \
+  --java-options '-Xmx2g' --java-options '-Dgimbal.bundle=$ROOTDIR/lib/bundle' \
   --java-options '-XX:+AutoCreateSharedArchive' --java-options '-XX:SharedArchiveFile=$ROOTDIR/lib/app/gimbal.jsa' --java-options '-Xlog:cds=off,cds+dynamic=off'
 echo "Fertig: dist/gimbal/bin/gimbal"

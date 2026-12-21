@@ -53,6 +53,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`. Ist VS C
 | `files`, `viewer` | Explorer; Bild, Video, PDF |
 | `media` | Bilder, Videos und Ton bearbeiten. Rechnen (`ImageEdit`, `VideoEdit`, `AudioEdit`, `CutList`) ist von der Oberfläche getrennt (`ImageEditor`, `VideoEditor`, `AudioEditor`). Nur `Ffmpeg` startet FFmpeg; die Aufrufe baut `VideoPlan`. Farben (`Grade`) rechnet `Develop` in Bilder ein, für Videos wird daraus eine Tabelle (`Lut`). Beide müssen gleich aussehen, das prüft `VideoEditTest` |
 | `ai` | Eigene Recheneinheit für ONNX-Modelle: `OnnxFile` liest sie, `Network` rechnet sie, auf der Grafikkarte über `OpenCl`, sonst auf dem Prozessor. `Vision` ist der einzige Zugang von außen und startet dafür einen eigenen Prozess (`Worker`). Modelle sind reine Daten, es läuft kein fremdes Programm. Was die Bildbearbeitung daraus macht, steht in `media/Retouch` |
+| `raw` | Rohdaten von Kameras: `Tiff` liest den Aufbau, `Canon`, `Nikon`, `Sony` und `Dng` die Messwerte, `Mosaic` und `Developer` machen ein Bild daraus. Kennt kein anderes Paket, Zugang ist `RawPhoto`. Die Farbmatrizen in `cameras.txt` stammen aus LibRaw (CDDL). Liegen echte Fotos in `.cache/raw-samples`, vergleicht `RawPhotoTest` sie mit dem Bild der Kamera; freie gibt es auf raw.pixls.us |
 | `companion` | Roboter auf dem Desktop: Fenster in Swing, eigener 3D-Renderer, Musikerkennung. Quelltext der Figur: `scripts/companion` |
 | `search` | Suche im ganzen Projekt und ihr Panel |
 | `run` | Projekte erkennen, Aufgaben starten, bauen, testen |

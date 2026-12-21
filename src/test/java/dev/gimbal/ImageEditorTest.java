@@ -1,6 +1,7 @@
 package dev.gimbal;
 
 import dev.gimbal.media.ImageFiles;
+import dev.gimbal.raw.RawFiles;
 import dev.gimbal.ui.ClipboardImage;
 import dev.gimbal.ui.ImageStage;
 import dev.gimbal.viewer.ImageTab;
@@ -313,6 +314,32 @@ class ImageEditorTest extends ImageEditing {
         assertTrue(Fx.get(handle::getLayoutX) > before + 20);
         command("compare");
         assertFalse(Fx.get(() -> handle.getParent().isVisible()));
+    }
+
+    /** Rohdaten einer Kamera: eigene Seite, anders entwickeln, als Kopie speichern. */
+    @Test
+    void developsRawPhotos() throws Exception {
+        Path raw = Files.write(dir.resolve("foto.dng"), RawFiles.dng(1, java.util.Map.of(), null));
+        open(raw);
+        assertSize(RawFiles.WIDTH, RawFiles.HEIGHT);
+        int before = rgb(72, 48) & 0xFF;
+        Fx.run(() -> slider("Exposure of the photo").setValue(-2));
+        settle();
+        int darker = rgb(72, 48) & 0xFF;
+        assertTrue(darker < before - 30, before + " -> " + darker);
+        Fx.run(() -> slider("White balance").setValue(0.8));
+        settle();
+        assertTrue((rgb(72, 48) >> 16) > (rgb(72, 48) & 0xFF) + 20, "waermer");
+        shape("Rotate right");
+        command("undo");
+        command("undo");
+        assertEquals(0.0, Fx.get(() -> slider("White balance").getValue()), "der Regler folgt");
+        assertEquals(darker, rgb(72, 48) & 0xFF, 1);
+        command("undo");
+        assertEquals(before, rgb(72, 48) & 0xFF, 1);
+        assertTrue(Fx.get(() -> button("Undo").isDisabled()));
+        command("saveAs");
+        assertTrue(Fx.get(() -> TestApp.text(editor()).contains("JPEG")), "Rohdaten speichert man als Kopie");
     }
 
     @Test

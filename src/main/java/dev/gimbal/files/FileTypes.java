@@ -1,6 +1,7 @@
 package dev.gimbal.files;
 
 import dev.gimbal.core.Texts;
+import dev.gimbal.raw.RawPhoto;
 import java.util.Locale;
 import java.nio.file.Path;
 import java.util.Set;
@@ -34,7 +35,7 @@ public final class FileTypes {
         return dot < 0 ? "" : n.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
-    public static boolean isImage(Path p) { return IMAGES.contains(extension(p)) || OTHER_IMAGES.contains(extension(p)); }
+    public static boolean isImage(Path p) { return IMAGES.contains(extension(p)) || OTHER_IMAGES.contains(extension(p)) || RawPhoto.handles(p); }
 
     /** Bilder, die weder JavaFX noch Java selbst lesen; dafuer braucht es FFmpeg. */
     public static boolean needsImageConversion(Path p) { return OTHER_IMAGES.contains(extension(p)); }

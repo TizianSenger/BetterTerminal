@@ -26,10 +26,11 @@ class ArchitectureTest {
     private static final Map<String, Set<String>> ALLOWED = Map.of(
             "core", Set.of(),
             "ai", Set.of("core"),
+            "raw", Set.of(),
             "theme", Set.of("core"),
             "lsp", Set.of("core", "git", "terminal"),
-            "viewer", Set.of("core", "ext", "files", "ui", "media"),
-            "media", Set.of("ai", "core", "ext", "files", "terminal", "theme", "ui"),
+            "viewer", Set.of("core", "ext", "files", "media", "raw", "ui"),
+            "media", Set.of("ai", "core", "ext", "files", "raw", "terminal", "theme", "ui"),
             "search", Set.of("core", "ext", "files", "ui"),
             "run", Set.of("core", "ext", "terminal", "ui"),
             "weather", Set.of("core", "ext", "theme", "ui"));
