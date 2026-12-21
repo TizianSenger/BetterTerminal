@@ -20,6 +20,7 @@ Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in e
 - **Git**: stagen, committen, verwerfen, Stash, pushen, Branches, Diffs, Merge-Konflikte per Klick auflösen
 - **Ansehen**: Markdown, PDF, Bilder (auch SVG), Video; erzeugte Berichte laden von selbst neu
 - **Bearbeiten**: Bilder, Videos und Ton schneiden, mit Looks und Farbreglern verschönern, beschriften und in andere Formate umwandeln
+- **Bild-KI ohne Internet**: Personen entfernen, Motiv freistellen, vergrößern und Verpixeltes neu zeichnen, alles auf dem eigenen Rechner
 - **Startseite** mit deinen Projekten und Widgets, die du selbst anordnest
 - **Nichts passiert heimlich**: Die Leiste unten zeigt leise, was Gimbal von sich aus tut, etwa eine Datei neu laden oder einen Sprachserver neu starten
 
@@ -41,4 +42,4 @@ Das Paket ist für Windows. Gimbal ist auch für Linux und Mac gedacht; ein Buil
 
 ## Lizenzen
 
-Gimbal liefert Software anderer mit, darunter OpenJDK, JavaFX, den Eclipse JDT Language Server, Node, Pyright, TypeScript, PDFBox, JediTerm, jsvg, die Debug-Adapter debugpy, js-debug und netcoredbg sowie die Schrift Cascadia Mono. Jede steht unter ihrer eigenen freien Lizenz. Wetterdaten: [Open-Meteo](https://open-meteo.com), CC BY 4.0, frei für nicht kommerzielle Nutzung.
+Gimbal liefert Software anderer mit, darunter OpenJDK, JavaFX, den Eclipse JDT Language Server, Node, Pyright, TypeScript, PDFBox, JediTerm, jsvg, die Debug-Adapter debugpy, js-debug und netcoredbg, die Bildmodelle Real-ESRGAN, LaMa, BiRefNet und YuNet sowie die Schrift Cascadia Mono. Jede steht unter ihrer eigenen freien Lizenz. Wetterdaten: [Open-Meteo](https://open-meteo.com), CC BY 4.0, frei für nicht kommerzielle Nutzung.

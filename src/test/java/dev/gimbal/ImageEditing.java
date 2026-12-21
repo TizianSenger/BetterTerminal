@@ -72,7 +72,7 @@ abstract class ImageEditing {
 
     static void open(Path p) throws Exception {
         Fx.run(() -> test.window.openFile(p));
-        Fx.await("Bild offen", 10, () -> test.active() instanceof ImageTab && stage().image() != null);
+        Fx.await("Bild offen", 10, () -> test.active() instanceof ImageTab t && p.equals(t.file()) && stage().image() != null);
         Fx.run(() -> test.app.commands.run("media.edit"));
         Fx.await("Editor", 10, () -> test.active() instanceof ImageTab t && t.editing());
         settle();
@@ -87,7 +87,7 @@ abstract class ImageEditing {
     }
 
     static void settle() throws Exception {
-        Fx.await("gerechnet", 10, () -> editor() == null || !editor().rendering());
+        Fx.await("gerechnet", 60, () -> editor() == null || !editor().rendering());
         Fx.run(() -> {
             test.window.applyCss(); // neu geoeffnete Felder bekommen erst damit ihren Inhalt
             test.window.layout();

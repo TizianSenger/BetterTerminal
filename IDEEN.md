@@ -9,7 +9,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 - **17.12.:** Änderungen verwerfen, Commit ergänzen und Stash im Git-Panel, Ungespeichertes übersteht einen Absturz, Ersetzen im ganzen Projekt, nur ein Gimbal je Profil, Vim-Modus, Debugger für Java, alle Ideen für Terminal und Editor.
 - **18.12.:** Projekten vertrauen, auch für Git; einzelne Tests aus dem Editor starten; Debugger für Python, JavaScript, TypeScript und Go.
 - **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys; danach Merge-Konflikte auflösen, Blockauswahl im Vim-Modus (`Ctrl+V`), Git-Stand aller Repositorys einer Gruppe auf der Kachel, alle auf einmal pullen und ein Hinweis, wenn Git fehlt.
-- **21.12.:** Bilder, Videos und Ton bearbeiten (FFmpeg liegt bei), Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter; Looks und Farbregler, Text und Musik im Video, Klangregler, Umwandeln und Zusammenfügen; Bearbeitung wie im Studio mit Kurve, Farbrädern, Bereichen, 4K und Zwischenbildern; Filmstreifen im Bildbetrachter; Haltepunkte mit Bedingung.
+- **21.12.:** Bilder, Videos und Ton bearbeiten (FFmpeg liegt bei), Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter; Looks und Farbregler, Text und Musik im Video, Klangregler, Umwandeln und Zusammenfügen; Bearbeitung wie im Studio mit Kurve, Farbrädern, Bereichen, 4K und Zwischenbildern; Filmstreifen im Bildbetrachter; Haltepunkte mit Bedingung; Bild-KI auf dem eigenen Rechner.
 
 ## Meine Empfehlungen
 
@@ -43,21 +43,20 @@ In dieser Reihenfolge würde ich weitermachen:
 |---|---|---|
 | Übergänge zwischen Clips, Bild im Bild, Tempo nur für Teile | groß | Dafür bräuchte die Zeitleiste mehrere Spuren, siehe [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md) |
 | Rohdaten von Kameras (CR2, NEF, ARW) | mittel | FFmpeg kann sie nicht entwickeln, es bräuchte LibRaw |
-| Hochskalieren mit KI (Real-ESRGAN) | mittel | Erfindet fehlende Einzelheiten dazu, statt nur Kanten zu schärfen. Käme als eigenes Programm ins Paket, rund 45 MB |
+| Videos mit KI vergrößern | groß | Für Bilder gibt es das. Ein Full-HD-Bild braucht einige Sekunden, eine Minute Video also Stunden; dafür müsste die Recheneinheit um ein Vielfaches schneller werden |
+| Gesichter wiederherstellen (GFPGAN, CodeFormer) | mittel | Weggelassen, weil die Lizenzen kommerzielle Nutzung nicht oder nicht klar erlauben. Lohnt, sobald es ein freies Modell gibt |
 
 ## Git
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Konflikte direkt im Editor markieren | klein | Heute öffnet ein Befehl die Ansicht zum Auflösen; ein Hinweis beim Öffnen der Datei wäre bequemer |
-| Rebase und Cherry-Pick im Git-Panel | mittel | Heute nur im Terminal |
 
 ## Weitergeben
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
 | Auf echtem Linux ausprobieren | mittel | Das Skript gibt es, gelaufen ist es noch nie. Die Debugger sind für Linux und Mac vorbereitet, aber nur unter Windows geprüft |
-| Kleineres Paket | mittel | 351 MB, weil ein vollständiges Java und alle Sprachserver dabei sind. Eine kleine Ausgabe ohne sie wäre möglich |
+| Kleineres Paket | mittel | Rund 950 MB, weil ein vollständiges Java und alle Sprachserver dabei sind. Eine kleine Ausgabe ohne sie wäre möglich |
 | Signieren | mittel, kostet Geld | Dann warnt Windows beim ersten Start nicht mehr |
 | Startzeit mit AppCDS messen | klein | Eingebaut, aber nicht gemessen; die Startzeit steht jetzt in der Leiste unten |
 

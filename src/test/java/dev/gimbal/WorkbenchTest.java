@@ -701,6 +701,100 @@ class WorkbenchTest {
         Fx.run(() -> app.commands.run("git.panel"));
     }
 
+    private static javafx.scene.control.Button buttonIn(javafx.scene.Node where, String title) {
+        return where.lookupAll(".button").stream().map(javafx.scene.control.Button.class::cast)
+                .filter(b -> title.equals(b.getText()) || b.getAccessibleText() != null && b.getAccessibleText().startsWith(title)).findFirst().orElse(null);
+    }
+
+    /** Rebase bis zum Konflikt, im Editor aufloesen, im Panel weitermachen; danach einen Commit uebernehmen. */
+    @Test
+    void rebaseConflictIsResolvedInTheEditor() throws Exception {
+        Path repo = Files.createDirectories(dir.toRealPath().resolve("rebase"));
+        Path f = repo.resolve("farbe.txt");
+        git(repo, "init", "-q");
+        git(repo, "config", "user.name", "Test");
+        git(repo, "config", "user.email", "test@example.invalid");
+        git(repo, "config", "commit.gpgsign", "false");
+        Files.writeString(f, "kopf\nrot\nende\n");
+        git(repo, "add", ".");
+        git(repo, "commit", "-q", "-m", "start");
+        git(repo, "checkout", "-q", "-b", "feature");
+        Files.writeString(f, "kopf\nblau\nende\n");
+        git(repo, "commit", "-q", "-am", "blau");
+        Files.writeString(repo.resolve("extra.txt"), "extra\n");
+        git(repo, "add", ".");
+        git(repo, "commit", "-q", "-m", "extra");
+        git(repo, "branch", "nur-blau", "feature~1");
+        git(repo, "checkout", "-q", "main");
+        Files.writeString(f, "kopf\ngruen\nende\n");
+        git(repo, "commit", "-q", "-am", "gruen");
+
+        Fx.run(() -> {
+            window.navigateTo(repo);
+            app.commands.run("git.continue"); // nichts zu tun: nur ein Hinweis
+            app.commands.run("git.rebase");
+        });
+        javafx.scene.Node panel = Fx.get(() -> window.lookup(".git-panel"));
+        try {
+            Fx.await("Repository im Panel", 20, () -> app.git.status() != null && app.git.status().root().equals(repo));
+            choose(repo, "git.rebase", "nur-blau");
+            Fx.await("Rueckfrage", 10, () -> dialogButton("Rebase") != null);
+            Fx.run(() -> dialogButton("Rebase").fire());
+            Fx.await("angehalten", 20, () -> TestApp.text(panel).contains("Rebase in progress"));
+            assertTrue(Fx.get(() -> buttonIn(panel, "Continue").isDisabled()), "erst aufloesen");
+
+            Fx.run(() -> window.openFile(f));
+            Fx.await("Hinweis im Editor", 10, () -> active().content().lookup(".conflict-hint") != null
+                    && TestApp.text(active().content().lookup(".conflict-hint")).contains("1 merge conflict"));
+            Fx.run(() -> {
+                assertFalse(active().content().lookupAll(".conflict-theirs-line").isEmpty(), "die andere Seite ist gefaerbt");
+                buttonIn(active().content(), "Next conflict").fire();
+                buttonIn(active().content(), "Previous conflict").fire();
+                buttonIn(active().content(), "Take both").fire();
+            });
+            assertEquals("kopf\nblau\ngruen\nende\n", Fx.get(() -> ((dev.gimbal.editor.EditorTab) active()).text().orElseThrow()));
+            assertTrue(Fx.get(() -> active().content().lookupAll(".conflict-theirs-line").isEmpty()), "Farben wieder weg");
+            Fx.run(() -> buttonIn(active().content(), "Mark as resolved").fire());
+            Fx.await("geloest", 20, () -> !buttonIn(panel, "Continue").isDisabled() && active().content().lookup(".conflict-hint") == null);
+            Fx.run(() -> buttonIn(panel, "Continue").fire());
+            Fx.await("fertig", 20, () -> app.git.status().operation().isEmpty() && !TestApp.text(panel).contains("in progress"));
+            assertEquals("kopf\nblau\ngruen\nende\n", Files.readString(f).replace("\r\n", "\n"));
+
+            choose(repo, "git.cherryPick", "feature");
+            Fx.await("nur dort", 20, () -> TestApp.text(panel).contains("Only in feature") && buttonIn(panel, "Cherry-pick") != null);
+            Fx.run(() -> buttonIn(panel, "Cherry-pick").fire());
+            Fx.await("uebernommen", 20, () -> Files.exists(repo.resolve("extra.txt")) && TestApp.text(panel).contains("already here"));
+            Fx.run(() -> buttonIn(panel, "Close this list").fire());
+            assertFalse(Fx.get(() -> TestApp.text(panel).contains("already here")));
+        } finally {
+            Fx.run(() -> app.commands.run("git.panel"));
+        }
+    }
+
+    /** Oeffnet das Menue mit den Branches und waehlt einen. */
+    private static void choose(Path repo, String command, String branch) throws Exception {
+        Fx.run(() -> {
+            hideMenus();
+            app.commands.run(command);
+        });
+        Fx.await("Menue mit " + branch + " in " + repo, 10, () -> menuItem(branch) != null);
+        // Nicht warten: Der Eintrag kann eine Rueckfrage oeffnen
+        javafx.application.Platform.runLater(() -> {
+            javafx.scene.control.MenuItem item = menuItem(branch);
+            hideMenus();
+            item.fire();
+        });
+    }
+
+    private static javafx.scene.control.MenuItem menuItem(String text) {
+        return javafx.stage.Window.getWindows().stream().filter(javafx.scene.control.ContextMenu.class::isInstance).map(javafx.scene.control.ContextMenu.class::cast)
+                .flatMap(m -> m.getItems().stream()).filter(i -> text.equals(i.getText())).findFirst().orElse(null);
+    }
+
+    private static void hideMenus() {
+        java.util.List.copyOf(javafx.stage.Window.getWindows()).stream().filter(javafx.scene.control.ContextMenu.class::isInstance).forEach(javafx.stage.Window::hide);
+    }
+
     @Test
     void explorerCreatesRenamesAndNavigates() throws Exception {
         Path folder = Files.createDirectories(dir.toRealPath().resolve("explorer"));

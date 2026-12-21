@@ -76,7 +76,7 @@ class DebugSessionTest {
         if (session != null) session.stop();
         if (process != null) {
             process.destroyForcibly();
-            process.waitFor(5, TimeUnit.SECONDS); // sonst haelt er den Ordner fest
+            process.waitFor(30, TimeUnit.SECONDS); // sonst haelt er den Ordner fest
         }
     }
 

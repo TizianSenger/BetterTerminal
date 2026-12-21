@@ -191,6 +191,7 @@
 .side-panel { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border; }
 .explorer { -fx-border-width: 1 1 0 0; }
 .git-panel { -fx-border-width: 1 0 0 1; }
+.git-operation { -fx-background-color: -gimbal-raised; -fx-background-radius: 6; -fx-border-color: -gimbal-warning; -fx-border-width: 0 0 0 3; -fx-padding: 10 12 12 12; }
 .panel-header { -fx-padding: 6 8 6 8; }
 .panel-body { -fx-padding: 2 10 14 10; }
 .crumb-scroll { -fx-pref-height: 24; -fx-min-height: 24; }
@@ -627,6 +628,11 @@
 .breakpoint-area .breakpoint.set { -fx-background-color: -gimbal-danger; -fx-opacity: 1; }
 /* Ein Ring: haelt nur manchmal an */
 .breakpoint-area .breakpoint.conditional { -fx-background-color: -gimbal-danger, -gimbal-bg; -fx-background-insets: 0, 3; }
+.code-area .conflict-marker { -fx-background-color: -gimbal-raised; }
+.code-area .conflict-ours-line { -fx-background-color: linear-gradient(to right, -gimbal-info 0, -gimbal-info 3px, -gimbal-surface 3px); }
+.code-area .conflict-base-line { -fx-background-color: linear-gradient(to right, -gimbal-muted 0, -gimbal-muted 3px, -gimbal-bg 3px); }
+.code-area .conflict-theirs-line { -fx-background-color: linear-gradient(to right, -gimbal-warning 0, -gimbal-warning 3px, -gimbal-surface 3px); }
+.conflict-hint .label { -fx-text-fill: -gimbal-text; }
 .code-area .execution-line { -fx-background-color: -gimbal-selection; }
 .debug-bar { -fx-padding: 4 8 4 8; -fx-border-color: transparent transparent -gimbal-border transparent; }
 .debug-bar .text-field { -fx-font-size: 12px; -fx-padding: 3 6 3 6; }

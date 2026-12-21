@@ -46,7 +46,7 @@ public final class GitPanel extends BorderPane {
 
     /** Eine Git-Aktion, die fehlschlagen darf. */
     @FunctionalInterface
-    private interface GitAction {
+    interface GitAction {
         void run() throws IOException;
     }
 
@@ -69,9 +69,11 @@ public final class GitPanel extends BorderPane {
     private final Region fill = Ui.spacer();
     private String historyKey = "";
     private boolean working;
+    private final BranchWork work;
 
     public GitPanel(AppContext app) {
         this.app = app;
+        work = new BranchWork(app, this::act);
         getStyleClass().addAll("side-panel", "git-panel");
 
         branch.getStyleClass().add("branch-button");
@@ -115,7 +117,7 @@ public final class GitPanel extends BorderPane {
         commitBox.getStyleClass().add("commit-box");
 
         stashes.managedProperty().bind(Bindings.isNotEmpty(stashes.getChildren()));
-        VBox body = new VBox(14, commitBox, lists, stashes, history);
+        VBox body = new VBox(14, commitBox, lists, work.picking(), stashes, history);
         body.getStyleClass().add("panel-body");
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
@@ -151,6 +153,7 @@ public final class GitPanel extends BorderPane {
             stopAmend(); // der Haken gilt dem Commit des vorigen Projekts
         }
         updateCommitButton();
+        work.follow(s);
         if (!repo) {
             history.getChildren().clear();
             stashes.getChildren().clear();
@@ -171,6 +174,8 @@ public final class GitPanel extends BorderPane {
             return;
         }
         branch.setText(s.branch() + (s.detached() ? " (detached)" : ""));
+        Node operation = work.operation(s);
+        if (operation != null) lists.getChildren().add(operation);
         addGroup("Conflicts", s.conflicts(), s, false, "danger");
         addGroup("Staged", s.staged(), s, true, "success");
         addGroup("Unstaged", s.unstaged(), s, false, "warning");
@@ -354,7 +359,7 @@ public final class GitPanel extends BorderPane {
         return row;
     }
 
-    private static Button rowAction(String icon, String tip, Runnable action) {
+    static Button rowAction(String icon, String tip, Runnable action) {
         Button b = Ui.iconButton(icon, tip, action);
         b.getStyleClass().add("row-action");
         b.setOnMouseClicked(MouseEvent::consume); // sonst oeffnet der Klick auch die Zeile
@@ -441,7 +446,7 @@ public final class GitPanel extends BorderPane {
         }, t -> {
             finish();
             app.actions.log("Git: failed, " + Texts.message(t));
-            app.workspace().toast(t.getMessage(), Tone.ERROR);
+            app.workspace().toast(t.getMessage(), t instanceof GitService.Stopped ? Tone.WARNING : Tone.ERROR);
         });
     }
 
@@ -499,7 +504,13 @@ public final class GitPanel extends BorderPane {
             ContextMenu menu = new ContextMenu();
             MenuItem create = new MenuItem("New branch …", Ui.icon("fth-plus"));
             create.setOnAction(e -> createBranch());
-            menu.getItems().addAll(create, new SeparatorMenuItem());
+            MenuItem rebase = new MenuItem("Rebase onto …", Ui.icon("fth-git-merge"));
+            rebase.setOnAction(e -> rebase());
+            MenuItem pick = new MenuItem("Cherry-pick from …", Ui.icon("fth-corner-left-down"));
+            pick.setOnAction(e -> cherryPick());
+            rebase.setDisable(!s.operation().isEmpty());
+            pick.setDisable(!s.operation().isEmpty());
+            menu.getItems().addAll(create, rebase, pick, new SeparatorMenuItem());
             for (String b : branches.subList(0, Math.min(25, branches.size()))) {
                 MenuItem item = new MenuItem(b, b.equals(s.branch()) ? Ui.icon("fth-check") : null);
                 item.setMnemonicParsing(false);
@@ -508,6 +519,20 @@ public final class GitPanel extends BorderPane {
             }
             menu.show(branch, Side.BOTTOM, 0, 4);
         }, t -> app.workspace().toast(t.getMessage(), Tone.ERROR));
+    }
+
+    /** Fragt, auf welchen Branch die eigenen Commits gesetzt werden. */
+    public void rebase() {
+        work.choose(branch, work::rebase);
+    }
+
+    /** Fragt nach einem Branch und zeigt, was es nur dort gibt. */
+    public void cherryPick() {
+        work.choose(branch, work::pickFrom);
+    }
+
+    public void step(GitService.Step step) {
+        work.command(step);
     }
 
     public void switchTo(String name) {

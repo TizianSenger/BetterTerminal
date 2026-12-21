@@ -52,6 +52,7 @@ Die Abdeckung steht nach `mvn test` in `target/site/jacoco/index.html`. Ist VS C
 | `editor` | Editor, Farben, Vorschläge, Markdown, Problemliste |
 | `files`, `viewer` | Explorer; Bild, Video, PDF |
 | `media` | Bilder, Videos und Ton bearbeiten. Rechnen (`ImageEdit`, `VideoEdit`, `AudioEdit`, `CutList`) ist von der Oberfläche getrennt (`ImageEditor`, `VideoEditor`, `AudioEditor`). Nur `Ffmpeg` startet FFmpeg; die Aufrufe baut `VideoPlan`. Farben (`Grade`) rechnet `Develop` in Bilder ein, für Videos wird daraus eine Tabelle (`Lut`). Beide müssen gleich aussehen, das prüft `VideoEditTest` |
+| `ai` | Eigene Recheneinheit für ONNX-Modelle: `OnnxFile` liest sie, `Network` rechnet sie, auf der Grafikkarte über `OpenCl`, sonst auf dem Prozessor. `Vision` ist der einzige Zugang von außen und startet dafür einen eigenen Prozess (`Worker`). Modelle sind reine Daten, es läuft kein fremdes Programm. Was die Bildbearbeitung daraus macht, steht in `media/Retouch` |
 | `companion` | Roboter auf dem Desktop: Fenster in Swing, eigener 3D-Renderer, Musikerkennung. Quelltext der Figur: `scripts/companion` |
 | `search` | Suche im ganzen Projekt und ihr Panel |
 | `run` | Projekte erkennen, Aufgaben starten, bauen, testen |
@@ -70,5 +71,6 @@ Zwei Regeln:
 - **Node-Server**: Versionen in `scripts/servers/package.json`, danach dort `npm install` und `npm audit`. TypeScript bleibt bei 5.x, Version 7 passt nicht zu diesem Server.
 - **Node**: Version und Prüfsummen in `scripts/servers/node.json`.
 - **FFmpeg**: Version, Adressen und Prüfsummen in `scripts/servers/ffmpeg.json`. Nur die LGPL-Fassung nehmen, und nur Monatsstände: Tagesstände werden bald gelöscht.
+- **KI-Modelle**: Adressen und Prüfsummen in `scripts/servers/ai.json`, Lizenztexte in `ai-licenses`. Nur Modelle nehmen, die kommerziell weitergegeben werden dürfen. Ein neues Modell kann Rechenschritte brauchen, die `Network` noch nicht kennt; dann nennt die Fehlermeldung den fehlenden.
 
-Danach `fetch-bundle.ps1` und `mvn test`.
+Danach `fetch-bundle.ps1` und `mvn test`. Ohne Modelle werden `VisionTest` und `ImageAiTest` übersprungen.

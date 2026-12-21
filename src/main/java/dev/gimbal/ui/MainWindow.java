@@ -22,6 +22,7 @@ import dev.gimbal.ext.Workspace;
 import dev.gimbal.files.FileExplorer;
 import dev.gimbal.files.FileTypes;
 import dev.gimbal.git.GitPanel;
+import dev.gimbal.git.GitService;
 import dev.gimbal.git.GitStatus;
 import dev.gimbal.home.HomeTab;
 import dev.gimbal.run.ProjectTask.Kind;
@@ -381,6 +382,12 @@ public final class MainWindow extends StackPane implements Workspace {
         app.settings.update(s -> s.files.gitPanelVisible = !gitHolder.isOpen());
     }
 
+    /** Erst das Git-Panel zeigen: Dort geht das Menue auf, und dort steht danach das Ergebnis. */
+    private void withGit(Runnable action) {
+        if (!gitHolder.isOpen()) toggleGit();
+        Platform.runLater(action);
+    }
+
     private void searchInProject(boolean replace) {
         showLeft(Left.SEARCH, false);
         if (replace) search.showReplace(true);
@@ -583,6 +590,10 @@ public final class MainWindow extends StackPane implements Workspace {
         add("git.pull", "Git: pull", "fth-download", "", gitPanel::pull);
         add("git.push", "Git: push", "fth-upload", "", gitPanel::push);
         add("git.stash", "Git: stash changes", "fth-archive", "", gitPanel::stash);
+        add("git.rebase", "Git: rebase onto …", "fth-git-merge", "", () -> withGit(gitPanel::rebase));
+        add("git.cherryPick", "Git: cherry-pick from …", "fth-corner-left-down", "", () -> withGit(gitPanel::cherryPick));
+        add("git.continue", "Git: continue merge, rebase or cherry-pick", "fth-play", "", () -> gitPanel.step(GitService.Step.CONTINUE));
+        add("git.abort", "Git: abort merge, rebase or cherry-pick", "fth-x", "", () -> gitPanel.step(GitService.Step.ABORT));
         add("problems.toggle", "Toggle problems", "fth-alert-triangle", "Ctrl+Shift+M",
                 () -> problemsHolder.setOpen(!problemsHolder.isOpen(), true));
 

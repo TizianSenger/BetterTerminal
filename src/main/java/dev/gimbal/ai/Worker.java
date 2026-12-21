@@ -12,6 +12,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.DoubleConsumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Rechnet in einem eigenen Prozess: Die Modelle brauchen kurz viel Speicher, und ein Fehler im Grafiktreiber soll Gimbal
@@ -21,6 +23,8 @@ import java.util.function.DoubleConsumer;
  * out.png. Auf der Ausgabe steht je Zeile ein Wort und sein Wert: progress, card, face oder failed.
  */
 final class Worker {
+    private static final Logger LOG = Logger.getLogger(Worker.class.getName());
+
     private Worker() {}
 
     public static void main(String[] args) {
@@ -32,7 +36,7 @@ final class Worker {
             out.println("failed There is not enough memory for this picture");
             System.exit(1);
         } catch (IOException | RuntimeException e) {
-            e.printStackTrace();
+            LOG.log(Level.WARNING, "Aufgabe gescheitert", e); // geht auf die Fehlerausgabe, Vision liest sie
             out.println("failed " + e.getMessage());
             System.exit(1);
         }

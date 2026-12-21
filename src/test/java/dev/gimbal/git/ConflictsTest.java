@@ -66,6 +66,22 @@ class ConflictsTest {
     }
 
     @Test
+    void knowsWhereConflictsAre() {
+        List<Conflicts.Place> two = Conflicts.places(TWO);
+        assertEquals(2, two.size());
+        List<String> lines = TWO.lines().toList();
+        for (Conflicts.Place p : two) {
+            assertTrue(lines.get(p.first()).startsWith("<<<<<<<"));
+            assertEquals("=======", lines.get(p.middle()));
+            assertTrue(lines.get(p.last()).startsWith(">>>>>>>"));
+            assertEquals(-1, p.base());
+        }
+        assertEquals("rot\n", two.get(0).conflict().ours());
+        assertEquals(2, Conflicts.places("<<<<<<< a\n1\n||||||| b\n0\n=======\n2\n>>>>>>> c\n").get(0).base());
+        assertEquals(List.of(), Conflicts.places("nur Text\n"));
+    }
+
+    @Test
     void conflictAtTheEndWithoutNewline() {
         String text = "<<<<<<< a\n1\n=======\n2\n>>>>>>> b";
         assertEquals("2\n", Conflicts.resolve(Conflicts.parse(text), List.of(Choice.THEIRS)));

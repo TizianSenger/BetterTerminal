@@ -175,6 +175,100 @@ class GitTest {
         assertTrue(GitService.branches(repo).containsAll(List.of("main", "seite")));
     }
 
+    /** Legt einen Branch mit eigenen Commits an, je Datei einer, und kehrt nach main zurueck. */
+    private void branch(String name, String... files) throws Exception {
+        GitService.createBranch(repo, name);
+        for (String f : files) {
+            Files.writeString(repo.resolve(f), name + "\n");
+            git(repo, "add", "-A");
+            git(repo, "commit", "-qm", name + " " + f);
+        }
+        GitService.switchTo(repo, "main");
+    }
+
+    private String subjects() throws IOException {
+        return String.join(",", GitService.log(repo, 10).stream().map(GitService.Commit::subject).toList());
+    }
+
+    @Test
+    void copiesSingleCommits() throws Exception {
+        branch("seite", "neu1.txt", "neu2.txt");
+        List<GitService.Commit> there = GitService.missing(repo, "seite", 10);
+        assertEquals(List.of("seite neu2.txt", "seite neu1.txt"), there.stream().map(GitService.Commit::subject).toList());
+        GitService.cherryPick(repo, there.get(1).hash());
+        assertEquals("seite neu1.txt,start", subjects());
+        assertEquals(List.of("seite neu2.txt"), GitService.missing(repo, "seite", 10).stream().map(GitService.Commit::subject).toList(), "Uebernommenes faellt weg");
+    }
+
+    @Test
+    void rebasesAndKeepsUncommittedWork() throws Exception {
+        branch("seite", "neu.txt");
+        Files.writeString(repo.resolve("b.txt"), "zwei\n");
+        git(repo, "commit", "-qam", "main b");
+        Files.writeString(repo.resolve("a.txt"), "ungesichert\n");
+        GitService.rebase(repo, "seite");
+        assertEquals("main b,seite neu.txt,start", subjects());
+        assertEquals("ungesichert", Files.readString(repo.resolve("a.txt")).strip());
+        assertEquals(0, GitService.status(repo).stashes());
+    }
+
+    @Test
+    void stopsAtAConflictAndGoesOn() throws Exception {
+        branch("seite", "a.txt");
+        Files.writeString(repo.resolve("a.txt"), "main\n");
+        git(repo, "commit", "-qam", "main a");
+        String before = GitService.status(repo).head();
+
+        GitService.Stopped stopped = assertThrows(GitService.Stopped.class, () -> GitService.rebase(repo, "seite"));
+        assertTrue(stopped.getMessage().startsWith("Rebase stopped at a conflict"), stopped.getMessage());
+        assertEquals("Rebase", GitService.status(repo).operation());
+        assertThrows(GitService.Stopped.class, () -> GitService.step(repo, GitService.Step.CONTINUE), "noch nicht geloest");
+        GitService.step(repo, GitService.Step.ABORT);
+        assertEquals(before, GitService.status(repo).head());
+
+        assertThrows(GitService.Stopped.class, () -> GitService.rebase(repo, "seite"));
+        Files.writeString(repo.resolve("a.txt"), "beides\n");
+        GitService.stage(repo, List.of("a.txt"));
+        GitService.step(repo, GitService.Step.CONTINUE);
+        GitStatus done = GitService.status(repo);
+        assertEquals("", done.operation());
+        assertEquals("main", done.branch());
+        assertEquals("main a,seite a.txt,start", subjects());
+
+        GitService.GitException nothing = assertThrows(GitService.GitException.class, () -> GitService.step(repo, GitService.Step.SKIP));
+        assertEquals("Nothing is in progress any more.", nothing.getMessage());
+    }
+
+    @Test
+    void skipsACommitAndFinishesAMerge() throws Exception {
+        branch("seite", "a.txt");
+        Files.writeString(repo.resolve("a.txt"), "main\n");
+        git(repo, "commit", "-qam", "main a");
+        String hash = GitService.missing(repo, "seite", 5).get(0).hash();
+        assertThrows(GitService.Stopped.class, () -> GitService.cherryPick(repo, hash));
+        assertEquals("Cherry-Pick", GitService.status(repo).operation());
+        GitService.step(repo, GitService.Step.SKIP);
+        assertEquals("", GitService.status(repo).operation());
+        assertEquals("main a,start", subjects());
+
+        new ProcessBuilder("git", "merge", "seite").directory(repo.toFile()).start().waitFor();
+        GitService.stage(repo, List.of("a.txt"));
+        GitService.step(repo, GitService.Step.CONTINUE);
+        assertEquals("", GitService.status(repo).operation());
+        assertTrue(subjects().startsWith("Merge branch 'seite'"), subjects());
+        assertFalse(assertThrows(GitService.GitException.class, () -> GitService.cherryPick(repo, "gibtsnicht")) instanceof GitService.Stopped);
+    }
+
+    @Test
+    void listsOtherBranchesWithThoseOnTheServer() throws Exception {
+        GitService.push(repo, false);
+        git(repo, "remote", "set-head", "origin", "main");
+        branch("seite", "neu.txt");
+        List<String> others = GitService.otherBranches(repo, "main");
+        assertEquals(java.util.Set.of("seite", "origin/main"), java.util.Set.copyOf(others));
+        assertEquals(2, others.size());
+    }
+
     @Test
     void reportsGitErrorsInPlainText() {
         GitService.GitException e = assertThrows(GitService.GitException.class, () -> GitService.switchTo(repo, "gibtsnicht"));

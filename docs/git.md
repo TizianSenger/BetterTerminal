@@ -48,9 +48,16 @@ Nach einem `git merge` oder `git pull` mit Konflikten stehen die Dateien im Git-
 - **Take ours**, **Take theirs**, **Take both** oder **Both, theirs first** übernimmt die Seite. Mit der Einstellung `merge.conflictStyle=diff3` gibt es auch **Take base**. **Change** nimmt die Wahl zurück.
 - Unten: **Take all ours** oder **Take all theirs** für alle offenen Konflikte.
 - **Save and mark resolved** speichert und meldet die Datei Git als gelöst (`git add`). Ist noch etwas offen, speichert der Knopf nur; die offenen Konflikte behalten ihre Marken.
-- **Open in editor**, wenn du lieber von Hand mischst. Liegt eine Datei mit Konflikten schon im Editor, öffnet **Git: resolve conflicts in this file** die Ansicht.
+- **Open in editor**, wenn du lieber von Hand mischst. Der Editor färbt beide Seiten ein: blau ist deine, gelb die andere. Oben springst du von Konflikt zu Konflikt und übernimmst eine Seite. Sind alle weg, sagst du Git mit **Mark as resolved** Bescheid. **Side by side** öffnet wieder die Ansicht.
 
-Den Merge abschließen (`git commit`) oder abbrechen (`git merge --abort`) tust du danach wie gewohnt im Panel oder Terminal.
+Steckt Git mitten in einem Merge, Rebase oder Cherry-Pick, steht das oben im Panel. **Continue** macht weiter, sobald alles gelöst ist, **Skip** lässt den Commit aus, an dem es hängt, **Abort** geht zurück zum Stand davor.
+
+## Rebase und Cherry-Pick
+
+Beides steht im Menü hinter dem Branch-Namen und in der Befehlspalette, auch für Branches vom Server.
+
+- **Rebase onto …** setzt deine Commits auf einen anderen Branch. Nicht Committetes legt Git solange beiseite und holt es danach zurück. Sind deine Commits schon auf dem Server, muss der nächste Push erzwungen werden (`git push --force-with-lease` im Terminal); Gimbal sagt das vorher und erzwingt selbst nie etwas.
+- **Cherry-pick from …** zeigt die Commits, die es nur auf dem anderen Branch gibt. Ein Klick zeigt den Inhalt, der Pfeil übernimmt den Commit auf deinen Branch.
 
 ## Ohne Git
 

@@ -88,6 +88,15 @@ public final class GitService {
         }
     }
 
+    /** Rebase, Merge oder Cherry-Pick hat angehalten und wartet auf den Nutzer. */
+    public static final class Stopped extends GitException {
+        private static final long serialVersionUID = 1L;
+
+        Stopped(String message) {
+            super(message);
+        }
+    }
+
     /** @param pushed false = nur lokal vorhanden */
     public record Commit(String hash, String author, String when, String subject, boolean pushed) {}
 
@@ -306,6 +315,48 @@ public final class GitService {
 
     public static void switchTo(Path root, String branch) throws IOException {
         run(root, LOCAL_TIMEOUT, "switch", branch);
+    }
+
+    /** Alle anderen Branches, auch die vom Server, zuletzt benutzte zuerst. */
+    public static List<String> otherBranches(Path root, String current) throws IOException {
+        return run(root, LOCAL_TIMEOUT, "for-each-ref", "--sort=-committerdate", "--format=%(symref)%(refname:short)", "refs/heads", "refs/remotes")
+                .lines().filter(b -> !b.startsWith("refs/") && !b.equals(current)).toList(); // origin/HEAD ist nur ein Verweis
+    }
+
+    /** Wie es nach einem Halt weitergeht. */
+    public enum Step { CONTINUE, SKIP, ABORT }
+
+    /** Setzt die eigenen Commits auf einen anderen Branch. Nicht Committetes legt Git solange beiseite. */
+    public static void rebase(Path root, String onto) throws IOException {
+        mayStop(root, "rebase", "--autostash", onto);
+    }
+
+    public static void cherryPick(Path root, String hash) throws IOException {
+        mayStop(root, "cherry-pick", hash);
+    }
+
+    public static void step(Path root, Step step) throws IOException {
+        String operation = operation(root);
+        if (operation.isEmpty()) throw new GitException("Nothing is in progress any more.");
+        mayStop(root, operation.toLowerCase(java.util.Locale.ROOT), "--" + step.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Fuer Befehle, die bei einem Konflikt mittendrin anhalten. */
+    private static void mayStop(Path root, String... args) throws IOException {
+        // Die Commit-Nachricht bleibt, wie sie ist; ein Editor koennte hier nirgends aufgehen
+        Result r = exec(root, NETWORK_TIMEOUT, Map.of("GIT_EDITOR", "true"), List.of(args), "");
+        if (r.exit == 0) return;
+        String operation = operation(root);
+        if (operation.isEmpty()) check(r);
+        int open = status(root).conflicts().size();
+        throw new Stopped(open == 0 ? operation + " stopped: " + (r.err.isBlank() ? r.out : r.err).strip()
+                : operation + " stopped at a conflict. Resolve it, then press Continue in the Git panel.");
+    }
+
+    /** Commits, die es nur auf dem anderen Branch gibt; schon uebernommene erkennt Git am Inhalt. */
+    public static List<Commit> missing(Path root, String branch, int limit) throws IOException {
+        return parseLog(run(root, LOCAL_TIMEOUT, "log", "-n", String.valueOf(limit), "--no-merges", "--cherry-pick", "--right-only",
+                "--format=%h%x1f%an%x1f%ct%x1f%s", "HEAD..." + branch), List.of());
     }
 
     public static void createBranch(Path root, String name) throws IOException {

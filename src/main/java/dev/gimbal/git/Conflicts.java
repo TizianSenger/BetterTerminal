@@ -31,6 +31,14 @@ public final class Conflicts {
     /** Die Seiten enthalten ihre Zeilen samt abschliessendem {@code \n}. @param base null ohne Basis */
     public record Conflict(String ours, String base, String theirs, String oursLabel, String theirsLabel) implements Part {}
 
+    /**
+     * Wo ein Konflikt steht, Zeilen ab 0. @param first die Zeile mit den spitzen Klammern
+     *
+     * @param base   die Zeile mit den senkrechten Strichen; -1 = keine
+     * @param middle die Zeile mit den Gleichheitszeichen
+     */
+    public record Place(int first, int base, int middle, int last, Conflict conflict) {}
+
     private Conflicts() {}
 
     public static boolean hasConflicts(String text) {
@@ -41,7 +49,19 @@ public final class Conflicts {
         return parts.stream().filter(Conflict.class::isInstance).map(Conflict.class::cast).toList();
     }
 
+    /** Alle Konflikte mit ihrer Stelle im Text. */
+    public static List<Place> places(String text) {
+        List<Place> places = new ArrayList<>();
+        // Die meisten Dateien haben keine, und gefragt wird nach jedem Tippen
+        if (text.contains("<<<<<<<")) scan(text, places);
+        return places;
+    }
+
     public static List<Part> parse(String text) {
+        return scan(text, new ArrayList<>());
+    }
+
+    private static List<Part> scan(String text, List<Place> places) {
         List<Part> parts = new ArrayList<>();
         List<String> lines = lines(text);
         StringBuilder plain = new StringBuilder();
@@ -77,8 +97,10 @@ public final class Conflicts {
                 plain.setLength(0);
             }
             int oursEnd = baseAt >= 0 ? baseAt : middle;
-            parts.add(new Conflict(join(lines, i + 1, oursEnd), baseAt >= 0 ? join(lines, baseAt + 1, middle) : null,
-                    join(lines, middle + 1, end), label(line), label(lines.get(end))));
+            Conflict found = new Conflict(join(lines, i + 1, oursEnd), baseAt >= 0 ? join(lines, baseAt + 1, middle) : null,
+                    join(lines, middle + 1, end), label(line), label(lines.get(end)));
+            parts.add(found);
+            places.add(new Place(i, baseAt, middle, end, found));
             i = end + 1;
         }
         if (!plain.isEmpty()) parts.add(new Text(plain.toString()));

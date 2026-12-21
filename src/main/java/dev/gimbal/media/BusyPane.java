@@ -20,7 +20,7 @@ final class BusyPane extends StackPane {
         VBox box = new VBox(12, what, bar, rest, Ui.button("Cancel", null, cancel));
         box.getStyleClass().add("busy-box");
         box.setAlignment(Pos.CENTER);
-        box.setMaxSize(VBox.USE_PREF_SIZE, VBox.USE_PREF_SIZE);
+        box.setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
         getChildren().add(box);
         setVisible(false);
     }

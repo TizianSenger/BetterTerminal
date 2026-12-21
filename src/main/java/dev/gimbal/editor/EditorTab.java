@@ -11,6 +11,7 @@ import dev.gimbal.run.TestFinder;
 import dev.gimbal.editor.Drafts.Draft;
 import dev.gimbal.ext.AppContext;
 import dev.gimbal.ext.Workspace.Tone;
+import dev.gimbal.git.Conflicts;
 import dev.gimbal.lsp.TextEdits;
 import dev.gimbal.terminal.Installed;
 import dev.gimbal.ui.Dialogs;
@@ -48,6 +49,7 @@ import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.LineNumberFactory;
 import org.fxmisc.richtext.MultiChangeBuilder;
 import org.fxmisc.richtext.model.PlainTextChange;
+import org.fxmisc.richtext.model.StyleSpans;
 import org.fxmisc.richtext.model.TwoDimensional.Bias;
 
 import java.io.IOException;
@@ -81,6 +83,7 @@ public final class EditorTab extends FileTab {
     private final EditorIntelligence intelligence;
     private final VBox top = new VBox();
     private final LanguageSupportView support;
+    private final ConflictBar conflicts;
     private final TypingAssist typing;
     private final VimKeys vim;
     private final Folding folding;
@@ -132,6 +135,8 @@ public final class EditorTab extends FileTab {
         typing = new TypingAssist(area, language, () -> app.prefs().editor);
         vim = new VimKeys(app, this, area, typing);
         support = new LanguageSupportView(app, intelligence, top);
+        conflicts = new ConflictBar(app, this, area, top);
+        cleanup.add(conflicts::dispose);
 
         Label languageName = Ui.label(language.name(), "muted", "small");
         for (Label l : new Label[]{position, encoding, languageName}) l.setMinWidth(Label.USE_PREF_SIZE);
@@ -392,19 +397,24 @@ public final class EditorTab extends FileTab {
 
     // ---------------------------------------------------------------- Darstellung
 
+    /** Was der Text hergibt, im Hintergrund ermittelt. */
+    private record Look(StyleSpans<Collection<String>> colors, List<TestFinder.TestCase> tests, List<Conflicts.Place> conflicts) {}
+
     private void highlight() {
         String text = area.getText();
+        if (text.isEmpty()) conflicts.update(List.of());
         if (text.length() > HIGHLIGHT_LIMIT || text.isEmpty()) return;
         long run = ++highlightRun;
         Path file = file();
         String id = language.id();
-        Async.run(() -> Map.entry(highlighter.highlight(text), TestFinder.find(file, id, text)), done -> {
+        Async.run(() -> new Look(highlighter.highlight(text), TestFinder.find(file, id, text), Conflicts.places(text)), done -> {
             // Wurde inzwischen weitergetippt, passt das Ergebnis nicht mehr zum Text.
             if (run != highlightRun || area.getLength() != text.length()) return;
-            area.setStyleSpans(0, intelligence.decorate(done.getKey()));
+            area.setStyleSpans(0, intelligence.decorate(done.colors()));
             Map<Integer, TestFinder.TestCase> found = new HashMap<>();
-            for (TestFinder.TestCase t : done.getValue()) found.put(t.line(), t);
+            for (TestFinder.TestCase t : done.tests()) found.put(t.line(), t);
             tests = found;
+            conflicts.update(done.conflicts());
             refreshGutter();
         });
     }

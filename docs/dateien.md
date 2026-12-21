@@ -50,13 +50,32 @@ Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts, das beim Tippe
 | Markierung ändern | mit dem Pfeil links anklicken, ziehen oder mit `Entf` löschen. Nach dem Zuschneiden oder Drehen geht das nicht mehr, dann hilft Rückgängig |
 | Unkenntlich machen | schwarzer Balken, verpixeln, weichzeichnen. **Für Passwörter den schwarzen Balken nehmen**, Verpixeltes lässt sich manchmal zurückrechnen |
 | Farbe aufnehmen | Klick ins Bild kopiert den Wert, etwa `#1E2A3B` |
-| Seiten rechts | [Looks und Farben](#looks-und-farben), **Size** (`6`) zum Vergrößern bis 4K und für jede andere Größe |
+| Seiten rechts | [Looks und Farben](#looks-und-farben), **Size** (`6`) zum Vergrößern bis 4K und für jede andere Größe, [**AI**](#bilder-mit-ki-bearbeiten) (`7`) |
 
 - `Ctrl+Z` und `Ctrl+Y` gehen beliebig weit zurück und vor. **Compare** gedrückt halten zeigt das Original.
 - **Save** überschreibt die Datei nach einer Rückfrage, die alte Fassung kommt in den Papierkorb.
 - **Save as** (`Ctrl+Shift+S`) schreibt PNG, JPEG, WebP, AVIF, JPEG XL, TIFF, GIF, BMP, ein Windows-Symbol (`.ico`) oder PNGs in allen Symbolgrößen und nennt vorher die Dateigröße. GIF, SVG, HEIC und animiertes WebP kann Gimbal nur als Kopie speichern. AVIF verliert Durchsichtigkeit.
 - Beim Speichern fallen Angaben aus der Kamera weg, etwa Ort und Datum der Aufnahme.
 - Ungespeichertes ist nach dem Schließen weg, Gimbal fragt vorher nach.
+
+## Bilder mit KI bearbeiten
+
+Die Seite **AI** (`7`) rechnet ganz auf deinem Rechner. Kein Bild verlässt ihn, es geht auch ohne Internet.
+
+| Knopf | Was er macht |
+|---|---|
+| **Paint over something** | Mit dem Pinsel übermalen, was weg soll. Gimbal füllt die Stelle mit passendem Hintergrund |
+| **Remove the subject** | findet die Person oder das Ding im Mittelpunkt und entfernt es. Der Schatten bleibt, den übermalst du danach |
+| **Remove the background** | stellt das Motiv frei. Als PNG speichern, sonst geht die Durchsichtigkeit verloren |
+| **Blur the background**, **Brighten the subject**, **Gray background** | legt einen Bereich genau auf das Motiv oder alles dahinter. Unter **Areas** lässt er sich nachstellen |
+| **Bright eyes**, **Soft skin** | findet Gesichter, macht Augen klarer oder Haut weicher |
+| **Repair a pixelated picture** | erkennt Klötzchen und zeichnet das Bild in derselben Größe neu |
+| **Size** > **Draw new details with AI** | zeichnet beim Vergrößern neue Einzelheiten, statt nur Kanten zu schärfen |
+
+- Ein Balken zeigt, wie weit es ist, **Cancel** bricht ab. Danach geht es mit `Ctrl+Z` wie jeder andere Schritt zurück.
+- Mit einer Grafikkarte dauert das meiste einige Sekunden, ohne ein Mehrfaches. Das Motiv zu suchen braucht am meisten Speicher, rund 6 GB.
+- **Neu gezeichnet heißt erfunden.** Aus einem verpixelten Gesicht wird ein glaubwürdiges, nicht das echte. Als Beweis oder zum Erkennen einer Person taugt es nicht.
+- Für Videos gibt es das nicht, ein Bild in Full HD braucht dafür mehrere Sekunden. Über etwa 6 Millionen Bildpunkte vergrößert Gimbal ohne KI.
 
 ## Looks und Farben
 
@@ -68,7 +87,7 @@ Gilt für Bilder und Videos gleich. Die Leiste rechts teilt alles in Seiten auf,
 - **Effects** (`4`): Klarheit, Leuchten, Vignette, Korn, Schärfe und Rauschen.
 - **Areas** (`5`): ändert nur einen Teil des Bildes, etwa einen zu hellen Himmel oder die Schärfe im Hintergrund. Vorlage anklicken, dann die Punkte im Bild an ihren Platz ziehen.
 - **Vergleichen:** **Compare** gedrückt halten zeigt das Original, `B` stellt Vorher und Nachher mit einem Schieber nebeneinander.
-- Doppelklick auf den Namen stellt einen Regler zurück, **Reset all** alles.
+- Doppelklick auf einen Regler oder seinen Namen stellt ihn zurück, **Reset all** alles. Mit den Pfeiltasten geht es in Einerschritten, mit `Shift` in Zehnerschritten.
 - **Save as look** hebt die jetzige Einstellung als eigenen Look auf. Er steht danach auch bei Videos und beim Umwandeln bereit; Rechtsklick löscht ihn. Eigene Looks liegen in `looks.json` im Profilordner.
 
 Look und Regler bleiben bis zum Speichern änderbar und liegen unter den Markierungen: Ein roter Pfeil bleibt rot.
