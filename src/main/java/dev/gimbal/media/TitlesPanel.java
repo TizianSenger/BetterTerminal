@@ -144,8 +144,9 @@ final class TitlesPanel implements VideoStage.TitleMover {
                 double nx = x / 2.0;
                 double ny = y / 2.0;
                 Button b = new Button();
-                b.setAccessibleText(rows[y] + columns[x]);
-                b.setTooltip(Ui.tooltip(rows[y] + columns[x]));
+                String name = x == 1 && y == 1 ? "Center" : rows[y] + columns[x];
+                b.setAccessibleText(name);
+                b.setTooltip(Ui.tooltip(name));
                 b.setFocusTraversable(false);
                 b.setOnAction(e -> set(t -> t.at(nx, ny)));
                 grid.add(b, x, y);

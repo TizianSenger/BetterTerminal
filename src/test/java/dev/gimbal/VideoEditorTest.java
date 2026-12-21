@@ -292,7 +292,7 @@ class VideoEditorTest {
         command("undo");
         command("undo");
         Fx.run(() -> assertEquals(0.08, slider("Size").getValue(), 1e-6));
-        click("Middle");
+        click("Center");
         drag(".video-stage", 0.5, 0.5, 0.5, 0.4); // im Bild ziehen
         command("undo");
         drag(".video-stage", 0.5, 0.5, 0.5, 0.45); // sitzt also wieder in der Mitte
