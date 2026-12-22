@@ -93,6 +93,27 @@ class ProjectDetectorTest {
         assertEquals("gradle run", command(app, Kind.RUN), "ohne Wrapper im Modul");
     }
 
+    /** Eclipse RCP mit Tycho: bauen und testen mit verify, starten das zuletzt gebaute Produkt. */
+    @Test
+    void eclipseRcpWithTycho() throws Exception {
+        write("rcp/pom.xml", "<project><build><plugins><plugin><artifactId>tycho-maven-plugin</artifactId></plugin></plugins></build></project>");
+        Project p = ProjectDetector.at(dir.resolve("rcp")).orElseThrow();
+        assertEquals("Eclipse RCP (Tycho)", p.type());
+        assertEquals("mvn verify -DskipTests", command(p, Kind.BUILD));
+        assertEquals("mvn verify", command(p, Kind.TEST));
+        assertTrue(p.first(Kind.RUN).isEmpty(), "noch nichts gebaut");
+        String os = dev.gimbal.terminal.ShellRegistry.isWindows() ? "win32" : System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("mac") ? "macosx" : "linux";
+        String exe = dev.gimbal.terminal.ShellRegistry.isWindows() ? "kasse.exe" : "kasse";
+        write("rcp/product/target/products/kasse.product/" + os + "/win32/x86_64/" + exe, "");
+        write("rcp/product/target/products/kasse.product/" + os + "/win32/x86_64/kasse.ini", "-vm");
+        Project built = ProjectDetector.at(dir.resolve("rcp")).orElseThrow();
+        assertTrue(built.first(Kind.RUN).orElseThrow().tool().endsWith(exe));
+        // Ohne poms in den Modulen: Tycho als Erweiterung
+        write("pomless/pom.xml", "<project/>");
+        write("pomless/.mvn/extensions.xml", "<extensions><extension><artifactId>tycho-build</artifactId></extension></extensions>");
+        assertEquals("Eclipse RCP (Tycho)", ProjectDetector.at(dir.resolve("pomless")).orElseThrow().type());
+    }
+
     /** "run" gibt es nur mit dem Plugin; das Wort allein, etwa im Paketnamen, braechte einen Knopf, der scheitert. */
     @Test
     void gradleRunsOnlyWithTheApplicationPlugin() throws Exception {

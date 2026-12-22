@@ -113,7 +113,7 @@
       { "style": "constant", "regex": "&#?\\w++;" }
     ]
   },  {
-    "id": "xml", "name": "XML", "extensions": ["xml", "svg", "fxml", "xsd", "xsl", "wsdl", "csproj"], "blockComment": ["<!--", "-->"],
+    "id": "xml", "name": "XML", "extensions": ["xml", "svg", "fxml", "xsd", "xsl", "wsdl", "csproj", "product", "target", "exsd", "e4xmi", "launch"], "blockComment": ["<!--", "-->"],
     "rules": [
       { "style": "comment", "use": "xml-comment" },
       { "style": "string", "regex": "<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|\\z)" },
@@ -162,7 +162,7 @@
     ]
   },
   {
-    "id": "ini", "name": "INI / Properties / TOML", "extensions": ["ini", "properties", "toml", "cfg", "conf", "editorconfig", "env"],
+    "id": "ini", "name": "INI / Properties / TOML", "extensions": ["ini", "properties", "toml", "cfg", "conf", "editorconfig", "env", "mf"],
     "files": [".gitconfig", ".gitignore", ".gitattributes", ".npmrc"], "lineComment": "#",
     "rules": [
       { "style": "comment", "regex": "^\\s*+[#;!][^\\n]*+" },

@@ -78,7 +78,10 @@ public final class ProjectDetector {
     public static Optional<Project> at(Path dir) {
         List<ProjectTask> tasks = new ArrayList<>();
         List<String> types = new ArrayList<>();
-        if (Files.isRegularFile(dir.resolve("pom.xml"))) {
+        if (Files.isRegularFile(dir.resolve("pom.xml")) && tycho(dir)) {
+            types.add("Eclipse RCP (Tycho)");
+            tycho(dir, tasks);
+        } else if (Files.isRegularFile(dir.resolve("pom.xml"))) {
             types.add("Maven");
             maven(dir, tasks);
         }
@@ -112,6 +115,47 @@ public final class ProjectDetector {
         }
         if (types.isEmpty()) return Optional.empty();
         return Optional.of(new Project(dir, String.join(" + ", types), tasks));
+    }
+
+    /**
+     * Eclipse RCP mit Maven Tycho: das Plugin in der pom.xml oder, ohne poms in den Modulen, als Erweiterung in
+     * .mvn/extensions.xml. Eclipse ist Open Source; Tycho baut dieselben Projekte ohne die Eclipse-IDE.
+     */
+    static boolean tycho(Path dir) {
+        return text(dir.resolve("pom.xml")).contains("tycho-maven-plugin") || text(dir.resolve(".mvn/extensions.xml")).contains("tycho");
+    }
+
+    /**
+     * Gebaut wird mit verify, denn erst dort loest Tycho die Zielplattform auf; die Tests laufen bei Tycho in der Phase
+     * integration-test, also ebenfalls mit verify. Starten laesst sich das Produkt, das der letzte Build erzeugt hat.
+     */
+    private static void tycho(Path dir, List<ProjectTask> tasks) {
+        String tool = Files.isRegularFile(dir.resolve("mvnw")) || Files.isRegularFile(dir.resolve("mvnw.cmd")) ? "./mvnw" : "mvn";
+        productLauncher(dir).ifPresent(exe -> tasks.add(new ProjectTask("start product", Kind.RUN, exe.toString(), "", exe.getParent())));
+        tasks.add(new ProjectTask("verify -DskipTests", Kind.BUILD, tool, "verify -DskipTests", dir));
+        tasks.add(new ProjectTask("verify", Kind.TEST, tool, "verify", dir));
+        tasks.add(new ProjectTask("clean verify", Kind.OTHER, tool, "clean verify", dir));
+        tasks.add(new ProjectTask("clean", Kind.OTHER, tool, "clean", dir));
+    }
+
+    /**
+     * Das Startprogramm eines gebauten Produkts unter .../target/products/&lt;id&gt;/&lt;os&gt;/&lt;ws&gt;/&lt;arch&gt;; zu erkennen an
+     * der gleichnamigen .ini daneben. Fuer dieses System, sonst keins.
+     */
+    static Optional<Path> productLauncher(Path dir) {
+        String os = dev.gimbal.terminal.ShellRegistry.isWindows() ? "win32" : System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("mac") ? "macosx" : "linux";
+        try (Stream<Path> s = Files.walk(dir, 9)) {
+            return s.filter(p -> p.toString().replace('\\', '/').contains("/target/products/") && p.toString().replace('\\', '/').contains("/" + os + "/"))
+                    .filter(Files::isRegularFile)
+                    .filter(p -> {
+                        String n = p.getFileName().toString();
+                        String stem = n.endsWith(".exe") ? n.substring(0, n.length() - 4) : n;
+                        return (n.endsWith(".exe") || !n.contains(".")) && Files.isRegularFile(p.resolveSibling(stem + ".ini"));
+                    })
+                    .max(java.util.Comparator.comparingLong(p -> p.toFile().lastModified()));
+        } catch (IOException | java.io.UncheckedIOException e) {
+            return Optional.empty();
+        }
     }
 
     private static void maven(Path dir, List<ProjectTask> tasks) {
