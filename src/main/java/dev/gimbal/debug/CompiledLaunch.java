@@ -178,7 +178,11 @@ final class CompiledLaunch {
         Path cargo = ShellRegistry.findOnPath(exe("cargo")).orElse(null);
         Path rustc = ShellRegistry.findOnPath(exe("rustc")).orElse(null);
         if (cargoToml != null && cargo != null) {
-            program = cargoBuild(cargo, cargoToml.getParent());
+            // Wie unten bei rustc: unter Windows-GNU der eigene Linker von Rust, sonst fehlt libgcc (TOML mit einfachen
+            // Anfuehrungszeichen: doppelte gingen unter Windows beim Start von cargo verloren)
+            boolean gnu = rustc != null && host(rustc, folder).endsWith("windows-gnu");
+            program = cargoBuild(cargo, cargoToml.getParent(), gnu ? List.of("--config", "target." + host(rustc, folder)
+                    + ".rustflags=['-C', 'link-self-contained=yes']") : List.of());
         } else if (rustc != null) {
             program = Files.createTempDirectory("gimbal-debug").resolve(stem(file) + (ShellRegistry.isWindows() ? ".exe" : ""));
             List<String> command = new ArrayList<>(List.of(rustc.toString(), "-g", "-C", "opt-level=0"));
@@ -219,8 +223,15 @@ final class CompiledLaunch {
     }
 
     /** Baut mit cargo und liest aus den JSON-Meldungen, wo das Programm liegt. */
-    private static Path cargoBuild(Path cargo, Path project) throws IOException {
-        List<String> lines = run(List.of(cargo.toString(), "build", "--message-format=json-render-diagnostics"), project, "The program did not compile");
+    static Path cargoBuild(Path cargo, Path project) throws IOException {
+        return cargoBuild(cargo, project, List.of());
+    }
+
+    /** @param extra weitere Schalter fuer "cargo build" */
+    static Path cargoBuild(Path cargo, Path project, List<String> extra) throws IOException {
+        List<String> command = new ArrayList<>(List.of(cargo.toString(), "build", "--message-format=json-render-diagnostics"));
+        command.addAll(extra);
+        List<String> lines = run(command, project, "The program did not compile");
         Path found = null;
         for (String line : lines) {
             if (!line.startsWith("{")) continue;

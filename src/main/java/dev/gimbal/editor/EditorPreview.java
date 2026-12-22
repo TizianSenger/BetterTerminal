@@ -27,7 +27,7 @@ public final class EditorPreview extends StackPane {
             """;
 
     private final AppContext app;
-    private final CodeArea area = new CodeArea();
+    private final CodeArea area = new dev.gimbal.ui.PlainCodeArea();
     private final Highlighter highlighter;
     private final TypingAssist typing;
     private String indent = "";

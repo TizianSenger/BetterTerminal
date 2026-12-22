@@ -31,10 +31,10 @@ public final class DiffTab extends GimbalTab {
     private final String key;
     private final Path root;
     private final Callable<String> source;
-    private final CodeArea area = new CodeArea();
+    private final CodeArea area = new dev.gimbal.ui.PlainCodeArea();
     private final VirtualizedScrollPane<CodeArea> unified = new VirtualizedScrollPane<>(area);
-    private final CodeArea left = new CodeArea();
-    private final CodeArea right = new CodeArea();
+    private final CodeArea left = new dev.gimbal.ui.PlainCodeArea();
+    private final CodeArea right = new dev.gimbal.ui.PlainCodeArea();
     private final SplitPane sides = new SplitPane(new VirtualizedScrollPane<>(left), new VirtualizedScrollPane<>(right));
     private final ToggleButton together = new ToggleButton("Unified");
     private final ToggleButton beside = new ToggleButton("Side by side");

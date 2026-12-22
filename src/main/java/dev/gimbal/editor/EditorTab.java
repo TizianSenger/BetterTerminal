@@ -77,7 +77,7 @@ public final class EditorTab extends FileTab {
     private final AppContext app;
     private final Language language;
     private final Highlighter highlighter;
-    private final CodeArea area = new CodeArea();
+    private final CodeArea area = new dev.gimbal.ui.PlainCodeArea();
     private final BorderPane root = new BorderPane();
     private final FindBar findBar;
     private final EditorIntelligence intelligence;

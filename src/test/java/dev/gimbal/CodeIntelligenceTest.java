@@ -38,7 +38,7 @@ class CodeIntelligenceTest {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Fx.run(() -> app.app.lsp.register(ServerSpec.of("fake", "Fake", Set.of("sql"),
                 root -> Optional.of(List.of(java, "-cp", System.getProperty("java.class.path"), "dev.gimbal.lsp.FakeServer"))).readsOnly()));
-        file = Files.writeString(dir.resolve("abfrage.sql"), "select laenge from tabelle   \n-- fehler hier\nselect warnung\nwert = \n");
+        file = Files.writeString(dir.resolve("abfrage.sql"), "select laenge from tabelle   \n-- fehler hier\nselect warnung\nwert = \n-- nichts zu tun\n");
         Fx.run(() -> app.window.openFile(file));
         Fx.await("geladen", 10, () -> app.code() != null && app.code().getLength() > 0);
         Fx.await("Fehler vom Server", 60, () -> app.app.lsp.diagnostics().getOrDefault(file, List.of()).size() == 2);
@@ -101,6 +101,38 @@ class CodeIntelligenceTest {
 
     @Test
     void everyFeatureOfTheServerWorks() throws Exception {
+        // Von Meldung zu Meldung springen, solange es noch Fehler gibt: Der Text steht im Hinweis daneben
+        caret(0, 0);
+        Fx.run(() -> app.app.commands.run("code.next"));
+        Fx.await("zur ersten Meldung", 10, () -> app.code().getCurrentParagraph() == 1);
+        Fx.run(() -> app.app.commands.run("code.next"));
+        Fx.await("zur zweiten", 10, () -> app.code().getCurrentParagraph() == 2);
+        Fx.run(() -> app.app.commands.run("code.next")); // nach der letzten wieder die erste
+        Fx.await("wieder die erste", 10, () -> app.code().getCurrentParagraph() == 1);
+        Fx.run(() -> app.app.commands.run("code.previous")); // vor der ersten die letzte
+        Fx.await("die letzte", 10, () -> app.code().getCurrentParagraph() == 2);
+        Fx.await("Hinweis mit der Meldung", 10, () -> app.popup(".info-popup").map(TestApp::text).orElse("").contains("Warnung"));
+
+        // Die Maus ueber einem Fehler: Meldung und Beschreibung vom Server
+        int onError = Fx.get(() -> app.code().getText().indexOf("fehler") + 2);
+        Fx.run(() -> {
+            var b = app.code().getCharacterBoundsOnScreen(onError, onError + 1).orElseThrow();
+            javafx.geometry.Point2D p = new javafx.geometry.Point2D(b.getMinX(), b.getMaxY());
+            app.code().fireEvent(org.fxmisc.richtext.event.MouseOverTextEvent.beginAt(p, onError));
+        });
+        Fx.await("Meldung unter der Maus", 10, () -> app.popup(".info-popup").map(TestApp::text).orElse("").contains("Hier ist ein Fehler"));
+        Fx.run(() -> app.code().fireEvent(org.fxmisc.richtext.event.MouseOverTextEvent.end()));
+        Fx.run(() -> app.press(KeyCode.ESCAPE, false));
+
+        // Wo es nichts zu tun gibt, sagt Gimbal das
+        caret(4, 3);
+        Fx.run(() -> app.app.commands.run("code.actions"));
+        Thread.sleep(500);
+        caret(3, 7);
+        Fx.run(() -> javafx.application.Platform.runLater(() -> app.app.commands.run("code.rename"))); // am Zeilenende steht kein Name
+        Thread.sleep(500);
+        Fx.run(() -> app.press(KeyCode.ESCAPE, false));
+
         // Vervollstaendigung samt Import oben; einmal Rueckgaengig nimmt beides zurueck
         caret(3, 7);
         String before = Fx.get(() -> app.code().getText());

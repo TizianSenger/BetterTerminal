@@ -123,4 +123,55 @@ class CompiledLaunchTest {
         assertFalse(DapLaunch.debuggable(Path.of("a.h")), "eine Kopfdatei allein laesst sich nicht starten");
         for (String id : List.of("c", "rust", "csharp")) assertTrue(DapLaunch.supports(id), id);
     }
+    private static boolean onPath(String tool) {
+        return dev.gimbal.terminal.ShellRegistry.findOnPath(tool + (dev.gimbal.terminal.ShellRegistry.isWindows() ? ".exe" : "")).isPresent();
+    }
+
+    /** Ein Makefile baut das ganze Projekt mit Debug-Schaltern; gestartet wird das Programm, das dabei neu entstand. */
+    @Test
+    void buildsAMakeProject() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue((onPath("make") || onPath("mingw32-make")) && onPath("clang"), "make und clang fehlen");
+        Files.writeString(dir.resolve("haupt.c"), "#include <stdio.h>\nint zwei(void);\nint main(void) { printf(\"%d\\n\", zwei()); return 0; }\n");
+        Files.writeString(dir.resolve("zwei.c"), "int zwei(void) { return 2; }\n");
+        String exe = dev.gimbal.terminal.ShellRegistry.isWindows() ? "rechner.exe" : "rechner";
+        Files.writeString(dir.resolve("Makefile"), exe + ": haupt.c zwei.c\n\tclang $(CFLAGS) -o " + exe + " haupt.c zwei.c\n");
+        DapLaunch launch = DapLaunch.forFile(dir.resolve("haupt.c"));
+        assertEquals(dir.resolve(exe).toString(), launch.attach().get("program"));
+        assertEquals(dir, launch.directory());
+        // Nichts Neues gebaut: das sagt Gimbal, statt ein altes Programm zu starten
+        Thread.sleep(1500); // juenger als eine Sekunde zaehlt noch als neu
+        Files.writeString(dir.resolve("Makefile"), "all:\n\t@echo nichts\n");
+        assertThrows(IOException.class, () -> CompiledLaunch.makeBuild(dir));
+    }
+
+    /** Ein Cargo-Projekt baut cargo; das Programm nennt es selbst. */
+    @Test
+    void buildsACargoProject() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(onPath("cargo") && onPath("clang"), "cargo fehlt");
+        Files.createDirectories(dir.resolve("src"));
+        Files.writeString(dir.resolve("Cargo.toml"), "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+        Files.writeString(dir.resolve("src/main.rs"), "fn main() { println!(\"{}\", 1 + 1); }\n");
+        try {
+            DapLaunch launch = DapLaunch.forFile(dir.resolve("src/main.rs"));
+            assertTrue(String.valueOf(launch.attach().get("program")).contains("probe"), launch.attach().toString());
+        } catch (DapLaunch.Missing e) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, e.getMessage());
+        }
+        // Eine Bibliothek ohne Programm laesst sich nicht debuggen
+        Files.delete(dir.resolve("src/main.rs"));
+        Files.writeString(dir.resolve("src/lib.rs"), "pub fn eins() -> i32 { 1 }\n");
+        Path cargo = dev.gimbal.terminal.ShellRegistry.findOnPath("cargo" + (dev.gimbal.terminal.ShellRegistry.isWindows() ? ".exe" : "")).orElseThrow();
+        IOException e = assertThrows(IOException.class, () -> CompiledLaunch.cargoBuild(cargo, dir, List.of("--config", "target.x86_64-pc-windows-gnu.rustflags=['-C', 'link-self-contained=yes']")));
+        assertTrue(e.getMessage().contains("binary crate"), e.getMessage());
+    }
+
+    /** Ohne CMake sagt Gimbal, was fehlt. */
+    @Test
+    void cmakeProjectWithoutCmake() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(onPath("cmake"), "CMake ist da");
+        org.junit.jupiter.api.Assumptions.assumeTrue(onPath("clang"), "clang fehlt");
+        Files.writeString(dir.resolve("CMakeLists.txt"), "project(p C)\nadd_executable(p main.c)\n");
+        Files.writeString(dir.resolve("main.c"), "int main(void) { return 0; }\n");
+        assertThrows(DapLaunch.Missing.class, () -> DapLaunch.forFile(dir.resolve("main.c")));
+    }
 }

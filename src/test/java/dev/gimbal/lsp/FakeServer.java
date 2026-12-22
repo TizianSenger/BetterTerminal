@@ -222,6 +222,9 @@ public final class FakeServer implements LanguageServer, LanguageClientAware, Te
     @Override
     public CompletableFuture<List<Either<Command, CodeAction>>> codeAction(CodeActionParams p) {
         String uri = p.getTextDocument().getUri();
+        String[] lines = texts.getOrDefault(uri, "").split("\n", -1);
+        int line = p.getRange().getStart().getLine();
+        if (line < lines.length && lines[line].contains("nichts")) return CompletableFuture.completedFuture(List.of()); // hier gibt es keine
         CodeAction fix = new CodeAction("Fehler zu Ok machen");
         fix.setKind(CodeActionKind.QuickFix);
         List<TextEdit> edits = occurrences(uri, "fehler").stream().map(r -> new TextEdit(r, "ok")).toList();

@@ -15,7 +15,7 @@ import java.util.concurrent.CompletableFuture;
 
 /** Nur lesbarer Quelltext einer Bibliotheksklasse, z. B. java.util.List. */
 final class SourceTab extends GimbalTab {
-    private final CodeArea area = new CodeArea();
+    private final CodeArea area = new dev.gimbal.ui.PlainCodeArea();
     private final VirtualizedScrollPane<CodeArea> content = new VirtualizedScrollPane<>(area);
     private final String uri;
 
