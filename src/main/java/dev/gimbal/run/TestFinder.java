@@ -13,7 +13,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -37,7 +36,7 @@ public final class TestFinder {
     private static final Pattern JAVA_PACKAGE = Pattern.compile("^\\s*package\\s+([\\w.]+)\\s*;");
     private static final Pattern JAVA_TEST = Pattern.compile("^\\s*@(?:org\\.junit\\.(?:jupiter\\.api\\.)?)?(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\\b");
     private static final Pattern JAVA_METHOD = Pattern.compile("^\\s*(?:(?:public|protected|private|static|final|synchronized)\\s+)*(?:<[^>]+>\\s*)?[\\w<>\\[\\],.? ]+\\s+(\\w+)\\s*\\(");
-    private static final Pattern JAVA_CLASS = Pattern.compile("^\\s*(?:(?:public|final|abstract)\\s+)*class\\s+(\\w+)");
+    private static final Pattern JAVA_CLASS = Pattern.compile("^\\s*(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed|strictfp)\\s+)*class\\s+(\\w+)");
     private static final Pattern PY_CLASS = Pattern.compile("^class\\s+(\\w+)\\s*[(:]");
     private static final Pattern PY_TEST = Pattern.compile("^(\\s*)(?:async\\s+)?def\\s+(test\\w*)\\s*\\(");
     private static final Pattern GO_TEST = Pattern.compile("^func\\s+(Test\\w*)\\s*\\(\\s*\\w+\\s+\\*testing\\.T\\s*\\)");
@@ -71,38 +70,88 @@ public final class TestFinder {
         int classLine = -1;
         List<int[]> methods = new ArrayList<>();
         List<String> names = new ArrayList<>();
+        /** Klasse, in der die Methode steht, etwa "RechnerTest$Teilen" bei {@code @Nested} */
+        List<String> owners = new ArrayList<>();
+        java.util.Deque<Nest> classes = new java.util.ArrayDeque<>();
+        int[] depth = {0};
         for (int i = 0; i < lines.length; i++) {
             Matcher p = JAVA_PACKAGE.matcher(lines[i]);
             if (pkg.isEmpty() && p.find()) pkg = p.group(1) + ".";
             Matcher c = JAVA_CLASS.matcher(lines[i]);
-            if (classLine < 0 && c.find() && c.group(1).equals(stem)) classLine = i;
-            if (!JAVA_TEST.matcher(lines[i]).find()) continue;
-            // Die Methode steht nach weiteren Annotationen, oft in der naechsten Zeile
-            for (int j = i; j < Math.min(lines.length, i + 8); j++) {
-                String l = withoutAnnotations(lines[j]);
-                Matcher m = JAVA_METHOD.matcher(l);
-                if (m.find()) {
+            if (c.find()) {
+                classes.push(new Nest(c.group(1), depth[0]));
+                if (classLine < 0 && c.group(1).equals(stem)) classLine = i;
+            }
+            if (JAVA_TEST.matcher(lines[i]).find()) {
+                // Die Methode steht nach weiteren Annotationen, oft in der naechsten Zeile
+                for (int j = i; j < Math.min(lines.length, i + 8); j++) {
+                    Matcher m = JAVA_METHOD.matcher(withoutAnnotations(lines[j]));
+                    if (!m.find()) continue;
                     methods.add(new int[]{j});
                     names.add(m.group(1));
+                    List<String> chain = new ArrayList<>(classes.stream().map(Nest::name).toList());
+                    java.util.Collections.reverse(chain);
+                    owners.add(chain.isEmpty() ? stem : String.join("$", chain));
+                    for (int k = i; k < j; k++) count(lines[k], classes, depth);
                     i = j;
                     break;
                 }
             }
+            count(lines[i], classes, depth);
         }
         if (methods.isEmpty()) return List.of();
         Optional<Path> pom = upwards(file, "pom.xml");
         Optional<Path> gradle = upwards(file, "build.gradle", "build.gradle.kts");
         if (pom.isEmpty() && gradle.isEmpty()) return List.of();
-        String type = pkg + stem;
+        String prefix = pkg;
         boolean maven = pom.isPresent() && (gradle.isEmpty() || pom.get().getNameCount() >= gradle.get().getNameCount());
-        Function<String, ProjectTask> task = maven ? maven(pom.get().getParent(), type, stem) : gradle(gradle.get().getParent(), type, stem);
+        java.util.function.BiFunction<String, String, ProjectTask> task = maven ? maven(pom.get().getParent()) : gradle(gradle.get().getParent());
         List<TestCase> found = new ArrayList<>();
-        if (classLine >= 0) found.add(new TestCase(classLine, stem, true, () -> task.apply(null)));
+        if (classLine >= 0) found.add(new TestCase(classLine, stem, true, () -> task.apply(prefix + stem, null)));
         for (int k = 0; k < methods.size(); k++) {
             String method = names.get(k);
-            found.add(new TestCase(methods.get(k)[0], stem + "." + method, false, () -> task.apply(method)));
+            String owner = owners.get(k);
+            found.add(new TestCase(methods.get(k)[0], owner.replace('$', '.') + "." + method, false, () -> task.apply(prefix + owner, method)));
         }
         return found;
+    }
+
+    /** Eine Klasse, deren Rumpf bei dieser Klammertiefe beginnt; opened, sobald ihre Klammer offen ist. */
+    private static final class Nest {
+        private final String name;
+        private final int depth;
+        private boolean opened;
+
+        Nest(String name, int depth) {
+            this.name = name;
+            this.depth = depth;
+        }
+
+        String name() {
+            return name;
+        }
+    }
+
+    /** Zaehlt die Klammern einer Zeile, ohne die in Texten und Kommentaren, und schliesst Klassen, deren Rumpf endet. */
+    private static void count(String line, java.util.Deque<Nest> classes, int[] depth) {
+        char quote = 0;
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (quote != 0) {
+                if (ch == '\\') i++;
+                else if (ch == quote) quote = 0;
+            } else if (ch == '"' || ch == '\'') {
+                quote = ch;
+            } else if (ch == '/' && i + 1 < line.length() && line.charAt(i + 1) == '/') {
+                break;
+            } else if (ch == '{') {
+                depth[0]++;
+                for (Nest n : classes) if (depth[0] > n.depth) n.opened = true;
+            } else if (ch == '}') {
+                depth[0]--;
+                while (!classes.isEmpty() && classes.peek().opened && depth[0] <= classes.peek().depth) classes.pop();
+            }
+        }
     }
 
     /**
@@ -149,22 +198,29 @@ public final class TestFinder {
         return line.length(); // geht in der naechsten Zeile weiter
     }
 
+    /** "RechnerTest.addiert" aus "demo.RechnerTest" und "addiert"; Geschachteltes mit Punkt statt $. */
+    private static String title(String type, String method) {
+        String name = type.substring(type.lastIndexOf('.') + 1).replace('$', '.');
+        return method == null ? name : name + "." + method;
+    }
+
     /** Im Modul der Datei; bei mehreren Modulen vom obersten aus, damit die anderen Module mitgebaut werden. */
-    private static Function<String, ProjectTask> maven(Path module, String type, String stem) {
+    /** @return baut aus voller Klasse (geschachtelte mit $) und Methode, null = alle, den Befehl */
+    private static java.util.function.BiFunction<String, String, ProjectTask> maven(Path module) {
         Path top = module;
         for (Path p = module.getParent(); p != null && !PathUtil.neverAProject(p) && Files.isRegularFile(p.resolve("pom.xml")); p = p.getParent()) top = p;
         Path root = top;
         String tool = Files.isRegularFile(root.resolve("mvnw")) || Files.isRegularFile(root.resolve("mvnw.cmd")) ? "./mvnw" : "mvn";
         String select = module.equals(root) ? "" : root.relativize(module).toString().replace('\\', '/');
-        return method -> {
+        return (type, method) -> {
             List<String> words = new ArrayList<>();
             if (!select.isEmpty()) words.addAll(List.of("-pl", select, "-am"));
             words.addAll(List.of("test", "-Dtest=" + type + (method == null ? "" : "#" + method), "-Dsurefire.failIfNoSpecifiedTests=false"));
-            return new ProjectTask(method == null ? stem : stem + "." + method, Kind.TEST, tool, "", root, words);
+            return new ProjectTask(title(type, method), Kind.TEST, tool, "", root, words);
         };
     }
 
-    private static Function<String, ProjectTask> gradle(Path module, String type, String stem) {
+    private static java.util.function.BiFunction<String, String, ProjectTask> gradle(Path module) {
         Path root = module;
         for (Path p = module; p != null && !PathUtil.neverAProject(p); p = p.getParent()) {
             if (Files.isRegularFile(p.resolve("settings.gradle")) || Files.isRegularFile(p.resolve("settings.gradle.kts"))) {
@@ -175,7 +231,7 @@ public final class TestFinder {
         Path top = root;
         String tool = Files.isRegularFile(top.resolve("gradlew")) || Files.isRegularFile(top.resolve("gradlew.bat")) ? "./gradlew" : "gradle";
         String project = module.equals(top) ? "" : ":" + top.relativize(module).toString().replace('\\', '/').replace('/', ':');
-        return method -> new ProjectTask(method == null ? stem : stem + "." + method, Kind.TEST, tool, "", top,
+        return (type, method) -> new ProjectTask(title(type, method), Kind.TEST, tool, "", top,
                 List.of(project + (project.isEmpty() ? "test" : ":test"), "--tests", type + (method == null ? "" : "." + method)));
     }
 

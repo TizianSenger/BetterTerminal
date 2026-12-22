@@ -83,6 +83,52 @@ class TestFinderTest {
         assertTrue(all.stream().noneMatch(t -> t.name().contains("keinTest")));
     }
 
+    /** Tests in @Nested-Klassen: Maven und Gradle finden sie nur als Aussen$Innen, sonst liefe still gar nichts. */
+    @Test
+    void nestedTestClasses() throws Exception {
+        write("pom.xml", "<project/>");
+        Path f = write("src/test/java/demo/KontoTest.java", """
+                package demo;
+
+                class KontoTest {
+                    @Test
+                    void eroeffnet() {
+                        String s = "{ keine Klammer }";
+                        char c = '}';
+                    }
+
+                    @Nested
+                    class Abheben {
+                        @Test
+                        void mitDeckung() {
+                            if (true) { }
+                        }
+
+                        @Nested
+                        static class Ueberzogen {
+                            @Test void lehntAb() { }
+                        }
+
+                        @Test
+                        void ohneDeckung() {
+                        }
+                    }
+
+                    @Test
+                    void schliesst() {
+                    }
+                }
+                """);
+        List<TestCase> all = find(f, "java");
+        assertEquals("-Dtest=demo.KontoTest#eroeffnet", named(all, "KontoTest.eroeffnet").command().get().words().get(1));
+        assertEquals("-Dtest=demo.KontoTest$Abheben#mitDeckung", named(all, "KontoTest.Abheben.mitDeckung").command().get().words().get(1));
+        assertEquals("-Dtest=demo.KontoTest$Abheben$Ueberzogen#lehntAb", named(all, "KontoTest.Abheben.Ueberzogen.lehntAb").command().get().words().get(1));
+        assertEquals("-Dtest=demo.KontoTest$Abheben#ohneDeckung", named(all, "KontoTest.Abheben.ohneDeckung").command().get().words().get(1));
+        assertEquals("-Dtest=demo.KontoTest#schliesst", named(all, "KontoTest.schliesst").command().get().words().get(1), "nach der inneren Klasse wieder aussen");
+        assertEquals("'-Dtest=demo.KontoTest$Abheben#mitDeckung'", named(all, "KontoTest.Abheben.mitDeckung").command().get().command(new ShellProfile("b", "Bash", "", Kind.BASH, List.of("bash"), Map.of()))
+                .split(" ")[2], "das $ bleibt in der Shell, was es ist");
+    }
+
     @Test
     void annotationsWithBracketsOnTheSameLine() throws Exception {
         write("pom.xml", "<project/>");
