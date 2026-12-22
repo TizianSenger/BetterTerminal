@@ -138,4 +138,15 @@ class ImageEditTest {
         edit.undo();
         assertEquals(1, edit.nextNumber());
     }
+
+    /** Farben, dann ein Pfeil, dann gedreht: Die KI bekommt das gedrehte Bild, sonst laege ihre Auswahl daneben. */
+    @Test
+    void theAiSeesThePictureTurnedEvenWithMarksAfterTheColors() {
+        edit.style(Style.NONE.with(Grade.Param.EXPOSURE, 0.5), false);
+        edit.add(Step.mark(mark(Shape.ARROW, null, 1, 1, 20, 20)));
+        edit.add(Step.reshape(img -> ImageOps.rotate(img, 1), a -> a.rotated(true)));
+        assertEquals(50, edit.base().getWidth(), "gedreht: 50 breit");
+        assertEquals(edit.render().getWidth(), edit.base().getWidth());
+        assertEquals(0.5, edit.style().grade().get(Grade.Param.EXPOSURE), 1e-9);
+    }
 }

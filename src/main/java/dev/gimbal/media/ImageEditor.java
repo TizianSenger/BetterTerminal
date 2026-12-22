@@ -860,7 +860,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             edit.replace(selected, moved);
             selected = moved;
             changed();
-        } else if (path.size() > 1) {
+        } else if (path.size() > 1 || tool == Tool.ERASE && path.size() == 1) {
+            // Mit dem Pinsel setzt schon ein Klick einen Tupfer
             finishShape();
         }
         from = null;

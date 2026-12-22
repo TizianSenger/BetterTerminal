@@ -91,6 +91,10 @@ class ImageAiTest extends ImageEditing {
         assertTrue(selecting());
         assertTrue(Fx.get(() -> button("Remove").isDisabled()), "noch nichts uebermalt");
         Fx.run(() -> slider("Thickness").setValue(17));
+        drag(20, 200, 20, 200);
+        assertFalse(Fx.get(() -> button("Remove").isDisabled()), "ein Klick setzt einen Tupfer");
+        command("undo");
+        assertTrue(Fx.get(() -> button("Remove").isDisabled()));
         drag(145, 120, 175, 120);
         assertTrue(red(160, 120) > 60, "erst nur rot markiert");
         drag(100, 20, 110, 20);

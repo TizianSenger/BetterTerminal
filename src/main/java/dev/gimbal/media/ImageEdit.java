@@ -131,11 +131,14 @@ public final class ImageEdit {
 
     public synchronized void add(Step step) {
         List<Step> next = new ArrayList<>(steps());
-        int last = next.size() - 1;
-        // Farben gelten nach dem Zuschneiden, sonst schnitte es die Vignette ab
-        if (step.geometry && last >= 0 && next.get(last).style != null) {
-            next.set(last, step);
-            next.add(followed(step, style()));
+        int at = 0;
+        while (at < next.size() && next.get(at).style == null) at++;
+        // Farben gelten nach dem Zuschneiden, sonst schnitte es die Vignette ab. Auch wenn schon Markierungen danach
+        // kamen: Die KI, Auswahlen und Bereiche rechnen mit dem Bild vor den Farben und brauchen es fertig gedreht.
+        if (step.geometry && at < next.size()) {
+            Style now = next.remove(at).style;
+            next.add(step);
+            next.add(followed(step, now));
         } else {
             next.add(step);
         }
