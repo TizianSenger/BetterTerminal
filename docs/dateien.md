@@ -52,7 +52,7 @@ Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts, das beim Tippe
 | Farbe aufnehmen | Klick ins Bild kopiert den Wert, etwa `#1E2A3B` |
 | Seiten rechts | [Looks und Farben](#looks-und-farben), **Size** (`6`) zum Vergrößern bis 4K und für jede andere Größe, [**AI**](#bilder-mit-ki-bearbeiten) (`7`) |
 
-- `Ctrl+Z` und `Ctrl+Y` gehen beliebig weit zurück und vor. **Compare** gedrückt halten zeigt das Original.
+- `Ctrl+Z` und `Ctrl+Y` (wie in Adobe-Programmen auch `Ctrl+Shift+Z`) gehen beliebig weit zurück und vor. Sie wirken, sobald man irgendwo in den Editor geklickt hat, auch neben das Bild. **Compare** gedrückt halten zeigt das Original.
 - **Save** überschreibt die Datei nach einer Rückfrage, die alte Fassung kommt in den Papierkorb.
 - **Save as** (`Ctrl+Shift+S`) schreibt PNG, JPEG, WebP, AVIF, JPEG XL, TIFF, GIF, BMP, ein Windows-Symbol (`.ico`) oder PNGs in allen Symbolgrößen und nennt vorher die Dateigröße. GIF, SVG, HEIC und animiertes WebP kann Gimbal nur als Kopie speichern. AVIF verliert Durchsichtigkeit.
 - Beim Speichern fallen Angaben aus der Kamera weg, etwa Ort und Datum der Aufnahme.

@@ -689,8 +689,9 @@ class WorkbenchTest {
             TestApp.mouse(row, javafx.scene.input.MouseEvent.MOUSE_CLICKED, 0, 0);
         });
         Fx.await("Konfliktansicht", 10, () -> active() instanceof dev.gimbal.git.ConflictTab c && c.open() == 1);
+        // Unter Last ist die Ansicht erst einen Moment spaeter ausgelegt
+        Fx.await("beide Seiten zu sehen", 10, () -> TestApp.text(active().content()).contains("gruen") && TestApp.text(active().content()).contains("blau"));
         Fx.run(() -> {
-            assertTrue(TestApp.text(active().content()).contains("gruen") && TestApp.text(active().content()).contains("blau"), "beide Seiten zu sehen");
             ((dev.gimbal.git.ConflictTab) active()).resolve(0, dev.gimbal.git.Conflicts.Choice.THEIRS);
             javafx.scene.control.Button save = (javafx.scene.control.Button) active().content().lookupAll(".button").stream()
                     .filter(b -> b instanceof javafx.scene.control.Button x && "Save and mark resolved".equals(x.getText())).findFirst().orElseThrow();

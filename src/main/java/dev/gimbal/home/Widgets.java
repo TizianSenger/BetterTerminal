@@ -288,9 +288,9 @@ public final class Widgets {
             if (load >= 0) cpu.set(load, Math.round(load * 100) + " %");
             double total = os.getTotalMemorySize();
             double used = total - os.getFreeMemorySize();
-            memory.set(used / total, String.format("%.1f of %.0f GB", used / (1L << 30), total / (1L << 30)));
+            memory.set(used / total, String.format(java.util.Locale.ROOT, "%.1f of %.0f GB", used / (1L << 30), total / (1L << 30)));
             double size = root.getTotalSpace();
-            if (size > 0) disk.set(1 - root.getUsableSpace() / size, String.format("%.0f GB free", root.getUsableSpace() / (double) (1L << 30)));
+            if (size > 0) disk.set(1 - root.getUsableSpace() / size, String.format(java.util.Locale.ROOT, "%.0f GB free", root.getUsableSpace() / (double) (1L << 30)));
         });
         return v;
     }

@@ -147,7 +147,7 @@ public final class Pages {
         f.section("Display", fontHolder,
                 f.slider("Font size", "Also with Ctrl+Plus and Ctrl+Minus", 8, 32, 1, v -> (int) v + " px",
                         s -> s.terminal.fontSize, (s, v) -> s.terminal.fontSize = v),
-                f.slider("Line height", "", 1, 1.8, 0.05, v -> String.format("%.2f", v),
+                f.slider("Line height", "", 1, 1.8, 0.05, v -> String.format(java.util.Locale.ROOT, "%.2f", v),
                         s -> s.terminal.lineHeight, (s, v) -> s.terminal.lineHeight = v),
                 f.segmented("Cursor", "Programs like vim can change it themselves", List.of(CursorStyle.values()), c -> switch (c) {
                     case BAR -> "Bar";
