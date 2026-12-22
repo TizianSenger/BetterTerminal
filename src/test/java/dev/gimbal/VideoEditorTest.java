@@ -150,6 +150,18 @@ class VideoEditorTest {
         }
     }
 
+    /** Ist vorn etwas herausgeschnitten, zeigt der Text seine Zeit wie die Uhr der Zeitleiste, nicht wie in der Aufnahme. */
+    @Test
+    void textTimesFollowTheCut() throws Exception {
+        select(0, 0.25);
+        press(KeyCode.DELETE);
+        assertShows("/ 0:03.0");
+        select(0.5, 0.5);
+        command("text");
+        click("Classic");
+        assertShows("0:01.5 to 0:03.0");
+    }
+
     @Test
     void cropsTurnsAndChangesSpeed() throws Exception {
         click("Crop");

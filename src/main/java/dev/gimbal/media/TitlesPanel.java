@@ -240,7 +240,9 @@ final class TitlesPanel implements VideoStage.TitleMover {
             motion.setValue(selected.motion());
             size.setValue(selected.size());
             color.setValue(Color.rgb(selected.rgb() >> 16 & 0xFF, selected.rgb() >> 8 & 0xFF, selected.rgb() & 0xFF));
-            time.setText(AudioEditor.clock(selected.from() / 1000.0) + " to " + AudioEditor.clock(selected.to() / 1000.0));
+            // Wie die Uhr der Zeitleiste: Zeit im geschnittenen Video, nicht in der Aufnahme
+            CutList cuts = subject.state().cuts();
+            time.setText(AudioEditor.clock(cuts.position(selected.from()) / 1000.0) + " to " + AudioEditor.clock(cuts.position(selected.to()) / 1000.0));
         }
         showing = false;
     }
