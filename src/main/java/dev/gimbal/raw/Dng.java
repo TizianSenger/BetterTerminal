@@ -29,6 +29,7 @@ final class Dng {
         Folder f = Makers.sensorFolder(t);
         int w = f.whole(0x100, 0);
         int h = f.whole(0x101, 0);
+        Makers.size(w, h);
         int samples = f.whole(0x115, 1);
         short[] values = Blocks.read(t.bytes(), f);
         linearize(values, f.get(LINEARIZATION));

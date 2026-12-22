@@ -42,6 +42,7 @@ final class Nikon {
 
         int w = f.whole(0x100, 0);
         int h = f.whole(0x101, 0);
+        Makers.size(w, h);
         int bits = f.whole(0x102, 14);
         int packing = f.whole(Makers.COMPRESSION, 0);
         short[] values;

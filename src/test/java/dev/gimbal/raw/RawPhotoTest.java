@@ -128,6 +128,13 @@ class RawPhotoTest {
         assertScene(i);
     }
 
+    /** Eine Flaeche, deren Ende vor dem Anfang liegt: Das ist ein Fehler in der Datei, entwickelt wird dann alles. */
+    @Test
+    void survivesAnActiveAreaTheWrongWayRound() throws Exception {
+        BufferedImage i = develop(RawFiles.dng(1, Map.of(50829, RawFiles.longs(10, 10, 5, 5)), null));
+        assertTrue(i.getWidth() > 2 && i.getHeight() > 2, i.getWidth() + "x" + i.getHeight());
+    }
+
     @Test
     void readsFinishedColors() throws Exception {
         long[] values = new long[RawFiles.WIDTH * RawFiles.HEIGHT * 3];

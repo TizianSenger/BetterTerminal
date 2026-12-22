@@ -34,6 +34,14 @@ final class Makers {
         }
     }
 
+    /** So viele Bildpunkte hat kein Sensor; mehr steht nur in kaputten Dateien und haette den ganzen Speicher verlangt. */
+    private static final long MOST_PIXELS = 400_000_000L;
+
+    /** Prueft die Groesse aus der Datei, bevor dafuer Speicher angelegt wird. */
+    static void size(int width, int height) throws IOException {
+        if (width < 2 || height < 2 || (long) width * height > MOST_PIXELS) throw new IOException("The file is damaged.");
+    }
+
     static Camera camera(Folder first) throws IOException {
         Camera c = Cameras.find(first.text(0x10F), first.text(0x110));
         if (c == null) throw new IOException(UNSUPPORTED);

@@ -34,6 +34,7 @@ final class Sony {
         Folder f = Makers.sensorFolder(t);
         int w = f.whole(0x100, 0);
         int h = f.whole(0x101, 0);
+        Makers.size(w, h);
         int packing = f.whole(Makers.COMPRESSION, 0);
         short[] values;
         int size = f.whole(0x117, 0);

@@ -15,7 +15,8 @@ record Sensor(int width, int height, int samples, short[] values, int[] pattern,
     static Sensor of(int width, int height, int samples, short[] values, int[] pattern, double[] black, double white, int[] area) {
         int x = Math.max(0, Math.min(area[0], width - 2));
         int y = Math.max(0, Math.min(area[1], height - 2));
-        int[] crop = {x, y, Math.min(area[2], width - x), Math.min(area[3], height - y)};
+        // Ein Ausschnitt ohne Flaeche kann nur ein Fehler in der Datei sein; dann eben alles
+        int[] crop = {x, y, area[2] < 2 ? width - x : Math.min(area[2], width - x), area[3] < 2 ? height - y : Math.min(area[3], height - y)};
         return new Sensor(width, height, samples, values, pattern, black, white, crop);
     }
 
