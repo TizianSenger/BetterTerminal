@@ -21,7 +21,14 @@ record Sensor(int width, int height, int samples, short[] values, int[] pattern,
     }
 
     int color(int x, int y) {
+        // X-Trans von Fujifilm: sechs mal sechs Felder statt zwei mal zwei
+        if (pattern.length == 36) return pattern[(y % 6) * 6 + x % 6];
         return pattern[(y & 1) << 1 | x & 1];
+    }
+
+    /** True bei X-Trans; dann ergaenzt {@link XTrans} die Farben, nicht {@link Mosaic}. */
+    boolean xTrans() {
+        return pattern.length == 36;
     }
 
     /** 0 = schwarz, 1 = gesaettigt. */

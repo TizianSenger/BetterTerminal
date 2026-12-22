@@ -65,7 +65,7 @@ record DapLaunch(String language, String adapterId, List<String> adapter, int co
     static boolean debuggable(Path file) {
         String ext = extension(file);
         return "java".equals(ext) || PYTHON.contains(ext) || SCRIPT.contains(ext) || GO.contains(ext)
-                || NATIVE.contains(ext) || RUST.contains(ext) || CSHARP.contains(ext);
+                || NATIVE.contains(ext) || RUST.contains(ext) || CSHARP.contains(ext) || JvmLanguages.handles(file);
     }
 
     boolean handles(Path file) {

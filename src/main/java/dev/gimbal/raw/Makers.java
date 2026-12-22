@@ -20,6 +20,11 @@ final class Makers {
     private Makers() {}
 
     static Shot read(byte[] data) throws IOException {
+        try {
+            if (Fuji.is(data)) return Fuji.read(data);
+        } catch (IndexOutOfBoundsException | NegativeArraySizeException e) {
+            throw new IOException("The file is damaged.", e);
+        }
         Tiff t = Tiff.read(data);
         try {
             if (t.first().has(Dng.VERSION)) return Dng.read(t);
@@ -27,6 +32,8 @@ final class Makers {
                 case "canon" -> Canon.read(t);
                 case "nikon" -> Nikon.read(t);
                 case "sony" -> Sony.read(t);
+                case "panasonic" -> Panasonic.read(t);
+                case "olympus", "om" -> Olympus.read(t);
                 default -> throw new IOException(UNSUPPORTED);
             };
         } catch (IndexOutOfBoundsException | NegativeArraySizeException e) {

@@ -202,6 +202,7 @@ final class Developer {
             int from = b * BAND;
             int rows = Math.min(BAND, h - from);
             float[] rgb = sensor.samples() == 3 ? given(crop[0], crop[1] + from, w, rows, gain)
+                    : sensor.xTrans() ? XTrans.fill(sensor, crop[0], crop[1] + from, w, rows, gain)
                     : Mosaic.fill(sensor, crop[0], crop[1] + from, w, rows, gain);
             int[] px = new int[w * rows];
             for (int i = 0; i < px.length; i++) {

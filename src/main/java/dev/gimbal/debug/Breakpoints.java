@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
 /** Haltepunkte aller Dateien samt ihren Bedingungen, auch ueber einen Neustart hinweg. Zeilen ab 1. Nur auf dem JavaFX-Thread benutzen. */
 public final class Breakpoints {
     private static final Logger LOG = Logger.getLogger(Breakpoints.class.getName());
-    private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\p{L}\\p{N}_$.]+)\\s*;");
+    /** Java mit Semikolon, Kotlin und Groovy ohne. */
+    private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\p{L}\\p{N}_$.]+)\\s*(?:;|$)");
 
     private final Path store;
     /** Zeile und Bedingung; leer = immer anhalten. */
@@ -151,7 +152,7 @@ public final class Breakpoints {
     static List<DebugSession.Lines> forSession(Map<Path, Map<Integer, String>> snapshot) {
         List<DebugSession.Lines> all = new ArrayList<>();
         snapshot.forEach((file, l) -> {
-            if (file.toString().endsWith(".java")) all.add(new DebugSession.Lines(sourceOf(file), l));
+            if (file.toString().endsWith(".java") || JvmLanguages.handles(file)) all.add(new DebugSession.Lines(sourceOf(file), l));
         });
         return all;
     }

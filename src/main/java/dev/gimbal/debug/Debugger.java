@@ -137,7 +137,8 @@ public final class Debugger {
     }
 
     private static boolean isJava(Path file) {
-        return "java".equals(DapLaunch.extension(file));
+        // Kotlin und Groovy laufen ueber den Java-Debugger, nicht ueber einen Adapter
+        return "java".equals(DapLaunch.extension(file)) || JvmLanguages.handles(file);
     }
 
     private static List<Path> candidates(Path open, Path folder, Path before) throws IOException {
@@ -151,7 +152,9 @@ public final class Debugger {
 
     private static boolean hasMain(Path file) {
         try {
-            return Files.isRegularFile(file) && JavaLaunch.mainClass(file, Files.readString(file)).isPresent();
+            if (!Files.isRegularFile(file)) return false;
+            String text = Files.readString(file);
+            return JvmLanguages.handles(file) ? JvmLanguages.mainClass(file, text).isPresent() : JavaLaunch.mainClass(file, text).isPresent();
         } catch (IOException e) {
             return false; // gesperrt oder kein UTF-8
         }
@@ -175,6 +178,11 @@ public final class Debugger {
         root = project;
         boolean single = project.equals(PathUtil.folderOf(file)) && !Files.exists(project.resolve("pom.xml"))
                 && !Files.exists(project.resolve("build.gradle")) && !Files.exists(project.resolve("build.gradle.kts"));
+        if (JvmLanguages.handles(file)) {
+            // Kotlin und Groovy: mit ihrem eigenen Compiler, der Java-Debugger haelt trotzdem darin an
+            Async.run(() -> JvmLanguages.launch(file, app.dirs.root().resolve("debug").resolve("classes"), project), this::begin, t -> failed(Texts.message(t)));
+            return;
+        }
         if (single) {
             Async.run(() -> {
                 Path classes = JavaLaunch.compile(file, app.dirs.root().resolve("debug").resolve("classes"));
