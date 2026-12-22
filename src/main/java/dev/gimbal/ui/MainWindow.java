@@ -1639,7 +1639,13 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     @Override
-    public void openUrl(String url) { host.showDocument(url); }
+    public void openUrl(String url) {
+        try {
+            Native.outside(url, () -> host.showDocument(url));
+        } catch (Exception e) {
+            toast("Couldn't open " + url + ": " + Texts.message(e), Tone.ERROR);
+        }
+    }
 
     @Override
     public List<GimbalTab> tabs() { return List.copyOf(tabs); }

@@ -99,7 +99,7 @@ final class GroupCommands {
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Project group (*" + ProjectGroup.ENDING + ")", "*" + ProjectGroup.ENDING));
         Path dir = window.directoryProperty().get();
         if (dir != null && Files.isDirectory(dir)) chooser.setInitialDirectory(dir.toFile());
-        File f = chooser.showOpenDialog(window.getScene().getWindow());
+        File f = dev.gimbal.ui.Native.open(chooser, window.getScene().getWindow());
         if (f != null) open(f.toPath());
     }
 
@@ -140,7 +140,7 @@ final class GroupCommands {
         chooser.setTitle("Add a folder to " + g.get().name());
         Path parent = g.get().commonParent();
         if (parent != null && Files.isDirectory(parent)) chooser.setInitialDirectory(parent.toFile());
-        File f = chooser.showDialog(window.getScene().getWindow());
+        File f = dev.gimbal.ui.Native.folder(chooser, window.getScene().getWindow());
         if (f == null) return;
         try {
             ProjectGroup now = app.groups.add(g.get(), f.toPath());

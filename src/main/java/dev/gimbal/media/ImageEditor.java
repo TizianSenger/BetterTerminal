@@ -1053,7 +1053,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         chooser.setInitialDirectory(ImageFiles.folder(file).toFile());
         chooser.setInitialFileName(Texts.name(ImageFiles.copyName(file, format.extension())));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(format.toString(), "*." + format.extension()));
-        File chosen = chooser.showSaveDialog(getScene().getWindow());
+        File chosen = dev.gimbal.ui.Native.save(chooser, getScene().getWindow());
         if (chosen != null) saveAs(chosen.toPath(), format, quality);
     }
 

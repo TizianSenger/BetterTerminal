@@ -34,6 +34,20 @@ import java.lang.ref.WeakReference;
 public final class Motion {
     /** Schnell los, sanft am Ziel; dieselbe Kurve wie {@link Ui#reveal}. */
     static final Interpolator OUT = Interpolator.SPLINE(0.16, 1, 0.3, 1);
+    /**
+     * Schiesst ein wenig ueber das Ziel hinaus und kommt zurueck, wie eine Taste, die zurueckfedert. Ein eigener
+     * Interpolator, denn SPLINE erlaubt nur Kontrollpunkte zwischen 0 und 1 und wirft sonst bei jedem Klick.
+     */
+    static final Interpolator SPRING = new Interpolator() {
+        private static final double C1 = 1.70158;
+        private static final double C3 = C1 + 1;
+
+        @Override
+        protected double curve(double t) {
+            double u = t - 1;
+            return 1 + C3 * u * u * u + C1 * u * u;
+        }
+    };
     /** So weit gibt ein Knopf nach; grosse Flaechen wie Karten weniger, sonst wirkt es wie ein Ruckeln. */
     private static final double PRESSED = 0.95;
     private static final double PRESSED_LARGE = 0.985;
@@ -89,7 +103,7 @@ public final class Motion {
         Node n = pressed.get();
         pressed = new WeakReference<>(null);
         // Etwas ueber das Ziel hinaus und zurueck: wie eine Taste, die zurueckfedert
-        if (n != null) scale(n, 1, 260, Interpolator.SPLINE(0.34, 1.56, 0.64, 1));
+        if (n != null) scale(n, 1, 260, SPRING);
     }
 
     private static void scale(Node n, double to, double millis, Interpolator how) {

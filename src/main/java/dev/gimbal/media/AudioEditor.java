@@ -451,7 +451,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
             chooser.getExtensionFilters().add(filter);
             if (e.equals(FileTypes.extension(file))) chooser.setSelectedExtensionFilter(filter);
         }
-        File chosen = chooser.showSaveDialog(getScene().getWindow());
+        File chosen = dev.gimbal.ui.Native.save(chooser, getScene().getWindow());
         if (chosen != null) write(chosen.toPath());
     }
 

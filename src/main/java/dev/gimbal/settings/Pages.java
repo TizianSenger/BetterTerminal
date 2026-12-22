@@ -260,7 +260,7 @@ public final class Pages {
         Button choose = Ui.button("Choose folder …", null, () -> {
             DirectoryChooser chooser = new DirectoryChooser();
             chooser.setTitle("Choose JDK folder");
-            File dir = chooser.showDialog(path.getScene().getWindow());
+            File dir = dev.gimbal.ui.Native.folder(chooser, path.getScene().getWindow());
             if (dir == null) return;
             if (JavaServer.versionOf(dir.toPath()) == 0) {
                 app.workspace().toast("That's not a JDK. Choose the folder that contains bin\\javac.exe and the file release.", Tone.WARNING);

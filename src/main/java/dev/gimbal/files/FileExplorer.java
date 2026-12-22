@@ -473,8 +473,10 @@ public final class FileExplorer extends BorderPane {
 
     private void showInSystem(Path p) {
         Async.run(() -> {
-            if (ShellRegistry.isWindows()) new ProcessBuilder("explorer.exe", "/select," + p).start();
-            else java.awt.Desktop.getDesktop().open(PathUtil.folderOf(p).toFile());
+            dev.gimbal.ui.Native.outside(p.toString(), () -> {
+                if (ShellRegistry.isWindows()) new ProcessBuilder("explorer.exe", "/select," + p).start();
+                else java.awt.Desktop.getDesktop().open(PathUtil.folderOf(p).toFile());
+            });
             return null;
         }, x -> { }, t -> app.workspace().toast(describe(t), Tone.ERROR));
     }

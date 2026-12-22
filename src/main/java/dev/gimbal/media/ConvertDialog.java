@@ -164,7 +164,7 @@ public final class ConvertDialog {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Add files");
         chooser.setInitialDirectory(ImageFiles.folder(files.getItems().get(0)).toFile());
-        List<File> chosen = chooser.showOpenMultipleDialog(files.getScene().getWindow());
+        List<File> chosen = dev.gimbal.ui.Native.openMany(chooser, files.getScene().getWindow());
         if (chosen != null) add(chosen.stream().map(File::toPath).toList());
     }
 

@@ -593,7 +593,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         chooser.setTitle("Choose music");
         chooser.setInitialDirectory(ImageFiles.folder(file).toFile());
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Sound files", FileTypes.soundPatterns()));
-        File chosen = chooser.showOpenDialog(getScene().getWindow());
+        File chosen = dev.gimbal.ui.Native.open(chooser, getScene().getWindow());
         if (chosen != null) setMusic(chosen.toPath());
     }
 
@@ -706,7 +706,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         chooser.setInitialDirectory(ImageFiles.folder(file).toFile());
         chooser.setInitialFileName(Texts.name(ImageFiles.copyName(file, out.format().extension)));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(out.format().toString(), "*." + out.format().extension));
-        File chosen = chooser.showSaveDialog(getScene().getWindow());
+        File chosen = dev.gimbal.ui.Native.save(chooser, getScene().getWindow());
         if (chosen != null) export(out, chosen.toPath());
     }
 
