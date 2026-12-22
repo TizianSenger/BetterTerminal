@@ -12,9 +12,10 @@ status=
 case $dir in
   '\\'*)
     # Das Repository liegt in Linux. Git unter Windows braeuchte dafuer lange und traute dem Besitzer nicht, also fragt
-    # Linux selbst; Gimbal macht daraus nur noch den Text. Git soll dabei kein Programm aus dem Repository starten.
-    [ -z "$(git config --local --name-only --get-regexp '^(core\.fsmonitor|filter\.|include)' 2>/dev/null)" ] || exit 0
-    status=$(git --no-optional-locks status --porcelain=v2 --branch --show-stash -z 2>/dev/null | head -c 60000 | base64 | tr -d '\n')
+    # Linux selbst; Gimbal macht daraus nur noch den Text. Git soll dabei kein Programm aus dem Repository starten,
+    # auch keins, das ueber extensions.worktreeConfig in .git/config.worktree steht; das liest --local nicht.
+    [ -z "$(git config --local --name-only --get-regexp '^(core\.fsmonitor|filter\.|include|extensions\.worktreeconfig)' 2>/dev/null)" ] || exit 0
+    status=$(git -c core.fsmonitor=false --no-optional-locks status --porcelain=v2 --branch --show-stash -z 2>/dev/null | head -c 60000 | base64 | tr -d '\n')
     [ -n "$status" ] || exit 0
     ;;
 esac
