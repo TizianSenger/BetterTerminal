@@ -363,6 +363,22 @@ class AppTest {
         });
     }
 
+    /** Zwei Einfuegungen an derselben Stelle, wie zwei neue Importe vom Sprachserver: in der Reihenfolge, in der sie kommen. */
+    @Test
+    void insertsAtTheSameSpotInTheGivenOrder() throws Exception {
+        Path f = file("Importe.java", "package a;\n\nclass X {}\n");
+        Fx.run(() -> window.openFile(f));
+        Fx.await("geladen", 5, () -> code().getLength() > 0);
+        Fx.run(() -> {
+            var at = new org.eclipse.lsp4j.Range(new org.eclipse.lsp4j.Position(1, 0), new org.eclipse.lsp4j.Position(1, 0));
+            ((EditorTab) active()).change(dev.gimbal.lsp.TextEdits.replacements(code().getText(), java.util.List.of(
+                    new org.eclipse.lsp4j.TextEdit(at, "import a.B;\n"), new org.eclipse.lsp4j.TextEdit(at, "import a.C;\n"))));
+            assertEquals("package a;\nimport a.B;\nimport a.C;\n\nclass X {}\n", code().getText());
+            code().undo();
+            assertEquals("package a;\n\nclass X {}\n", code().getText(), "einmal Rueckgaengig nimmt alles zurueck");
+        });
+    }
+
     @Test
     void foldsCommentsAndDuplicates() throws Exception {
         Path f = file("seite.html", "<ul>\n  <li>a</li>\n  <li>b</li>\n</ul>\n<p>x</p>\n");

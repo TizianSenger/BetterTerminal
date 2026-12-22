@@ -59,6 +59,7 @@ public final class Motion {
 
     /** Auch fuer weitere Fenster, etwa Dialoge mit eigenen Knoepfen. */
     static void installButtons(Scene scene) {
+        if (scene.getProperties().putIfAbsent(Motion.class, Boolean.TRUE) != null) return; // derselbe Dialog noch einmal
         scene.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
             Node button = e.getButton() == MouseButton.PRIMARY ? button(e.getTarget() instanceof Node n ? n : null) : null;
             if (button != null) press(button);
@@ -115,6 +116,8 @@ public final class Motion {
     }
 
     private static void appear(Window w) {
+        // Ein Menueknopf oeffnet schon beim Druecken; das Loslassen landet dann im Menue, nicht im Fenster darunter
+        if (w instanceof PopupWindow) release();
         if (!Ui.animations() || w.getScene() == null) return;
         if (w instanceof PopupWindow) {
             Parent root = w.getScene().getRoot();

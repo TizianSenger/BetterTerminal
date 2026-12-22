@@ -705,7 +705,12 @@ public final class EditorTab extends FileTab {
         change(TextEdits.replacements(area.getText(), edits));
     }
 
-    /** Aendert mehrere Stellen als einen Schritt, der sich zusammen rueckgaengig machen laesst. */
+    /**
+     * Aendert mehrere Stellen als einen Schritt, der sich zusammen rueckgaengig machen laesst.
+     *
+     * @param edits beliebig sortiert; mehrere an derselben Stelle aber rueckwaerts, wie {@link TextEdits#replacements}
+     *              sie liefert, denn was zuletzt angewendet wird, landet davor
+     */
     public void change(List<TextChange> edits) {
         if (edits.isEmpty() || !area.isEditable()) return;
         int caret = area.getCaretPosition();
