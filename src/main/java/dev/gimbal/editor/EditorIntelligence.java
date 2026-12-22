@@ -485,7 +485,10 @@ final class EditorIntelligence {
             int shift = all.stream().filter(x -> x.start() <= main).mapToInt(x -> x.text().length() - (x.end() - x.start())).sum();
             all.add(new TextChange(start, caret, s.text()));
             all.sort(Comparator.comparingInt(TextChange::start).reversed());
-            for (TextChange x : all) area.replaceText(x.start(), x.end(), x.text());
+            // Ein Schritt: Ctrl+Z nimmt das Wort samt dem dazu eingefuegten Import zurueck, nicht nur eins davon
+            var change = area.createMultiChange(all.size());
+            for (TextChange x : all) change.replaceTextAbsolutely(x.start(), x.end(), x.text());
+            change.commit();
             area.selectRange(start + shift + s.from(), start + shift + s.to());
             area.requestFollowCaret();
             if (s.text().contains("(") && s.from() < s.text().length()) requestSignature();

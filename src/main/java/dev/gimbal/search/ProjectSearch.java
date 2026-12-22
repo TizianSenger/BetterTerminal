@@ -7,22 +7,18 @@ import dev.gimbal.core.Texts;
 import dev.gimbal.ui.FileTab;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -243,22 +239,14 @@ public final class ProjectSearch {
         return files;
     }
 
-    /** Null, wenn git nicht laeuft; dann sucht der Aufrufer selbst. */
+    /**
+     * Null, wenn git nicht laeuft oder dem Repository niemand vertraut; dann sucht der Aufrufer selbst. Ueber GitService,
+     * denn in einem fremden Repository duerfte Git sonst Programme aus dessen Konfiguration starten, etwa core.fsmonitor.
+     */
     private static List<Path> gitFiles(Path root) {
         try {
-            Process p = new ProcessBuilder("git", "-c", "core.quotepath=off", "ls-files", "-z", "--cached", "--others",
-                    "--exclude-standard").directory(root.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            byte[] out;
-            try (InputStream in = p.getInputStream()) {
-                out = in.readAllBytes();
-            }
-            if (!p.waitFor(20, TimeUnit.SECONDS) || p.exitValue() != 0) return null;
-            return Arrays.stream(new String(out, StandardCharsets.UTF_8).split("\0"))
-                    .filter(s -> !s.isEmpty()).sorted().map(root::resolve).filter(Files::isRegularFile).toList();
+            return dev.gimbal.git.GitService.files(root).stream().sorted().map(root::resolve).filter(Files::isRegularFile).toList();
         } catch (IOException e) {
-            return null;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
             return null;
         }
     }

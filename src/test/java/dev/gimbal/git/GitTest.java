@@ -91,6 +91,21 @@ class GitTest {
         assertFalse(GitService.harmless(repo), "Hook im umgebogenen Ordner");
     }
 
+    /** Die Projektsuche fragt Git nach den Dateien; in einem fremden Repository darf das dessen Programme nicht starten. */
+    @Test
+    void projectSearchStartsNothingInAnUntrustedRepository() throws Exception {
+        try {
+            GitService.setTrust(p -> false);
+            git(repo, "config", "core.fsmonitor", "touch monitor-lief; echo");
+            assertTrue(GitService.risky(repo));
+            var found = dev.gimbal.search.ProjectSearch.run(repo, new dev.gimbal.search.ProjectSearch.Query("eins"), () -> false);
+            assertEquals(2, found.files().size(), "gefunden wird trotzdem, nur ohne Git");
+            assertFalse(Files.exists(repo.resolve("monitor-lief")), "nichts gestartet");
+        } finally {
+            GitService.setTrust(p -> true);
+        }
+    }
+
     @Test
     void leavesRepositoriesAloneThatCouldRunProgramsUntilTrusted() throws Exception {
         try {
