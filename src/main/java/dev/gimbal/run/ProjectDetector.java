@@ -24,6 +24,13 @@ import java.util.stream.Stream;
  */
 public final class ProjectDetector {
     private static final Pattern MAKE_TARGET = Pattern.compile("(?m)^([A-Za-z][\\w-]*)\\s*:(?!=)");
+    /**
+     * Das Gradle-Plugin "application", das "run" mitbringt: {@code id 'application'}, {@code id("application")},
+     * {@code apply plugin: 'application'} oder in Kotlin nur das Wort im plugins-Block. Nicht jedes "application" im
+     * Text, etwa in Kommentaren, Paketnamen oder applicationDefaultJvmArgs.
+     */
+    private static final Pattern GRADLE_APPLICATION = Pattern.compile(
+            "(?m)\\bid\\s*\\(?\\s*[\"']application[\"']|apply\\s+plugin\\s*:\\s*[\"']application[\"']|^\\s*application\\s*$|plugins\\s*\\{[^}]*?\\bapplication\\b(?![\\w.\"'(])");
 
     private ProjectDetector() {}
 
@@ -130,7 +137,7 @@ public final class ProjectDetector {
         String tool = Files.isRegularFile(dir.resolve("gradlew")) || Files.isRegularFile(dir.resolve("gradlew.bat")) ? "./gradlew" : "gradle";
         String build = text(dir.resolve("build.gradle")) + text(dir.resolve("build.gradle.kts"));
         String run = build.contains("org.springframework.boot") ? "bootRun"
-                : build.contains("application") ? "run" : null;
+                : GRADLE_APPLICATION.matcher(build).find() ? "run" : null;
         if (run != null) tasks.add(new ProjectTask(run, Kind.RUN, tool, run, dir));
         tasks.add(new ProjectTask("assemble", Kind.BUILD, tool, "assemble", dir));
         tasks.add(new ProjectTask("test", Kind.TEST, tool, "test", dir));

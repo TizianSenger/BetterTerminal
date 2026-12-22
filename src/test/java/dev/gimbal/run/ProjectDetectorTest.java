@@ -93,6 +93,21 @@ class ProjectDetectorTest {
         assertEquals("gradle run", command(app, Kind.RUN), "ohne Wrapper im Modul");
     }
 
+    /** "run" gibt es nur mit dem Plugin; das Wort allein, etwa im Paketnamen, braechte einen Knopf, der scheitert. */
+    @Test
+    void gradleRunsOnlyWithTheApplicationPlugin() throws Exception {
+        for (String build : new String[]{"plugins { java }\ngroup = 'com.example.application'\n// later: application",
+                "plugins { java }\ntasks.test { systemProperty('applicationName', 'x') }"}) {
+            write("ohne/build.gradle", build);
+            assertTrue(ProjectDetector.at(dir.resolve("ohne")).orElseThrow().first(Kind.RUN).isEmpty(), build);
+        }
+        for (String build : new String[]{"plugins {\n    application\n    kotlin(\"jvm\") version \"2.0\"\n}", "apply plugin: 'application'",
+                "plugins { id(\"application\") }", "plugins { java; application }"}) {
+            write("mit/build.gradle.kts", build);
+            assertEquals("gradle run", command(ProjectDetector.at(dir.resolve("mit")).orElseThrow(), Kind.RUN), build);
+        }
+    }
+
     @Test
     void npmScriptsAndPackageManager() throws Exception {
         write("web/package.json", "{\"scripts\":{\"lint\":\"x\",\"test\":\"x\",\"build\":\"x\",\"start\":\"x\",\"dev\":\"x\"}}");
