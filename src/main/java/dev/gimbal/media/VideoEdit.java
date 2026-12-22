@@ -64,6 +64,26 @@ final class VideoEdit {
      */
     record Pace(long from, long to, double speed) {}
 
+    /**
+     * Ein zweites Video im Bild, etwa ein Gesicht in der Ecke. from und to in der Quelle des Films, wie bei Titeln.
+     *
+     * @param corner 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts
+     * @param width  Anteil an der Breite des Bildes
+     */
+    record Inset(Path file, long from, long to, int corner, double width) {
+        boolean shows(long source) {
+            return source >= from && source < to;
+        }
+
+        Inset at(int where) {
+            return new Inset(file, from, to, where, width);
+        }
+
+        Inset sized(double share) {
+            return new Inset(file, from, to, corner, share);
+        }
+    }
+
     /** Ein Stueck des Schnitts mit einem Tempo: der Baustein fuer FFmpeg. from und to in der Quelle. */
     record Segment(long from, long to, double factor) {
         long length() {
@@ -77,54 +97,55 @@ final class VideoEdit {
      * @param steady verwackelte Aufnahmen beruhigen
      */
     record State(CutList cuts, Box crop, int turns, double speed, Style style, boolean steady, Audio audio, List<Title> titles, Fade fade, Boost boost,
-                 List<Pace> paces) {
+                 List<Pace> paces, List<Inset> insets) {
         State {
             titles = List.copyOf(titles);
             paces = List.copyOf(paces);
+            insets = List.copyOf(insets);
         }
 
         static State of(CutList cuts) {
-            return new State(cuts, null, 0, 1, Style.NONE, false, Audio.ORIGINAL, List.of(), Fade.NONE, Boost.NONE, List.of());
+            return new State(cuts, null, 0, 1, Style.NONE, false, Audio.ORIGINAL, List.of(), Fade.NONE, Boost.NONE, List.of(), List.of());
         }
 
         State with(CutList now) {
-            return new State(now, crop, turns, speed, style, steady, audio, titles, fade, boost, paces);
+            return new State(now, crop, turns, speed, style, steady, audio, titles, fade, boost, paces, insets);
         }
 
         State cropped(Box box) {
-            return new State(cuts, box, turns, speed, style, steady, audio, titles, fade, boost, paces);
+            return new State(cuts, box, turns, speed, style, steady, audio, titles, fade, boost, paces, insets);
         }
 
         State turned() {
-            return new State(cuts, crop, (turns + 1) % 4, speed, style, steady, audio, titles, fade, boost, paces);
+            return new State(cuts, crop, (turns + 1) % 4, speed, style, steady, audio, titles, fade, boost, paces, insets);
         }
 
         State faster(double factor) {
-            return new State(cuts, crop, turns, factor, style, steady, audio, titles, fade, boost, paces);
+            return new State(cuts, crop, turns, factor, style, steady, audio, titles, fade, boost, paces, insets);
         }
 
         State with(Style next) {
-            return new State(cuts, crop, turns, speed, next, steady, audio, titles, fade, boost, paces);
+            return new State(cuts, crop, turns, speed, next, steady, audio, titles, fade, boost, paces, insets);
         }
 
         State steady(boolean on) {
-            return new State(cuts, crop, turns, speed, style, on, audio, titles, fade, boost, paces);
+            return new State(cuts, crop, turns, speed, style, on, audio, titles, fade, boost, paces, insets);
         }
 
         State with(Audio next) {
-            return new State(cuts, crop, turns, speed, style, steady, next, titles, fade, boost, paces);
+            return new State(cuts, crop, turns, speed, style, steady, next, titles, fade, boost, paces, insets);
         }
 
         State with(List<Title> next) {
-            return new State(cuts, crop, turns, speed, style, steady, audio, next, fade, boost, paces);
+            return new State(cuts, crop, turns, speed, style, steady, audio, next, fade, boost, paces, insets);
         }
 
         State with(Fade next) {
-            return new State(cuts, crop, turns, speed, style, steady, audio, titles, next, boost, paces);
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, next, boost, paces, insets);
         }
 
         State with(Boost next) {
-            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, next, paces);
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, next, paces, insets);
         }
 
         /** Nur Anfang oder Ende gekuerzt: Das geht ohne neues Kodieren, in Sekunden und ohne Verlust. */
@@ -159,7 +180,7 @@ final class VideoEdit {
                     joined.add(p);
                 }
             }
-            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, boost, joined);
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, boost, joined, insets);
         }
 
         /** Tempo an dieser Stelle der Quelle, ohne das des ganzen Videos. */
@@ -210,6 +231,16 @@ final class VideoEdit {
             Music m = audio.music();
             Audio shifted = m == null ? audio : audio.with(new Music(m.file(), m.decibels(), m.skip() + outSeconds(from)));
             return with(cuts.only(from, to)).with(shifted).with(new Fade(from == 0 ? fade.in() : 0, to >= cuts.length() ? fade.out() : 0));
+        }
+
+        /** Tauscht ein Bild im Bild aus. @param old null = ein neues. @param next null = loeschen */
+        State inset(Inset old, Inset next) {
+            List<Inset> all = new ArrayList<>(insets);
+            int at = old == null ? all.size() : all.indexOf(old);
+            if (at < 0) return this;
+            if (old != null) all.remove(at);
+            if (next != null) all.add(at, next);
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, boost, paces, all);
         }
 
         /** Tauscht einen Titel aus. @param old null = ein neuer. @param next null = loeschen */

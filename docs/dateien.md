@@ -120,6 +120,7 @@ Look und Regler bleiben bis zum Speichern änderbar und liegen unter den Markier
 
 - **Zuschneiden:** Knopf mit dem Rahmen drücken und im Bild ziehen. **Remove crop** nimmt den Rahmen wieder weg.
 - **Drehen**, **Tempo** von 0,25× bis 4×, **stumm** und **Lautstärke**. Ist ein Stück der Zeitleiste markiert, gilt das Tempo nur dafür, etwa als Zeitlupe; die Stelle bleibt dabei an ihrem Platz im Film, auch wenn davor noch geschnitten wird. Mit 1× wird sie wieder normal.
+- **Bild im Bild:** Der Knopf mit den zwei Rechtecken legt ein zweites Video ins Bild, über die markierte Stelle oder ab dem Cursor so lange, wie es dauert. Im selben Menü stehen für jedes Ecke, Größe (25, 35 oder 50 % der Breite) und Entfernen. Die Vorschau zeigt einen Rahmen mit dem Namen; gerechnet wird das Bild beim Speichern.
 - **Kamera:** speichert das Bild an dieser Stelle als PNG und öffnet es, dort lässt es sich gleich beschriften.
 - [Looks und Farben](#looks-und-farben), auch beim Abspielen zu sehen. Auf der Seite **Effects** stehen außerdem Ein- und Ausblenden und **Steady a shaky recording** gegen leichtes Wackeln.
 - **Cut pauses:** schneidet alle Stellen heraus, an denen niemand spricht.

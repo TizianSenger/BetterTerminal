@@ -43,6 +43,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CancellationException;
@@ -323,7 +324,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         mute.setDisable(!edit.info.sound());
         volume.setDisable(!edit.info.sound());
         HBox left = new HBox(4, cut, keep, MediaUi.button("Cut pauses", "fth-mic-off", "Cut out every moment in which nobody speaks", this::cutPauses));
-        HBox right = new HBox(4, cropping, cropOptions, Ui.iconButton("fth-rotate-cw", "Rotate", () -> change(edit.now().turned())), speed, mute, volume,
+        HBox right = new HBox(4, cropping, cropOptions, Ui.iconButton("fth-rotate-cw", "Rotate", () -> change(edit.now().turned())), insets(), speed, mute, volume,
                 Ui.iconButton("fth-camera", "Save this frame as an image", this::saveFrame));
         return Studio.transport(left, play, time, this::command, right);
     }
@@ -374,6 +375,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         State s = edit.now();
         long source = s.cuts().source(timeline.cursor());
         stage.setTitles(s.titles().stream().filter(t -> t.shows(source)).map(t -> new VideoStage.Shown(t, pose(s, t))).toList());
+        stage.setInsets(s.insets().stream().filter(i -> i.shows(source)).toList());
         double at = s.outSeconds(timeline.cursor());
         double in = s.fade().in() > 0 ? 1 - at / s.fade().in() : 0;
         double out = s.fade().out() > 0 ? 1 - (s.seconds() - at) / s.fade().out() : 0;
@@ -616,6 +618,65 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
 
     private Path previews() {
         return app.dirs.root().resolve("preview");
+    }
+
+    /** Knopf fuer Bild im Bild: ein Video dazu, und fuer jedes da ist Ecke, Groesse und Entfernen. */
+    private Node insets() {
+        javafx.scene.control.MenuButton b = new javafx.scene.control.MenuButton(null, Ui.icon("fth-copy"));
+        b.setTooltip(Ui.tooltip("Picture in picture"));
+        b.setAccessibleText("Picture in picture");
+        b.getStyleClass().add("icon-button");
+        b.setFocusTraversable(false);
+        b.setOnShowing(e -> {
+            List<javafx.scene.control.MenuItem> items = new ArrayList<>();
+            items.add(Ui.menuItem("Add a video …", "fth-plus", this::chooseInset));
+            String[] corners = {"Top left", "Top right", "Bottom left", "Bottom right"};
+            for (VideoEdit.Inset i : edit.now().insets()) {
+                javafx.scene.control.Menu m = new javafx.scene.control.Menu(Texts.name(i.file()));
+                for (int c = 0; c < corners.length; c++) {
+                    int where = c;
+                    javafx.scene.control.MenuItem corner = Ui.menuItem(corners[c], c == i.corner() ? "fth-check" : null, () -> change(edit.now().inset(i, i.at(where))));
+                    m.getItems().add(corner);
+                }
+                m.getItems().add(new javafx.scene.control.SeparatorMenuItem());
+                for (double share : new double[]{0.25, 0.35, 0.5}) {
+                    m.getItems().add(Ui.menuItem(Math.round(share * 100) + " % wide", Double.compare(share, i.width()) == 0 ? "fth-check" : null,
+                            () -> change(edit.now().inset(i, i.sized(share)))));
+                }
+                m.getItems().add(new javafx.scene.control.SeparatorMenuItem());
+                m.getItems().add(Ui.menuItem("Remove", "fth-x", () -> change(edit.now().inset(i, null))));
+                items.add(m);
+            }
+            b.getItems().setAll(items);
+        });
+        b.getItems().add(Ui.menuItem("Add a video …", "fth-plus", this::chooseInset));
+        return b;
+    }
+
+    private void chooseInset() {
+        if (getScene() == null) return; // der Editor ist schon zu
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Choose a video to show in the picture");
+        chooser.setInitialDirectory(ImageFiles.folder(file).toFile());
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Videos", FileTypes.videoPatterns()));
+        File chosen = dev.gimbal.ui.Native.open(chooser, getScene().getWindow());
+        if (chosen != null) addInset(chosen.toPath());
+    }
+
+    /** Legt ein Video ins Bild: ueber die Auswahl, sonst ab dem Cursor so lange, wie es dauert. Unten rechts, gut ein Drittel breit. */
+    public void addInset(Path chosen) {
+        Async.run(() -> Ffmpeg.probe(chosen), info -> {
+            if (!info.video()) {
+                app.workspace().toast("There is no picture in " + Texts.name(chosen), Tone.WARNING);
+                return;
+            }
+            State s = edit.now();
+            long from = timeline.hasSelection() ? timeline.selectionFrom() : timeline.cursor();
+            long to = timeline.hasSelection() ? timeline.selectionTo() : Math.min(edit.length(), from + Math.round(info.seconds() * 1000));
+            if (to <= from) to = edit.length();
+            change(s.inset(null, new VideoEdit.Inset(chosen, s.cuts().source(from), s.cuts().source(to), 3, 0.35)));
+            app.workspace().toast(Texts.name(chosen) + " shows in the bottom right corner", Tone.INFO);
+        }, t -> app.workspace().toast("Can't use " + Texts.name(chosen) + ": " + Texts.message(t), Tone.ERROR));
     }
 
     private void chooseMusic() {

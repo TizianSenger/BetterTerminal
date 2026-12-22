@@ -198,6 +198,45 @@ class VideoEditorTest {
         Fx.await("am Ende angehalten", 10, () -> TestApp.text(find(".media-bar")).contains("0:01.0 / 0:01.0"));
     }
 
+    /** Bild im Bild ueber das Menue: ein Video dazu, in eine andere Ecke, groesser, wieder weg; in der Vorschau ein Rahmen. */
+    @Test
+    void addsAPictureInThePicture() throws Exception {
+        Path green = dir.resolve("gruen-" + System.nanoTime() + ".mp4");
+        Films.run(java.util.List.of("-f", "lavfi", "-i", "color=green:s=160x90:r=25:d=2", "-c:v", "libopenh264", green.toString()));
+        dev.gimbal.ui.Native.replace(new dev.gimbal.ui.Native.Answers() {
+            public java.io.File save(javafx.stage.FileChooser c, Window w) { return null; }
+            public java.io.File open(javafx.stage.FileChooser c, Window w) { return green.toFile(); }
+            public java.util.List<java.io.File> openMany(javafx.stage.FileChooser c, Window w) { return null; }
+            public java.io.File folder(javafx.stage.DirectoryChooser c, Window w) { return null; }
+            public void outside(String what, dev.gimbal.ui.Native.Action system) { }
+        });
+        try {
+            select(0.25, 0.75);
+            javafx.scene.control.MenuButton pip = Fx.get(() -> (javafx.scene.control.MenuButton) test.active().content().lookupAll(".menu-button").stream()
+                    .filter(n -> "Picture in picture".equals(n.getAccessibleText())).findFirst().orElseThrow());
+            Fx.run(() -> pip.getItems().get(0).fire());
+            Fx.await("eingefuegt", 10, () -> TestApp.text(test.window.lookup(".toast-layer")).contains("shows in the bottom right corner"));
+            select(0.5, 0.5);
+            Fx.await("Rahmen in der Vorschau", 5, () -> find(".video-inset") != null);
+            // Das Menue baut sich beim Oeffnen neu: Ecke, Groesse, Entfernen fuer das eingefuegte Video
+            Fx.run(() -> pip.getOnShowing().handle(null));
+            javafx.scene.control.Menu own = Fx.get(() -> (javafx.scene.control.Menu) pip.getItems().get(1));
+            Fx.run(() -> own.getItems().stream().filter(i -> "Top left".equals(i.getText())).findFirst().orElseThrow().fire());
+            Fx.run(() -> pip.getOnShowing().handle(null));
+            Fx.run(() -> ((javafx.scene.control.Menu) pip.getItems().get(1)).getItems().stream().filter(i -> "50 % wide".equals(i.getText())).findFirst().orElseThrow().fire());
+            select(0.5, 0.5);
+            Fx.await("oben links und groesser", 5, () -> find(".video-inset") != null && find(".video-inset").getLayoutY() < 50);
+            answer(() -> test.app.commands.run("media.save"), "Overwrite");
+            Fx.await("wieder im Betrachter", 60, () -> test.active() instanceof MediaTab t && !t.editing());
+            assertEquals("320x240, 4 s, sound", Films.describe(file));
+            edit(file);
+            select(0.25, 0.75);
+            Fx.run(() -> pip.getItems().get(0).fire()); // altes Menue: fuegt im neuen Editor nichts ein
+        } finally {
+            dev.gimbal.ui.Native.replace(null);
+        }
+    }
+
     /** Mit Auswahl gilt das Tempo nur fuer sie: zwei Sekunden in Zeitlupe machen aus vier Sekunden sechs. */
     @Test
     void slowMotionForTheSelection() throws Exception {

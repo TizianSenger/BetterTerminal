@@ -57,6 +57,9 @@ final class VideoStage extends Pane implements Surface {
     /** Das Bild mit Look und Farben, ueber dem echten. JavaFX kann beim Abspielen selbst keine Farbtabelle anwenden. */
     private final ImageView graded = new ImageView();
     private final Pane titles = new Pane();
+    /** Platzhalter fuer jedes Bild im Bild: wo es liegt und wie gross es ist, mit seinem Namen. */
+    private final Pane insets = new Pane();
+    private List<VideoEdit.Inset> shownInsets = List.of();
     private final Rectangle dark = new Rectangle();
     private Style style = Style.NONE;
     private AreaHandles areas;
@@ -99,12 +102,12 @@ final class VideoStage extends Pane implements Surface {
         view = new MediaView(player);
         view.setPreserveRatio(false);
         view.setManaged(false);
-        for (Node n : new Node[]{graded, titles, dark}) {
+        for (Node n : new Node[]{graded, insets, titles, dark}) {
             n.setManaged(false);
             n.setMouseTransparent(true);
         }
         dark.setOpacity(0);
-        getChildren().addAll(view, graded, titles, dark);
+        getChildren().addAll(view, graded, insets, titles, dark);
         overlay = new ImageOverlay(this);
         overlay(split.layer());
         Ui.whileShown(this, () -> {
@@ -137,6 +140,8 @@ final class VideoStage extends Pane implements Surface {
         graded.setFitWidth(shown.getWidth());
         graded.setFitHeight(shown.getHeight());
         titles.relocate(shown.getMinX(), shown.getMinY());
+        insets.relocate(shown.getMinX(), shown.getMinY());
+        drawInsets();
         dark.setX(shown.getMinX());
         dark.setY(shown.getMinY());
         dark.setWidth(shown.getWidth());
@@ -217,6 +222,29 @@ final class VideoStage extends Pane implements Surface {
     /** @param opacity 0 = nichts, 1 = schwarz */
     void setDark(double opacity) {
         dark.setOpacity(opacity);
+    }
+
+    /** Die Bilder im Bild an dieser Stelle; in der Vorschau als Rahmen mit Namen, gerechnet wird erst beim Speichern. */
+    void setInsets(List<VideoEdit.Inset> next) {
+        if (next.equals(shownInsets)) return;
+        shownInsets = List.copyOf(next);
+        drawInsets();
+    }
+
+    private void drawInsets() {
+        insets.getChildren().clear();
+        Bounds b = visible();
+        for (VideoEdit.Inset i : shownInsets) {
+            double w = b.getWidth() * i.width();
+            double h = w * 9 / 16;
+            double m = b.getWidth() * 0.03;
+            javafx.scene.control.Label frame = new javafx.scene.control.Label(dev.gimbal.core.Texts.name(i.file()));
+            frame.getStyleClass().add("video-inset");
+            frame.setMinSize(w, h);
+            frame.setMaxSize(w, h);
+            frame.resizeRelocate(i.corner() % 2 == 0 ? m : b.getWidth() - w - m, i.corner() < 2 ? m : b.getHeight() - h - m, w, h);
+            insets.getChildren().add(frame);
+        }
     }
 
     void setTitles(List<Shown> next) {

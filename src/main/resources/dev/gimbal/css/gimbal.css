@@ -373,6 +373,7 @@
 .filmstrip .list-cell:filled:hover { -fx-opacity: 1; -fx-background-color: transparent; }
 .filmstrip .list-cell:filled:selected { -fx-opacity: 1; -fx-background-color: transparent; -fx-border-color: -gimbal-accent; }
 .video-preview { -fx-background-color: -gimbal-bg; }
+.video-inset { -fx-background-color: rgba(0, 0, 0, 0.55); -fx-border-color: rgba(255, 255, 255, 0.8); -fx-border-width: 1.5; -fx-text-fill: white; -fx-alignment: center; -fx-font-size: 11px; -fx-padding: 4; }
 .look-card { -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 2; -fx-border-radius: 5; -fx-padding: 0; }
 .look-card:hover { -fx-background-color: transparent; -fx-border-color: -gimbal-muted; }
 .look-card.active { -fx-border-color: -gimbal-accent; }

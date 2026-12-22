@@ -435,4 +435,31 @@ class VideoEditTest {
         e.set(e.now().paced(1000, 3000, 0.5));
         assertEquals(6, export(e, Output.STANDARD).seconds(), 0.2);
     }
+    /** Bild im Bild: ein gruenes Video unten rechts, nur von Sekunde 1 bis 3; davor und danach der Film allein. */
+    @Test
+    @EnabledIf("ffmpeg")
+    void showsAPictureInThePicture() throws Exception {
+        Path green = dir.resolve("gruen.mp4");
+        Films.run(List.of("-f", "lavfi", "-i", "color=green:s=160x90:r=25:d=5", "-c:v", "libopenh264", green.toString()));
+        VideoEdit e = new VideoEdit(Ffmpeg.probe(film));
+        VideoEdit.Inset inset = new VideoEdit.Inset(green, 1000, 3000, 3, 0.35);
+        e.set(e.now().inset(null, inset));
+        assertEquals(List.of(inset), e.now().insets());
+        assertTrue(inset.shows(1500) && !inset.shows(3000));
+        Path target = dir.resolve("bild-im-bild.mp4");
+        run(VideoPlan.export(e.info, e.now(), Output.STANDARD, film, target));
+        assertEquals(4, Ffmpeg.probe(target).seconds(), 0.1, "die Laenge bleibt");
+        assertColor(0x008000, frame(target, 2).getRGB(290, 220), "unten rechts gruen");
+        assertColor(0x0000ff, frame(target, 0.5).getRGB(290, 220), "davor noch blau");
+        assertColor(0x0000ff, frame(target, 3.5).getRGB(290, 220), "danach wieder blau");
+        assertColor(0xff0000, frame(target, 2).getRGB(40, 40), "der Rest bleibt");
+        // Ecke, Groesse, Entfernen
+        VideoEdit.Inset moved = inset.at(0).sized(0.5);
+        State s = e.now().inset(inset, moved);
+        assertEquals(List.of(moved), s.insets());
+        assertTrue(s.inset(moved, null).insets().isEmpty());
+        assertSame(s, s.inset(inset, null), "nicht mehr da");
+        String args = String.join(" ", VideoPlan.export(e.info, s, Output.STANDARD, film, target).arguments());
+        assertTrue(args.contains("overlay=x=") && args.contains(":y=") && !args.contains("W-w-"), "oben links: " + args);
+    }
 }

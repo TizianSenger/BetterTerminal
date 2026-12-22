@@ -44,7 +44,7 @@ public final class Films {
         return (i.video() ? i.width() + "x" + i.height() + ", " : "") + Math.round(i.seconds()) + " s, " + (i.sound() ? "sound" : "silent");
     }
 
-    static void run(List<String> arguments) throws IOException {
+    public static void run(List<String> arguments) throws IOException {
         Ffmpeg.run(arguments, new Ffmpeg.Job(), s -> { });
     }
 }

@@ -100,6 +100,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
             String enlarging = enlarge && powers.enlarge() >= 0 ? Gpu.enlarging(size.width(), size.height())
                     : "scale=" + size.width() + ":" + size.height() + ":flags=lanczos" + (enlarge ? ",format=yuv420p,cas=0.5" : "");
             draw(g, smoother != null && !each ? info.normal() : info, s, size, s.steady(), enlarging);
+            insets(g, s, size);
             titles(g, s, size);
             fade(g, s);
             if (format == MediaFormat.GIF) {
@@ -374,6 +375,21 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
         return ImageFiles.encode(image, Format.PNG, 1);
     }
 
+    /** Bild im Bild: jedes zweite Video verkleinert in seiner Ecke, nur waehrend seiner Zeit; danach bleibt der Film allein. */
+    private static void insets(Graph g, State s, Size size) {
+        for (VideoEdit.Inset i : s.insets()) {
+            double from = s.outSeconds(s.cuts().position(i.from()));
+            double to = s.outSeconds(s.cuts().position(i.to()));
+            if (to <= from) continue;
+            int w = Math.max(2, (int) Math.round(size.width() * i.width() / 2) * 2);
+            int m = Math.max(2, (int) Math.round(size.width() * 0.03 / 2) * 2);
+            String x = i.corner() % 2 == 0 ? String.valueOf(m) : "W-w-" + m;
+            String y = i.corner() < 2 ? String.valueOf(m) : "H-h-" + m;
+            g.video(i.file(), "scale=" + w + ":-2,setsar=1,format=yuv420p,trim=duration=" + number(to - from) + ",setpts=PTS-STARTPTS+" + number(from) + "/TB",
+                    "x=" + x + ":y=" + y, ":eof_action=pass:enable='gte(t," + number(from) + ")*lt(t," + number(to) + ")'");
+        }
+    }
+
     private static void titles(Graph g, State s, Size size) {
         for (Title t : s.titles()) {
             double from = s.outSeconds(s.cuts().position(t.from()));
@@ -534,6 +550,18 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
             String own = next();
             String to = next();
             text.append('[').append(input).append(":v]").append(filter).append('[').append(own).append("];[").append(pictureAt).append("][").append(own)
+                    .append("]overlay=").append(place).append(options).append('[').append(to).append("];");
+            pictureAt = to;
+        }
+
+        /** Ein zweites Video ueber dem Bild, wie {@link #layer}. */
+        void video(Path file, String filter, String place, String options) {
+            inputs.addAll(List.of("-i", file.toString()));
+            int input = inputCount++;
+            flushPicture(next());
+            String own = next();
+            String to = next();
+            text.append('[').append(input).append(":v:0]").append(filter).append('[').append(own).append("];[").append(pictureAt).append("][").append(own)
                     .append("]overlay=").append(place).append(options).append('[').append(to).append("];");
             pictureAt = to;
         }

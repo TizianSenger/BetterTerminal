@@ -51,6 +51,11 @@ public final class FileTypes {
         return java.util.stream.Stream.concat(AUDIO.stream(), OTHER_AUDIO.stream()).sorted().map(e -> "*." + e).toList();
     }
 
+    /** Muster aller Videodateien fuer ein Auswahlfenster, etwa "*.mp4". */
+    public static java.util.List<String> videoPatterns() {
+        return java.util.stream.Stream.concat(VIDEOS.stream(), OTHER_VIDEOS.stream()).sorted().map(e -> "*." + e).toList();
+    }
+
     public static boolean isPdf(Path p) { return "pdf".equals(extension(p)); }
 
     /** Programme werden nie per Klick gestartet. */
