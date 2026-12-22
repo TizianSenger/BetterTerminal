@@ -174,4 +174,43 @@ class CompiledLaunchTest {
         Files.writeString(dir.resolve("main.c"), "int main(void) { return 0; }\n");
         assertThrows(DapLaunch.Missing.class, () -> DapLaunch.forFile(dir.resolve("main.c")));
     }
+    /** CMake bekommt den Compiler, dessen Debug-Informationen lldb versteht, und unter Windows einen passenden Generator. */
+    @Test
+    void cmakeUsesTheDebuggersToolchain() throws Exception {
+        Path tools = Files.createDirectories(dir.resolve("llvm/bin"));
+        String exe = dev.gimbal.terminal.ShellRegistry.isWindows() ? ".exe" : "";
+        Path clang = Files.writeString(tools.resolve("clang" + exe), "");
+        Files.writeString(tools.resolve("clang++" + exe), "");
+        Path build = dir.resolve("build");
+        List<String> c = CompiledLaunch.cmakeConfigure(Path.of("cmake"), dir, build, clang);
+        assertTrue(c.contains("-DCMAKE_C_COMPILER=" + clang), c.toString());
+        assertTrue(c.contains("-DCMAKE_CXX_COMPILER=" + tools.resolve("clang++" + exe)), c.toString());
+        // gcc daneben: g++ fuer C++; fehlt es, derselbe
+        Path gcc = Files.writeString(tools.resolve("gcc" + exe), "");
+        assertTrue(CompiledLaunch.cmakeConfigure(Path.of("cmake"), dir, build, gcc).contains("-DCMAKE_CXX_COMPILER=" + gcc));
+        // Ein schon eingerichteter Ordner bleibt, wie er ist
+        Files.createDirectories(build);
+        Files.writeString(build.resolve("CMakeCache.txt"), "");
+        assertEquals(6, CompiledLaunch.cmakeConfigure(Path.of("cmake"), dir, build, clang).size());
+        assertEquals(6, CompiledLaunch.cmakeConfigure(Path.of("cmake"), dir, dir.resolve("neu"), null).size());
+    }
+
+    /** Ein echtes CMake-Projekt, gebaut wie zum Debuggen; das Programm laeuft und gibt das Richtige aus. */
+    @Test
+    void buildsACMakeProject() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(onPath("cmake") && onPath("clang"), "CMake oder clang fehlt");
+        Files.createDirectories(dir.resolve("src"));
+        Files.writeString(dir.resolve("CMakeLists.txt"), "cmake_minimum_required(VERSION 3.16)\nproject(probe C)\nadd_executable(probe src/main.c src/zwei.c)\n");
+        Files.writeString(dir.resolve("src/main.c"), "#include <stdio.h>\nint zwei(void);\nint main(void) { printf(\"%d\\n\", zwei() + 40); return 0; }\n");
+        Files.writeString(dir.resolve("src/zwei.c"), "int zwei(void) { return 2; }\n");
+        DapLaunch launch = DapLaunch.forFile(dir.resolve("src/zwei.c"));
+        Path program = Path.of(String.valueOf(launch.attach().get("program")));
+        assertTrue(Files.isRegularFile(program), program.toString());
+        Process p = new ProcessBuilder(program.toString()).redirectErrorStream(true).start();
+        assertEquals("42", new String(p.getInputStream().readAllBytes()).strip());
+        String cache = Files.readString(dir.resolve(CompiledLaunch.CMAKE_BUILD).resolve("CMakeCache.txt"));
+        assertTrue(cache.contains("CMAKE_C_COMPILER:") && cache.toLowerCase(java.util.Locale.ROOT).contains("clang"), "mit clang gebaut");
+        // Zweimal: der Ordner bleibt und baut nur neu
+        assertEquals(program, Path.of(String.valueOf(DapLaunch.forFile(dir.resolve("src/main.c")).attach().get("program"))));
+    }
 }

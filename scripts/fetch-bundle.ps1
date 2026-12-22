@@ -45,7 +45,7 @@ Assert-Ok 'npm ci'
 Assert-Ok 'Sprachserver packen'
 Write-Host "Sprachserver sind bereit"
 
-# Debug-Adapter fuer Python (debugpy), JavaScript/TypeScript (js-debug) und C# (netcoredbg); Versionen und Pruefsummen in scripts/servers/debug.json
+# Debug-Adapter fuer Python (debugpy), JavaScript/TypeScript (js-debug), C# (netcoredbg) und PowerShell (PSES); Versionen und Pruefsummen in scripts/servers/debug.json
 $debug = Get-Content -Raw scripts\servers\debug.json | ConvertFrom-Json
 New-Item -ItemType Directory -Force "$bundle\debug" | Out-Null
 foreach ($a in $debug.PSObject.Properties) {
@@ -71,6 +71,13 @@ Remove-Item -Recurse -Force $wheel
 Assert-Ok 'js-debug entpacken'
 # Das Zip enthaelt schon den Ordner netcoredbg
 Expand-Archive -Path ".cache\$($debug.netcoredbg.file)" -DestinationPath "$bundle\debug" -Force
+# Von den PowerShell Editor Services nur die beiden Module, die das Debuggen braucht; PSScriptAnalyzer allein waeren fast 300 MB
+$pses = ".cache\pses-unpack"
+if (Test-Path $pses) { Remove-Item -Recurse -Force $pses }
+Expand-Archive -Path ".cache\$($debug.pses.file)" -DestinationPath $pses -Force
+New-Item -ItemType Directory -Force "$bundle\debug\pses" | Out-Null
+foreach ($part in 'PowerShellEditorServices', 'PSReadLine', 'LICENSE') { Move-Item "$pses\$part" "$bundle\debug\pses\$part" }
+Remove-Item -Recurse -Force $pses
 Write-Host "Debug-Adapter sind bereit"
 
 # FFmpeg zum Bearbeiten von Videos und Ton (LGPL-Fassung); Version und Pruefsummen in scripts/servers/ffmpeg.json

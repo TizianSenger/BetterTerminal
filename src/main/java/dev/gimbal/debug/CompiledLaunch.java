@@ -58,7 +58,7 @@ final class CompiledLaunch {
         // Ein ganzes Projekt, wenn es eins gibt: Sonst fehlten die anderen Dateien und Bibliotheken
         Path cmake = topmost(PathUtil.folderOf(file), "CMakeLists.txt");
         if (cmake != null) {
-            Path program = cmakeBuild(cmake.getParent(), file);
+            Path program = cmakeBuild(cmake.getParent(), file, compiler);
             return lldb(cpp ? "C++" : "C", dap, program, cmake.getParent(), Set.copyOf(extensions), List.of());
         }
         Path make = upward(PathUtil.folderOf(file), "Makefile");
@@ -81,15 +81,39 @@ final class CompiledLaunch {
      * Baut ein CMake-Projekt mit Debug-Informationen. Welches Programm zur Datei gehoert, sagt die File-API von CMake: das
      * Ziel, unter dessen Quellen sie steht; sonst das einzige Programm des Projekts.
      */
-    static Path cmakeBuild(Path project, Path file) throws IOException {
+    static Path cmakeBuild(Path project, Path file, Path compiler) throws IOException {
         Path tool = ShellRegistry.findOnPath(exe("cmake")).orElseThrow(() -> new DapLaunch.Missing(
                 "This is a CMake project, and building it needs CMake. Install it from cmake.org or with your package manager.", ""));
         Path build = project.resolve(CMAKE_BUILD);
         Files.createDirectories(build.resolve(".cmake/api/v1/query"));
         Files.writeString(build.resolve(".cmake/api/v1/query/codemodel-v2"), "");
-        run(List.of(tool.toString(), "-S", project.toString(), "-B", build.toString(), "-DCMAKE_BUILD_TYPE=Debug"), project, "CMake could not set up the project");
+        run(cmakeConfigure(tool, project, build, compiler), project, "CMake could not set up the project");
         run(List.of(tool.toString(), "--build", build.toString(), "--config", "Debug"), project, "The program did not compile");
         return cmakeProgram(build, file).orElseThrow(() -> new IOException("The CMake project builds no program to debug for " + file.getFileName() + "."));
+    }
+
+    /**
+     * Befehl zum Einrichten. Mit demselben Compiler wie bei einzelnen Dateien, denn dessen Debug-Informationen versteht
+     * lldb; unter Windows naehme CMake sonst Visual Studio und MSVC, wenn es installiert ist, und ohne einen Generator,
+     * der zu clang passt (Ninja oder MinGW-Make), scheiterte es ganz. Steht der Build-Ordner schon, bleibt er, wie er ist.
+     */
+    static List<String> cmakeConfigure(Path tool, Path project, Path build, Path compiler) {
+        List<String> c = new ArrayList<>(List.of(tool.toString(), "-S", project.toString(), "-B", build.toString(), "-DCMAKE_BUILD_TYPE=Debug"));
+        if (compiler == null || Files.exists(build.resolve("CMakeCache.txt"))) return c;
+        if (ShellRegistry.isWindows()) {
+            Optional<Path> ninja = ShellRegistry.findOnPath(exe("ninja"));
+            Optional<Path> make = ShellRegistry.findOnPath(exe("mingw32-make")).or(() -> ShellRegistry.findOnPath(exe("make")));
+            if (ninja.isPresent()) c.addAll(List.of("-G", "Ninja", "-DCMAKE_MAKE_PROGRAM=" + ninja.get()));
+            else if (make.isPresent()) c.addAll(List.of("-G", "MinGW Makefiles", "-DCMAKE_MAKE_PROGRAM=" + make.get()));
+        }
+        String name = compiler.getFileName().toString();
+        boolean gnu = name.startsWith("g");
+        Path dir = compiler.getParent();
+        Path cc = dir == null ? compiler : dir.resolve(exe(gnu ? "gcc" : "clang"));
+        Path cxx = dir == null ? compiler : dir.resolve(exe(gnu ? "g++" : "clang++"));
+        c.add("-DCMAKE_C_COMPILER=" + (Files.isRegularFile(cc) ? cc : compiler));
+        c.add("-DCMAKE_CXX_COMPILER=" + (Files.isRegularFile(cxx) ? cxx : compiler));
+        return c;
     }
 
     /** Liest die Antwort der CMake-File-API: Programme samt ihren Quellen. */

@@ -89,4 +89,4 @@ for p in "Panasonic/DMC-GH4/P1010607.RW2 gh4.rw2" "Panasonic/DC-G9/P1000475.RW2 
 done
 ```
 
-Kotlin und Groovy für `JvmLanguagesTest` liegen in `.cache/tools/kotlin` und `.cache/tools/groovy-dist` (von github.com/JetBrains/kotlin und archive.apache.org/dist/groovy).
+Kotlin und Groovy für `JvmLanguagesTest` liegen in `.cache/tools/kotlin` und `.cache/tools/groovy-dist` (von github.com/JetBrains/kotlin und archive.apache.org/dist/groovy). CMake für `buildsACMakeProject` und `DapSessionTest#cmakeProject` liegt als portables Zip in `.cache/tools/cmake-3.31.6-windows-x86_64` (github.com/Kitware/CMake); `scripts/test-alle-sprachen.sh` nimmt es in den PATH. Die PowerShell Editor Services für `DapSessionTest#powerShell` holt `scripts/fetch-bundle.ps1` nach `.cache/bundle/debug/pses`.

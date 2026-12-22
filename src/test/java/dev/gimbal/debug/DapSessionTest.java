@@ -346,6 +346,14 @@ class DapSessionTest {
         drive("probe.c", C, "41", "sizeof(gaeste) / sizeof(gaeste[0])", null);
     }
 
+    /** Dasselbe als CMake-Projekt: Gimbal baut es selbst und debuggt das Programm, zu dem die Datei gehoert. */
+    @Test
+    void cmakeProject() throws Exception {
+        assumeTrue(dev.gimbal.terminal.ShellRegistry.findOnPath(dev.gimbal.terminal.ShellRegistry.isWindows() ? "cmake.exe" : "cmake").isPresent(), "CMake fehlt");
+        Files.writeString(dir.resolve("CMakeLists.txt"), "cmake_minimum_required(VERSION 3.16)\nproject(probe C)\nadd_executable(probe probe.c)\n");
+        drive("probe.c", C, "41", "sizeof(gaeste) / sizeof(gaeste[0])", null);
+    }
+
     @Test
     void cSharp() throws Exception {
         drive("Probe.cs", CSHARP, "41", "gaeste.Count");
@@ -381,6 +389,45 @@ class DapSessionTest {
         while ("resumed".equals(e)) e = next();
         assertEquals("ended ", e);
         assertTrue(output().contains("Hallo Ada 3"), output());
+    }
+
+    /** PowerShell ueber die PowerShell Editor Services: halten, hineinschreiten, Ausdruck, Fehler, Ende; Ausgabe im Terminal. */
+    @Test
+    void powerShell() throws Exception {
+        assumeTrue(Bundle.resolve("debug", "pses").isPresent(), "PowerShell Editor Services fehlen");
+        String source = """
+                function Rechne($a) {
+                    $b = $a * 2
+                    return $b + 1
+                }
+
+                $gaeste = @("Ada", "Linus")
+                $ergebnis = Rechne 20
+                Write-Output "fertig $ergebnis $($gaeste.Count)"
+                throw "absichtlich"
+                """;
+        start("probe.ps1", source, "$ergebnis = Rechne", "$b = $a * 2");
+        Stop s = stop();
+        assertEquals(line(source, "$ergebnis = Rechne"), s.frames().get(0).line(), "erster Halt: " + s.frames());
+        assertEquals("2", evaluate("$gaeste.Count"));
+        session.step(Step.INTO);
+        s = stop();
+        // PowerShell haelt beim Eintritt zuerst auf der Zeile mit "function"
+        for (int i = 0; i < 3 && s.frames().get(0).line() == line(source, "function Rechne"); i++) {
+            session.step(Step.OVER);
+            s = stop();
+        }
+        assertEquals(line(source, "$b = $a * 2"), s.frames().get(0).line(), "in der Funktion: " + s.frames() + " " + s.reason());
+        assertEquals("20", evaluate("$a"));
+        session.updateBreakpoints(Map.of(dir.resolve("probe.ps1"), Map.of()));
+        session.resume();
+        Object e = next();
+        while (e instanceof Stop || "resumed".equals(e)) {
+            if (e instanceof Stop) session.resume(); // ein Halt am Fehler, je nach Version
+            e = next();
+        }
+        assertEquals("ended ", e);
+        assertTrue(output().contains("fertig 41 2"), "Ausgabe in der Konsole: " + output());
     }
 
     @Test

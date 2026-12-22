@@ -54,18 +54,19 @@ record DapLaunch(String language, String adapterId, List<String> adapter, int co
     static final Set<String> NATIVE = CompiledLaunch.NATIVE;
     static final Set<String> RUST = CompiledLaunch.RUST;
     static final Set<String> CSHARP = CompiledLaunch.CSHARP;
+    static final Set<String> POWERSHELL = Set.of("ps1");
     /** Laeuft, wenn ein panic das Go-Programm beendet. */
     static final String PANIC = "runtime.fatalpanic";
 
     /** Kann Gimbal Dateien dieser Sprache (ID aus languages.json) debuggen? */
     static boolean supports(String languageId) {
-        return Set.of("java", "python", "javascript", "typescript", "go", "c", "rust", "csharp").contains(languageId);
+        return Set.of("java", "python", "javascript", "typescript", "go", "c", "rust", "csharp", "powershell").contains(languageId);
     }
 
     static boolean debuggable(Path file) {
         String ext = extension(file);
         return "java".equals(ext) || PYTHON.contains(ext) || SCRIPT.contains(ext) || GO.contains(ext)
-                || NATIVE.contains(ext) || RUST.contains(ext) || CSHARP.contains(ext) || JvmLanguages.handles(file);
+                || NATIVE.contains(ext) || RUST.contains(ext) || CSHARP.contains(ext) || POWERSHELL.contains(ext) || JvmLanguages.handles(file);
     }
 
     boolean handles(Path file) {
@@ -87,7 +88,53 @@ record DapLaunch(String language, String adapterId, List<String> adapter, int co
         if (NATIVE.contains(ext)) return CompiledLaunch.nativeCode(file);
         if (RUST.contains(ext)) return CompiledLaunch.rust(file);
         if (CSHARP.contains(ext)) return CompiledLaunch.csharp(file);
+        if (POWERSHELL.contains(ext)) return powershell(file);
         throw new Missing("Gimbal can't debug " + Texts.name(file) + " yet.", "");
+    }
+
+    /**
+     * PowerShell ueber die PowerShell Editor Services. Sie laufen im Terminal als dessen Konsole: Dort steht die Ausgabe
+     * des Skripts, und dort fragt {@code Read-Host}. Mit Gimbal sprechen sie ueber eine benannte Pipe, die
+     * {@link PipeBridge} an einen Port haengt.
+     */
+    static DapLaunch powershell(Path file) throws IOException {
+        Path pses = Bundle.resolve("debug", "pses").orElseThrow(() -> new Missing("PowerShell debugging is not part of this build of Gimbal.", ""));
+        Path shell = powershellExe().orElseThrow(() -> new Missing("Debugging PowerShell needs PowerShell 7 (pwsh) in the PATH.",
+                ShellRegistry.isWindows() ? "winget install --id Microsoft.PowerShell -e" : ""));
+        Path folder = PathUtil.folderOf(file);
+        Path temp = Files.createTempDirectory("gimbal-pses");
+        Path session = temp.resolve("session.json");
+        PipeBridge bridge = PipeBridge.start(session, java.time.Duration.ofSeconds(90));
+        String start = "Import-Module " + psQuote(pses.resolve("PowerShellEditorServices").resolve("PowerShellEditorServices.psd1").toString())
+                + "; Start-EditorServices -HostName Gimbal -HostProfileId Gimbal -HostVersion 1.0.0 -BundledModulesPath " + psQuote(pses.toString())
+                + " -LogPath " + psQuote(temp.toString()) + " -SessionDetailsPath " + psQuote(session.toString())
+                + " -FeatureFlags @() -AdditionalModules @() -DebugServiceOnly";
+        List<String> program = List.of(shell.toString(), "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", start);
+        Map<String, Object> launch = new LinkedHashMap<>();
+        launch.put("request", "launch");
+        launch.put("name", "Gimbal");
+        launch.put("script", file.toString());
+        launch.put("cwd", folder.toString());
+        launch.put("createTemporaryIntegratedConsole", false);
+        return new DapLaunch("PowerShell", "PowerShell", List.of(), bridge.port(), 90, launch, POWERSHELL, program, folder, List.of());
+    }
+
+    /** PowerShell 7, sonst unter Windows die eingebaute 5.1. */
+    static Optional<Path> powershellExe() {
+        Optional<Path> pwsh = ShellRegistry.findOnPath(ShellRegistry.isWindows() ? "pwsh.exe" : "pwsh");
+        if (pwsh.isPresent() || !ShellRegistry.isWindows()) return pwsh;
+        Path builtIn = Path.of(System.getenv().getOrDefault("SystemRoot", "C:\\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        return Files.isRegularFile(builtIn) ? Optional.of(builtIn) : Optional.empty();
+    }
+
+    /** In einfachen Anfuehrungszeichen fuer PowerShell; ein Anfuehrungszeichen darin wird verdoppelt. */
+    static String psQuote(String s) {
+        return "'" + s.replace("'", "''") + "'";
+    }
+
+    /** Was nach dem Debuggen im Terminal das Programm beendet; leer = Strg+C genuegt. */
+    String quit() {
+        return POWERSHELL.equals(extensions) ? "exit" : "";
     }
 
     /** Befehlszeile fuer diese Shell. PowerShell braucht vor einem Programm in Anfuehrungszeichen ein "&". */

@@ -43,4 +43,4 @@ Das Paket ist für Windows. Gimbal ist auch für Linux und Mac gedacht; ein Buil
 
 ## Lizenzen
 
-Gimbal liefert Software anderer mit, darunter OpenJDK, JavaFX, den Eclipse JDT Language Server, Node, Pyright, TypeScript, PDFBox, JediTerm, jsvg, die Debug-Adapter debugpy, js-debug und netcoredbg, die Bildmodelle Real-ESRGAN, LaMa, BiRefNet und YuNet, Kameraprofile aus LibRaw (CDDL 1.0) sowie die Schrift Cascadia Mono. Jede steht unter ihrer eigenen freien Lizenz. Wetterdaten: [Open-Meteo](https://open-meteo.com), CC BY 4.0, frei für nicht kommerzielle Nutzung.
+Gimbal liefert Software anderer mit, darunter OpenJDK, JavaFX, den Eclipse JDT Language Server, Node, Pyright, TypeScript, PDFBox, JediTerm, jsvg, die Debug-Adapter debugpy, js-debug, netcoredbg und die PowerShell Editor Services, die Bildmodelle Real-ESRGAN, LaMa, BiRefNet und YuNet, Kameraprofile aus LibRaw (CDDL 1.0) sowie die Schrift Cascadia Mono. Jede steht unter ihrer eigenen freien Lizenz. Wetterdaten: [Open-Meteo](https://open-meteo.com), CC BY 4.0, frei für nicht kommerzielle Nutzung.

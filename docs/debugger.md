@@ -2,7 +2,7 @@
 
 ![Angehaltenes Programm mit Aufrufen und Variablen](bilder/debugger.png)
 
-Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, was in den Variablen steht. Das geht mit Java, Kotlin, Groovy, Python, JavaScript, TypeScript, Go, C, C++, Rust und C#.
+Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, was in den Variablen steht. Das geht mit Java, Kotlin, Groovy, Python, JavaScript, TypeScript, Go, C, C++, Rust, C# und PowerShell.
 
 | Sprache | Was dafür da sein muss |
 |---|---|
@@ -15,8 +15,9 @@ Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, wa
 | C# | das .NET SDK; der Debugger (netcoredbg) liegt unter Windows bei, sonst muss er im PATH stehen. Das Programm läuft im Terminal: Dort steht seine Ausgabe, und dort tippst du, was `Console.ReadLine` liest |
 | Kotlin | der Kotlin-Compiler (`kotlinc` im PATH oder unter `KOTLIN_HOME`); angehalten wird mit dem Java-Debugger von Gimbal |
 | Groovy | Groovy (`groovyc` im PATH oder unter `GROOVY_HOME`); Skripte und Klassen mit `main`, ebenfalls mit dem Java-Debugger |
+| PowerShell | nichts; die PowerShell Editor Services liegen bei. Sie nehmen PowerShell 7 (`pwsh`), wenn es im PATH steht, sonst unter Windows die eingebaute 5.1. Das Skript läuft im Terminal: Dort steht seine Ausgabe, und dort tippst du, was `Read-Host` liest |
 
-Bei Python, JavaScript, TypeScript, Go, C, C++, Rust und C# startet Gimbal die offene Datei. Bei Java siehe [Was gestartet wird](#was-gestartet-wird).
+Bei Python, JavaScript, TypeScript, Go, C, C++, Rust, C# und PowerShell startet Gimbal die offene Datei. Bei Java siehe [Was gestartet wird](#was-gestartet-wird).
 
 ## In drei Schritten
 
@@ -47,11 +48,11 @@ Bei C und C++ hält Gimbal bei einem Absturz an, etwa einem Zugriff auf `NULL`, 
 
 ## Was gestartet wird
 
-**Python, JavaScript, TypeScript, Go:** die offene Datei. Ist gerade keine offen, die zuletzt debuggte. Python nimmt die virtuelle Umgebung des Projekts (`.venv`, `venv` oder `env`), sonst das Python des Rechners. Bei Go startet in einem Modul das ganze Paket des Ordners.
+**Python, JavaScript, TypeScript, Go, PowerShell:** die offene Datei. Ist gerade keine offen, die zuletzt debuggte. Python nimmt die virtuelle Umgebung des Projekts (`.venv`, `venv` oder `env`), sonst das Python des Rechners. Bei Go startet in einem Modul das ganze Paket des Ordners.
 
 **C, C++, Rust, C#:** Gimbal übersetzt zuerst, ohne Optimierung und mit Debug-Informationen. Scheitert das, steht die Meldung des Compilers in der Benachrichtigung.
 
-- **C und C++:** Liegt über der Datei eine `CMakeLists.txt`, baut Gimbal das Projekt im Debug-Modus in den Ordner `build-gimbal-debug` und startet das Programm, zu dem die Datei gehört. Mit einem `Makefile` ruft es `make` mit Debug-Schaltern auf und startet das Programm, das dabei neu entsteht. Sonst übersetzt es die eine Datei mit clang oder gcc.
+- **C und C++:** Liegt über der Datei eine `CMakeLists.txt`, baut Gimbal das Projekt im Debug-Modus in den Ordner `build-gimbal-debug`, mit demselben Compiler wie bei einzelnen Dateien (unter Windows mit Ninja oder MinGW-Make, auch wenn Visual Studio installiert ist, denn dessen Debug-Informationen liest lldb nicht zuverlässig), und startet das Programm, zu dem die Datei gehört. Mit einem `Makefile` ruft es `make` mit Debug-Schaltern auf und startet das Programm, das dabei neu entsteht. Sonst übersetzt es die eine Datei mit clang oder gcc.
 - **Rust:** In einem Projekt mit `Cargo.toml` baut `cargo build` das Programm, sonst übersetzt `rustc` die Datei allein.
 - **C#:** Gebaut wird das nächste `.csproj` über der Datei. Ohne Projekt baut .NET 10 die Datei allein.
 

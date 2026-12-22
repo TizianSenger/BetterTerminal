@@ -130,4 +130,15 @@ class RestoreTabsTest {
             return files.toList();
         }
     }
+    /** Nichts wiederherzustellen und ohne Startseite: ein Terminal; ein unsinniger Startordner wird gemeldet. */
+    @Test
+    void startsWithATerminalAndReportsABadStartFolder() throws Exception {
+        Path dir = temp.toRealPath();
+        write(dir.resolve("profil/tabs.json"), "{\"tabs\":[{\"path\":\"a\\u0000b\",\"shell\":\"\"}],\"active\":0}");
+        TestApp app = TestApp.start(dir, "{\"version\":5,\"lsp\":{\"enabled\":false},\"terminal\":{\"startDirectory\":\"x\\u0000y\"},"
+                + "\"window\":{\"openHomeOnStart\":false,\"restoreTabs\":true}}");
+        Fx.await("Terminal", 10, () -> app.active() instanceof TerminalTab);
+        Fx.await("gemeldet", 10, () -> TestApp.text(app.window.lookup(".toast-layer")).contains("The start folder in the settings is invalid"));
+        app.close();
+    }
 }

@@ -56,6 +56,8 @@ public final class Debugger {
     /** Quellpfade, deren Datei schon gesucht wurde. */
     private final Map<String, Optional<Path>> files = new HashMap<>();
     private TerminalTab terminal;
+    /** Was das Terminal nach dem Debuggen beendet, etwa "exit"; leer = Strg+C genuegt. */
+    private String quit = "";
     private final ChangeListener<Boolean> terminalListener = (o, a, busy) -> {
         if (busy) return;
         if (state.get() == State.STARTING && session == null && connecting) {
@@ -302,6 +304,7 @@ public final class Debugger {
         if (state.get() != State.STARTING) return;
         Events events = new Events();
         var points = app.breakpoints.snapshot();
+        quit = launch.quit();
         connecting = true;
         forgetTerminal();
         terminal = app.workspace().runInTerminal(launch.directory(), launch::command);
@@ -407,6 +410,8 @@ public final class Debugger {
                 session = null;
                 // Haengt ein Adapter nur am Programm, laeuft es nach dem Trennen weiter; dann wie mit Strg+C beenden
                 if (adapter && terminal != null && terminal.isRunningCommand()) terminal.view().session().send("\u0003");
+                // Die PowerShell Editor Services sind selbst die Konsole im Terminal; nach dem Skript beenden sie sich nicht von selbst
+                if (adapter && terminal != null && terminal.view().session() != null && !quit.isEmpty()) terminal.view().session().send(quit + "\r");
                 forgetTerminal();
                 location.set(null);
                 stop.set(null);
