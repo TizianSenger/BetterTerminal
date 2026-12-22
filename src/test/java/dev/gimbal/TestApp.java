@@ -107,6 +107,52 @@ final class TestApp {
         code().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, ctrl, false, false));
     }
 
+    /**
+     * Fuehrt etwas aus, das einen Dialog oeffnen kann, und beantwortet ihn wie ein Mensch: Text ins erste Feld, dann
+     * bestaetigen (OK, Ja, Loeschen) oder abbrechen. Menues und andere Popups gehen zu.
+     *
+     * @param text null = nichts eintippen
+     */
+    void answering(Runnable action, String text, boolean agree) throws Exception {
+        java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
+        javafx.application.Platform.runLater(() -> {
+            try {
+                action.run();
+                done.complete(null);
+            } catch (Throwable t) {
+                done.completeExceptionally(t);
+            }
+        });
+        long end = System.nanoTime() + 20_000_000_000L;
+        while (!done.isDone()) {
+            if (System.nanoTime() > end) throw new AssertionError("Dialog nicht beantwortet");
+            Thread.sleep(40);
+            Fx.run(() -> {
+                for (Window w : List.copyOf(Window.getWindows())) {
+                    if (w == stage || !w.isShowing()) continue;
+                    if (w instanceof javafx.stage.PopupWindow p) {
+                        p.hide();
+                    } else if (w instanceof Stage s && s.getScene() != null && s.getScene().getRoot() instanceof javafx.scene.control.DialogPane pane) {
+                        if (text != null && pane.lookup(".text-field") instanceof javafx.scene.control.TextField field) field.setText(text);
+                        List<javafx.scene.control.ButtonBar.ButtonData> wanted = agree
+                                ? List.of(javafx.scene.control.ButtonBar.ButtonData.OK_DONE, javafx.scene.control.ButtonBar.ButtonData.YES,
+                                        javafx.scene.control.ButtonBar.ButtonData.APPLY, javafx.scene.control.ButtonBar.ButtonData.OTHER)
+                                : List.of(javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE, javafx.scene.control.ButtonBar.ButtonData.NO);
+                        javafx.scene.control.Button chosen = null;
+                        for (var data : wanted) {
+                            for (var t : pane.getButtonTypes()) {
+                                if (chosen == null && t.getButtonData() == data && pane.lookupButton(t) instanceof javafx.scene.control.Button b) chosen = b;
+                            }
+                        }
+                        if (chosen != null) chosen.fire();
+                        if (s.isShowing()) s.close();
+                    }
+                }
+            });
+        }
+        done.get();
+    }
+
     /** Element in einem offenen Popup, z. B. die Vorschlagsliste. */
     Optional<Node> popup(String selector) {
         return Window.getWindows().stream().filter(w -> w != stage && w.isShowing() && w.getScene() != null)
