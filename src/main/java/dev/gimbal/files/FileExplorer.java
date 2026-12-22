@@ -169,7 +169,7 @@ public final class FileExplorer extends BorderPane {
                 // Im Benutzerordner oder auf dem Laufwerk saehe man die Datei tief unten ohnehin nicht
                 || PathUtil.neverAProject(root) && !root.equals(file.getParent()));
         if (outside) show(file.getParent());
-        else tree.refresh();
+        else if (getScene() != null) tree.refresh(); // ausgeblendet gibt es nichts neu zu zeichnen
         if (file != null) reveal(file);
     }
 

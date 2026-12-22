@@ -6,7 +6,7 @@ Zuletzt aktualisiert am 22.12.2026
 
 ## Stand
 
-**Alle Wünsche bis zum 22.12.2026 sind gebaut.** Letzter voller Prüfstand (22.12.2026, mittags): 758 Tests, kein Fehler, 14 übersprungen, weil hier Werkzeuge fehlen, dazu `DapSessionTest#cSharp` ausgelassen. Zeilenabdeckung zuletzt gemessen am 21.12.: 85,1 %. Noch nie gelaufen: der Offline-Test vom USB-Stick, das Linux-Paket und die Skripte für zsh und fish.
+**Alle Wünsche bis zum 22.12.2026 sind gebaut.** Letzter voller Prüfstand (22.12.2026, nachmittags): 766 Tests, kein Fehler, 14 übersprungen, weil hier Werkzeuge fehlen, dazu `DapSessionTest#cSharp` ausgelassen. Zeilenabdeckung zuletzt gemessen am 21.12.: 85,1 %. Noch nie gelaufen: der Offline-Test vom USB-Stick, das Linux-Paket und die Skripte für zsh und fish.
 
 ## Offen, als Nächstes (Stand 22.12.2026, mittags)
 
@@ -140,3 +140,20 @@ Zuletzt aktualisiert am 22.12.2026
   - Explorer hebt die Datei des aktiven Tabs hervor, klappt bis zu ihr auf und springt in ihren Ordner, wenn sie außerhalb des gezeigten Projekts liegt oder er gar kein Projekt zeigt.
   - Theme-Karten gleich breit, zwei je Reihe. Tooltips der linken Leiste nennen das Kürzel.
   - Alles hängt am Schalter **Animations**. Hover-Farben überblenden geht erst mit JavaFX 23; das und weitere Funde stehen in IDEEN.md unter „Bedienung und Oberfläche“.
+- **22.12.2026, zweite 15 Bug-Runden:** Gründlicher als die ersten, auch mit den Logs einer UI-Tour (keine Ausnahme darin). Behoben:
+
+  | Runde | Bereich | Behoben |
+  |---|---|---|
+  | 1 | Eigener neuer Code (`Motion`) | Ein Menüknopf öffnet schon beim Drücken; das Loslassen landete im Menü, und der Knopf blieb geschrumpft. Ein wiederverwendeter Dialog hätte die Mausfilter doppelt bekommen. |
+  | 2 | Einstellungen | Nichts gefunden: Unsinnige Werte werden begrenzt, kaputtes JSON fällt auf Standardwerte zurück. |
+  | 3 | Nachladen im Editor | Kein Fehler, aber ein falscher Verdacht: Mehrere Einfügungen an derselben Stelle erwartet `EditorTab.change` rückwärts, so wie `TextEdits.replacements` sie liefert. Jetzt dokumentiert und mit einem Test über den Weg des Sprachservers abgesichert. |
+  | 4 | Vervollständigung | Ein Vorschlag mit automatischem Import waren mehrere Rückgängig-Schritte; jetzt einer. |
+  | 5, 6, 7 | Git-Panel, Videoexport, Medienbetrachter | Nichts gefunden: Commit-Nachrichten in UTF-8, Amend prüft den letzten Commit, FFmpeg bekommt nur relative Namen, Vorschauen werden aufgeräumt. |
+  | 7 | Projektsuche, **Sicherheit** | `Ctrl+Shift+F` rief `git ls-files` ohne Vertrauensprüfung auf. In einem fremden Repository startete Git dabei ein Programm aus dessen Konfiguration (`core.fsmonitor`), nachgewiesen im Test. Jetzt über `GitService` mit Prüfung, sonst sucht Gimbal im Dateisystem. |
+  | 8 | WSL-Prompt, Sicherheit | Ein in `.git/config.worktree` verstecktes `core.fsmonitor` übersah die Prüfung im Skript; jetzt erkannt und beim Aufruf zusätzlich abgeschaltet. |
+  | 9 | Terminal | Eine eingefügte Zeile mit Umbruch am Ende lief sofort los, ohne Rückfrage. Wie `trimPaste` in Windows Terminal fällt das Ende jetzt weg. |
+  | 10 | Tabs wiederherstellen, unscharfe Suche, Logs der Tour | Nichts gefunden. |
+  | 11 | Projekterkennung | Gradle-Projekte bekamen einen Run-Knopf, sobald irgendwo „application“ stand, etwa im Paketnamen; der Knopf scheiterte dann. Jetzt nur mit dem Plugin. |
+  | 12 | Einzeltests per Klick | Tests in `@Nested`-Klassen liefen gar nicht, Maven meldete trotzdem Erfolg. Jetzt `Aussen$Innen#methode` (ungeprüft gegen echtes Maven, laut Surefire-Doku unterstützt). |
+  | 13, 14 | Python-, Go-, JS-Tests, Widgets | Nichts gefunden. |
+  | 15 | Eigene Korrekturen, voller Lauf | Meine Sicherheitskorrektur aus Runde 7 verletzte die Schichtregel (`search` darf `git` nicht kennen); stattdessen schaltet `-c core.fsmonitor=false` das einzige Einfallstor beim Auflisten ab, der Test von Runde 7 prüft es weiter. Kam ein Tab beim Start verspätet von einem langsamen Laufwerk, blieb vorn der Ersatz stehen; jetzt kommt der zuletzt aktive nach vorn, solange der Nutzer nichts anderes gewählt hat. `VideoEditorTest` maß die Textzeile und zog in zwei Schritten, dazwischen konnten Vorschaubilder den Balken verschieben; jetzt in einem. Ein Versuch, den Explorer beim Ausblenden ganz ruhen zu lassen, machte Abspieltests unzuverlässig, ohne dass ich den Grund fand; zurückgenommen, er zeichnet ausgeblendet nur nicht mehr neu. Danach 766 Tests, kein Fehler, 14 übersprungen. |

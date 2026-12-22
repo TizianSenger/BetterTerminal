@@ -62,11 +62,9 @@ class RestoreTabsTest {
         second.close();
 
         TestApp third = TestApp.start(dir, SETTINGS.formatted("false", "true"));
-        Fx.run(() -> {
-            GimbalTab active = third.active();
-            assertEquals("Kasse.java", active.titleProperty().get(), "ohne Startseite: der zuletzt aktive Tab");
-            assertEquals(shop, third.window.activeSpace());
-        });
+        // Unter Last antwortet auch die eigene Platte manchmal zu spaet; dann kommt der Tab nach und trotzdem nach vorn
+        Fx.await("ohne Startseite: der zuletzt aktive Tab", 10, () -> "Kasse.java".equals(third.active().titleProperty().get()));
+        Fx.run(() -> assertEquals(shop, third.window.activeSpace()));
         third.close();
 
         TestApp off = TestApp.start(dir, SETTINGS.formatted("true", "false"));

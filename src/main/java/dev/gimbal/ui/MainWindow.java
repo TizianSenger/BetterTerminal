@@ -131,6 +131,8 @@ public final class MainWindow extends StackPane implements Workspace {
     /** Sichtbare Dateien regelmaessig pruefen: Ein Bericht, den ein Befehl im eigenen Terminal erzeugt, soll auch ohne Fensterwechsel neu erscheinen. */
     private final javafx.animation.Timeline watchShown = new javafx.animation.Timeline(new javafx.animation.KeyFrame(Duration.seconds(2), e -> refreshShown()));
     private boolean rememberTabs;
+    /** Was beim Start vorn stand, solange der Nutzer nichts anderes gewaehlt hat; ein spaet geoeffneter Tab darf es ersetzen. */
+    private GimbalTab chosenAtStart;
     private int focused;
     /** Angesammelter Weg des Mausrads beim Zoomen. */
     private double wheel;
@@ -820,6 +822,7 @@ public final class MainWindow extends StackPane implements Workspace {
         } else {
             openTerminal(null, dir);
         }
+        chosenAtStart = active.get();
         rememberTabs = true;
         saveTabsSoon();
     }
@@ -836,7 +839,7 @@ public final class MainWindow extends StackPane implements Workspace {
             SavedTabs.Entry entry = saved.tabs().get(i);
             DiskCheck.Kind kind = DiskCheck.quick(checks.get(i), Math.max(0, TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime())));
             if (kind == null) {
-                restoreLater(entry, checks.get(i));
+                restoreLater(entry, checks.get(i), i == saved.active());
                 continue;
             }
             GimbalTab tab = restore(entry, kind);
@@ -886,7 +889,7 @@ public final class MainWindow extends StackPane implements Workspace {
     }
 
     /** Das Laufwerk antwortet langsam: Der Tab kommt dazu, sobald es da ist, und die Leiste unten sagt, worauf Gimbal wartet. */
-    private void restoreLater(SavedTabs.Entry e, CompletableFuture<DiskCheck.Kind> check) {
+    private void restoreLater(SavedTabs.Entry e, CompletableFuture<DiskCheck.Kind> check, boolean wasActive) {
         Path path = where(e).orElseThrow();
         Activity.Task waiting = app.activity.start("Waiting for " + DiskCheck.drive(path) + " to reopen " + Texts.name(path) + " …");
         check.thenAccept(kind -> Platform.runLater(() -> {
@@ -898,6 +901,9 @@ public final class MainWindow extends StackPane implements Workspace {
             tabs.add(tab);
             recent.addLast(tab);
             waiting.done("Reopened " + Texts.name(path));
+            // Er war zuletzt vorn, und vorn steht noch, was Gimbal beim Start ersatzweise gewaehlt hat: dann kommt er
+            // wieder nach vorn. Hat der Nutzer inzwischen selbst etwas angeklickt, bleibt es dabei.
+            if (wasActive && !app.prefs().window.openHomeOnStart && active.get() == chosenAtStart) active.set(tab);
         }));
     }
 

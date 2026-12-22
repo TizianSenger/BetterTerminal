@@ -352,26 +352,44 @@ class VideoEditorTest {
         command("text");
         click("Name tag");
         assertShows("0:00.0 to 0:03.0");
-        drag(".wave-view", 0.3, textRow(), 0.5, textRow());
+        dragText(0.3, 0.5);
         assertShows("0:00.8 to 0:03.8");
-        drag(".wave-view", 0.948, textRow(), 0.7, textRow());
+        dragText(0.948, 0.7);
         assertShows("0:00.8 to 0:02.8");
         command("undo");
         assertShows("0:00.8 to 0:03.8");
     }
 
+    /**
+     * Zieht am Balken mit dem Text. Suchen und Ziehen in einem Schritt: Kaemen dazwischen die Vorschaubilder an, laege
+     * der Balken schon tiefer, und gezogen wuerde daneben.
+     */
+    private static void dragText(double from, double to) throws Exception {
+        Fx.run(() -> {
+            double y = row();
+            Node n = find(".wave-view");
+            var b = n.localToScene(n.getLayoutBounds());
+            TestApp.mouse(n, MouseEvent.MOUSE_PRESSED, b.getMinX() + from * b.getWidth(), b.getMinY() + y * b.getHeight());
+            TestApp.mouse(n, MouseEvent.MOUSE_DRAGGED, b.getMinX() + to * b.getWidth(), b.getMinY() + y * b.getHeight());
+            TestApp.mouse(n, MouseEvent.MOUSE_RELEASED, b.getMinX() + to * b.getWidth(), b.getMinY() + y * b.getHeight());
+        });
+    }
+
     /** Wo der Balken mit dem Text liegt: unter Zeitmarken und Vorschaubildern. Die kommen spaeter und schieben ihn tiefer. */
     private static double textRow() throws Exception {
-        return Fx.get(() -> {
-            Node wave = find(".wave-view");
-            double h = wave.getLayoutBounds().getHeight();
-            for (double at = 0.02; at < 1; at += 0.02) {
-                var b = wave.localToScene(wave.getLayoutBounds());
-                TestApp.mouse(wave, MouseEvent.MOUSE_MOVED, b.getMinX() + 0.45 * b.getWidth(), b.getMinY() + at * h);
-                if (wave.getCursor() == javafx.scene.Cursor.OPEN_HAND) return at + 0.02;
-            }
-            throw new AssertionError("kein Balken in der Zeitleiste");
-        });
+        return Fx.get(VideoEditorTest::row);
+    }
+
+    /** Wie {@link #textRow}, aber schon auf dem JavaFX-Thread. */
+    private static double row() {
+        Node wave = find(".wave-view");
+        double h = wave.getLayoutBounds().getHeight();
+        for (double at = 0.02; at < 1; at += 0.02) {
+            var b = wave.localToScene(wave.getLayoutBounds());
+            TestApp.mouse(wave, MouseEvent.MOUSE_MOVED, b.getMinX() + 0.45 * b.getWidth(), b.getMinY() + at * h);
+            if (wave.getCursor() == javafx.scene.Cursor.OPEN_HAND) return at + 0.02;
+        }
+        throw new AssertionError("kein Balken in der Zeitleiste");
     }
 
     @Test
@@ -423,7 +441,8 @@ class VideoEditorTest {
         test.reset();
         Path mkv = Films.convert(master, dir.resolve("aufnahme.mkv"));
         Fx.run(() -> test.window.openFile(mkv));
-        Fx.await("spielt", 20, () -> test.active() instanceof MediaTab t && "PLAYING".equals(t.status()));
+        // Erst wandelt FFmpeg um; neben allen anderen Tests dauert das manchmal laenger als 20 s
+        Fx.await("spielt", 40, () -> test.active() instanceof MediaTab t && "PLAYING".equals(t.status()));
         edit(mkv);
         click("Rotate");
         answer(() -> test.app.commands.run("media.save"), "Overwrite");
