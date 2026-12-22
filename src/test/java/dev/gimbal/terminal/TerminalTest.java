@@ -172,7 +172,8 @@ class TerminalTest {
 
         if (p.kind() != Kind.CMD) { // cmd kann nicht fragen
             await(() -> screen(s).contains("(GIMBALGIT)"), "Git-Infos im Prompt:\n" + screen(s));
-            assertEquals(start + "|" + (p.kind() == Kind.BASH), Path.of(asked.split("\\|")[0]) + "|" + asked.split("\\|")[1]);
+            // Bash und der Standard-Prompt von fish zeigen den Branch schon selbst
+            assertEquals(start + "|" + (p.kind() == Kind.BASH || p.name().startsWith("fish")), Path.of(asked.split("\\|")[0]) + "|" + asked.split("\\|")[1]);
         }
         s.setOnCommandFinished(cd::complete);
         assertTrue(onFx(() -> s.changeDirectory(target)));

@@ -108,10 +108,12 @@ class CommandBlocksShellTest {
             run(v, "echo danach", 1);
             Fx.run(() -> assertEquals("danach", v.outputOf(blocks(v).get(0)).strip()));
             if (p.kind() == Kind.CMD) return; // kennt keine mehrzeiligen Befehle
-            String lines = p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "for i in 1 2; do\necho \"zahl\\$i;$i\"\ndone" : "foreach ($i in 1,2) {\necho ('zahl\\' + $i + ';' + $i)\n}";
+            boolean fish = p.name().startsWith("fish"); // fish hat eigene Schleifen: for ... end
+            String lines = fish ? "for i in 1 2\necho \"zahl\\$i;$i\"\nend"
+                    : p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "for i in 1 2; do\necho \"zahl\\$i;$i\"\ndone" : "foreach ($i in 1,2) {\necho ('zahl\\' + $i + ';' + $i)\n}";
             run(v, lines, 2);
             String whole = blocks(v).get(1).command();
-            assertTrue(whole.contains("zahl\\") && whole.endsWith(p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "done" : "}"), "ganzer Befehl: " + whole);
+            assertTrue(whole.contains("zahl\\") && whole.endsWith(fish ? "end" : p.kind() != Kind.POWERSHELL && p.kind() != Kind.CMD ? "done" : "}"), "ganzer Befehl: " + whole);
             run(v, whole, 3);
             Fx.run(() -> {
                 String out = v.outputOf(blocks(v).get(2));
