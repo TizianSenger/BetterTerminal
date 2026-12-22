@@ -70,4 +70,24 @@ public final class PathUtil {
         Path parent = p.getParent();
         return parent == null ? "" : Texts.name(parent);
     }
+
+    /**
+     * Benennt um oder verschiebt. Unter Windows ist {@code readme.md} dieselbe Datei wie {@code README.md}, und
+     * {@link Files#move} tut dann still gar nichts; nur die Schreibweise zu aendern geht deshalb ueber einen Zwischennamen.
+     */
+    public static void rename(Path from, Path to) throws IOException {
+        boolean onlyCase = Files.exists(to) && Files.isSameFile(from, to) && !from.getFileName().toString().equals(to.getFileName().toString());
+        if (!onlyCase) {
+            Files.move(from, to);
+            return;
+        }
+        Path between = from.resolveSibling(".gimbal-rename-" + System.nanoTime());
+        Files.move(from, between);
+        try {
+            Files.move(between, to);
+        } catch (IOException e) {
+            Files.move(between, from); // lieber der alte Name als eine Datei, die keiner findet
+            throw e;
+        }
+    }
 }

@@ -357,7 +357,7 @@ public final class FileExplorer extends BorderPane {
                 boolean moved = false;
                 try {
                     if (!closeAll(open)) return;
-                    Files.move(p, target);
+                    PathUtil.rename(p, target);
                     moved = true;
                 } finally { // auch nach einem Fehler oder Abbruch soll nichts einfach verschwunden sein
                     for (FileTab t : open) {

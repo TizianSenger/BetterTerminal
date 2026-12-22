@@ -103,7 +103,7 @@ public final class WorkspaceEdits {
             // Der Editor haengt an seinem Pfad: speichern, schliessen und unter dem neuen Namen wieder oeffnen.
             Optional<EditorTab> open = editor(from);
             if (open.isPresent() && !open.get().saveForMove()) throw new IOException(from.getFileName() + " could not be saved");
-            Files.move(from, to);
+            PathUtil.rename(from, to);
             onDisk.put(from, FileChangeType.Deleted);
             onDisk.put(to, FileChangeType.Created);
             if (open.isPresent()) {
