@@ -449,13 +449,29 @@ public final class TerminalView extends Region {
         String submitted = session.submitted();
         if (!submitted.isEmpty() && !command.strip().equals(submitted)) {
             // In einem frischen Terminal kann der Befehl schneller sein als der Prompt: Zeile nachtraeglich suchen
+            boolean found = false;
             for (long row = b.first(); row < next; row++) {
                 LogicalLine line = logicalLine(row);
                 if (line.firstRow != row || !line.text.stripTrailing().endsWith(submitted)) continue;
                 text = line.text.stripTrailing();
                 command = submitted;
                 layer.blocks().correctInput(row, linesAbove(b.first(), row));
+                found = true;
                 break;
+            }
+            // fish zeichnet eine lange Zeile beim Neuzeichnen mit Cursorbewegungen statt mit Umbruch am Rand; dann sind
+            // die Zeilen nicht als umgebrochen markiert, und erst aneinandergehaengt steht der Befehl ganz da
+            for (long row = b.first(); !found && row < next; row++) {
+                StringBuilder joined = new StringBuilder();
+                for (long r2 = row; r2 < next && r2 < row + 50; r2++) {
+                    joined.append(lineText(r2));
+                    if (!joined.toString().stripTrailing().endsWith(submitted)) continue;
+                    text = joined.toString().stripTrailing();
+                    command = submitted;
+                    layer.blocks().correctInput(row, linesAbove(b.first(), row));
+                    found = true;
+                    break;
+                }
             }
         }
         Optional<Block> done = layer.blocks().finished(next, text, whole(command.strip(), session.historyEntry()), r.exitCode(), exitKnown, r.duration());

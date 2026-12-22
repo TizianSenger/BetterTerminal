@@ -149,7 +149,9 @@ public final class PdfTab extends FileTab {
     private <T> void onFx(CompletableFuture<T> f, Consumer<T> ok, Consumer<Throwable> failed) {
         f.whenComplete((r, t) -> Platform.runLater(() -> {
             if (t == null) ok.accept(r);
-            else failed.accept(t.getCause() != null ? t.getCause() : t);
+            // Nur die Huelle von CompletableFuture abnehmen: PasswordRequired traegt selbst eine Ursache, und mit der
+            // kam statt der Frage nach dem Passwort "Can't read the PDF"
+            else failed.accept(t instanceof java.util.concurrent.CompletionException && t.getCause() != null ? t.getCause() : t);
         }));
     }
 

@@ -23,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Bloecke mit echten Shells: Stimmen Zeilen, Befehl, Ausgabe und Ergebnis, auch nach neuer Breite und cls? */
 class CommandBlocksShellTest {
     @TestFactory
-    Stream<DynamicTest> realShells(@TempDir Path dir) {
+    // Nicht aufraeumen: Eine Shell, die gerade erst endet, haelt den Ordner unter Windows noch einen Moment fest
+    Stream<DynamicTest> realShells(@TempDir(cleanup = org.junit.jupiter.api.io.CleanupMode.NEVER) Path dir) {
         Fx.start();
         ShellRegistry shells = new ShellRegistry();
         shells.detect(Path.of(System.getProperty("java.io.tmpdir"), "gimbal-shell-test"));

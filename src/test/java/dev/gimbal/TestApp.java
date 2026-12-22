@@ -113,6 +113,13 @@ final class TestApp {
      *
      * @param text null = nichts eintippen
      */
+    /** Wartet auf den naechsten Dialog, der von selbst aufgeht, etwa nach dem Laden, und beantwortet ihn. */
+    void answerNext(String text, boolean agree) throws Exception {
+        Fx.await("Dialog", 20, () -> Window.getWindows().stream().anyMatch(w -> w != stage && w.isShowing() && w instanceof Stage s
+                && s.getScene() != null && s.getScene().getRoot() instanceof javafx.scene.control.DialogPane));
+        answering(() -> { }, text, agree);
+    }
+
     void answering(Runnable action, String text, boolean agree) throws Exception {
         java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
         javafx.application.Platform.runLater(() -> {
@@ -124,7 +131,9 @@ final class TestApp {
             }
         });
         long end = System.nanoTime() + 20_000_000_000L;
-        while (!done.isDone()) {
+        boolean once = true; // ein Dialog, der schon offen ist, kommt auch dran
+        while (!done.isDone() || once) {
+            once = false;
             if (System.nanoTime() > end) throw new AssertionError("Dialog nicht beantwortet");
             Thread.sleep(40);
             Fx.run(() -> {

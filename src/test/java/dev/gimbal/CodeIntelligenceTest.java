@@ -182,6 +182,14 @@ class CodeIntelligenceTest {
         Fx.run(() -> app.app.commands.run("code.actions"));
         chooseAction("Per Befehl");
         Fx.await("vom Server geaendert", 10, () -> app.code().getText().contains("select hinweis"));
+        caret(0, 9);
+        Fx.run(() -> app.app.commands.run("code.actions"));
+        chooseAction("Direkt anwenden");
+        Fx.await("vom Befehl mit Aenderung", 10, () -> app.code().getText().contains("-- etwas zu tun"));
+        // Definition als LocationLink: "select" in Zeile 3 fuehrt zum ersten in Zeile 1
+        caret(2, 2);
+        Fx.run(() -> app.app.commands.run("code.definition"));
+        Fx.await("per LocationLink", 10, () -> app.code().getCurrentParagraph() == 0);
         Fx.run(() -> app.app.commands.run("code.imports"));
 
         // Formatieren nimmt die Leerzeichen am Zeilenende

@@ -230,7 +230,7 @@ final class EditorIntelligence {
                 use.accept(r);
                 return;
             }
-            Throwable cause = t.getCause() != null ? t.getCause() : t;
+            Throwable cause = t instanceof java.util.concurrent.CompletionException && t.getCause() != null ? t.getCause() : t;
             app.workspace().toast(String.valueOf(cause.getMessage()), Tone.ERROR);
         }));
     }

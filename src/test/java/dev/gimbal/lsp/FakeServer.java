@@ -57,6 +57,17 @@ public final class FakeServer implements LanguageServer, LanguageClientAware, Te
         return CompletableFuture.completedFuture(new InitializeResult(c, new ServerInfo("Fake", "1")));
     }
 
+    /** Nach dem Start: alles, was ein Server von sich aus schickt, einmal. */
+    @Override
+    public void initialized(InitializedParams params) {
+        client.showMessage(new MessageParams(MessageType.Error, "Probe einer Fehlermeldung"));
+        client.showMessage(new MessageParams(MessageType.Info, "nur zur Info"));
+        client.logMessage(new MessageParams(MessageType.Log, "Protokoll"));
+        client.telemetryEvent(Map.of("a", 1));
+        client.showMessageRequest(new ShowMessageRequestParams(List.of(new MessageActionItem("Ok"))));
+        client.workspaceFolders();
+    }
+
     @Override
     public CompletableFuture<Object> shutdown() {
         return CompletableFuture.completedFuture(null);
@@ -198,6 +209,11 @@ public final class FakeServer implements LanguageServer, LanguageClientAware, Te
     @Override
     public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> definition(DefinitionParams p) {
         String uri = p.getTextDocument().getUri();
+        // "select" antwortet wie neuere Server mit LocationLink
+        if ("select".equals(word(p.getTextDocument(), p.getPosition()))) {
+            Range first = occurrences(uri, "select").get(0);
+            return CompletableFuture.completedFuture(Either.forRight(List.of(new LocationLink(uri, first, first))));
+        }
         // "tabelle" steht in einer Bibliothek: ein Ort ausserhalb des Projekts, dessen Text der Server liefert
         if ("tabelle".equals(word(p.getTextDocument(), p.getPosition()))) {
             return CompletableFuture.completedFuture(Either.forLeft(List.of(new Location(LIBRARY, new Range(new Position(2, 0), new Position(2, 3))))));
@@ -234,7 +250,10 @@ public final class FakeServer implements LanguageServer, LanguageClientAware, Te
         organize.setKind(CodeActionKind.SourceOrganizeImports);
         organize.setEdit(new WorkspaceEdit(Map.of(uri, List.of())));
         Command command = new Command("Per Befehl reparieren", "fake.fix", List.of(uri));
-        return CompletableFuture.completedFuture(List.of(Either.forRight(fix), Either.forRight(organize), Either.forLeft(command)));
+        // Wie jdt.ls: ein Befehl, der die Aenderung gleich mitbringt; den fuehrt der Client selbst aus
+        WorkspaceEdit direct = new WorkspaceEdit(Map.of(uri, occurrences(uri, "nichts").stream().map(r -> new TextEdit(r, "etwas")).toList()));
+        Command apply = new Command("Direkt anwenden", "java.apply.workspaceEdit", List.of(direct));
+        return CompletableFuture.completedFuture(List.of(Either.forRight(fix), Either.forRight(organize), Either.forLeft(command), Either.forLeft(apply)));
     }
 
     @Override
