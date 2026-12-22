@@ -30,18 +30,12 @@ Aus der Usability-Analyse vom 22.12.2026; was davon schon umgesetzt ist, steht i
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
 | Hover-Farben weich überblenden | mittel | Geht in CSS erst ab JavaFX 23. Dafür kämen neue native Bibliotheken ins Paket; das ist hier noch nicht freigegeben |
-| Git-Panel blendet sich in Tabs ohne Repository aus | klein | Bei Bildern oder Dateien außerhalb eines Projekts zeigt es nur „No repository here“ und nimmt 300 Pixel weg |
-| Vertrauensfrage nennt das Projekt, nicht den Ordner | klein | Bei `src/Main.java` ohne Projektdatei fragt sie nach „src“; besser wäre der Ordner des Repositorys |
-| „VIM off“ unten nur zeigen, wenn Vim je benutzt wurde | klein | Für alle anderen ist es ein unverständliches Wort in der Leiste |
-| Leere Widgets der Startseite mit Hinweis | klein | Aufgaben und Notizen sind zu Beginn große leere Flächen |
-| Befehlspalette mit Gruppen | mittel | Überschriften wie „Git“, „Editor“, „Medien“ statt eines Präfixes im Titel |
 
 ## Debugger
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
 | Eingaben beim Debuggen von C# | mittel | `Console.ReadLine` geht nicht, weil netcoredbg stdin selbst braucht. Ginge über eine eigene Eingabezeile, die Gimbal an das Programm weiterreicht |
-| C und C++ mit CMake oder Makefile | mittel | Heute übersetzt Gimbal nur die eine Datei |
 | Kotlin, Groovy, PowerShell | mittel | Kotlin und Groovy laufen auf der JVM und können den Java-Debugger mitbenutzen, PowerShell über PowerShellEditorServices |
 
 ## Terminal
