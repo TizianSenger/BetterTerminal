@@ -20,7 +20,7 @@ Ein Terminal, das zur IDE wird: Shells, Git, Datei-Explorer und Code-Editor in e
 - **Git**: stagen, committen, verwerfen, Stash, pushen, Branches, Diffs, Rebase und Cherry-Pick, Merge-Konflikte direkt im Editor auflösen
 - **Ansehen**: Markdown, PDF, Bilder (auch SVG), Video; erzeugte Berichte laden von selbst neu
 - **Bearbeiten**: Bilder, Videos und Ton schneiden, mit Looks und Farbreglern verschönern, beschriften und in andere Formate umwandeln
-- **RAW-Fotos entwickeln**: CR2, NEF, ARW und DNG, mit Belichtung und Weißabgleich aus den Messwerten des Sensors
+- **RAW-Fotos entwickeln**: CR2, NEF, ARW, DNG, RW2, ORF und RAF (auch X-Trans), mit Belichtung und Weißabgleich aus den Messwerten des Sensors
 - **Bild-KI ohne Internet**: Motiv oder Hintergrund auswählen und mit allen Reglern ändern, Personen entfernen, freistellen, vergrößern und Verpixeltes neu zeichnen. Was sich ändert, zeigt Gimbal vorher rot. Alles läuft auf dem eigenen Rechner
 - **Startseite** mit deinen Projekten und Widgets, die du selbst anordnest
 - **Nichts passiert heimlich**: Die Leiste unten zeigt leise, was Gimbal von sich aus tut, etwa eine Datei neu laden oder einen Sprachserver neu starten

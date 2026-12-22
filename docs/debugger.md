@@ -2,7 +2,7 @@
 
 ![Angehaltenes Programm mit Aufrufen und Variablen](bilder/debugger.png)
 
-Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, was in den Variablen steht. Das geht mit Java, Python, JavaScript, TypeScript, Go, C, C++, Rust und C#.
+Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, was in den Variablen steht. Das geht mit Java, Kotlin, Groovy, Python, JavaScript, TypeScript, Go, C, C++, Rust und C#.
 
 | Sprache | Was dafür da sein muss |
 |---|---|
@@ -13,6 +13,8 @@ Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, wa
 | C, C++ | clang oder gcc und lldb-dap. Windows: beides in llvm-mingw, Mac: die Xcode Command Line Tools, Linux: die Pakete `clang` und `lldb`. Fehlt etwas, bietet Gimbal an, es zu installieren |
 | Rust | Rust (rustup) und lldb-dap wie bei C. Vec, String und Co. zeigt Gimbal mit den Darstellungen, die Rust für lldb mitbringt |
 | C# | das .NET SDK; der Debugger (netcoredbg) liegt unter Windows bei, sonst muss er im PATH stehen. Die Ausgabe des Programms steht im Terminal, Eingaben mit `Console.ReadLine` gehen beim Debuggen aber nicht |
+| Kotlin | der Kotlin-Compiler (`kotlinc` im PATH oder unter `KOTLIN_HOME`); angehalten wird mit dem Java-Debugger von Gimbal |
+| Groovy | Groovy (`groovyc` im PATH oder unter `GROOVY_HOME`); Skripte und Klassen mit `main`, ebenfalls mit dem Java-Debugger |
 
 Bei Python, JavaScript, TypeScript, Go, C, C++, Rust und C# startet Gimbal die offene Datei. Bei Java siehe [Was gestartet wird](#was-gestartet-wird).
 
@@ -49,7 +51,7 @@ Bei C und C++ hält Gimbal bei einem Absturz an, etwa einem Zugriff auf `NULL`, 
 
 **C, C++, Rust, C#:** Gimbal übersetzt zuerst, ohne Optimierung und mit Debug-Informationen. Scheitert das, steht die Meldung des Compilers in der Benachrichtigung.
 
-- **C und C++:** die eine Datei, mit clang oder gcc. Projekte mit CMake oder Makefile baut Gimbal noch nicht.
+- **C und C++:** Liegt über der Datei eine `CMakeLists.txt`, baut Gimbal das Projekt im Debug-Modus in den Ordner `build-gimbal-debug` und startet das Programm, zu dem die Datei gehört. Mit einem `Makefile` ruft es `make` mit Debug-Schaltern auf und startet das Programm, das dabei neu entsteht. Sonst übersetzt es die eine Datei mit clang oder gcc.
 - **Rust:** In einem Projekt mit `Cargo.toml` baut `cargo build` das Programm, sonst übersetzt `rustc` die Datei allein.
 - **C#:** Gebaut wird das nächste `.csproj` über der Datei. Ohne Projekt baut .NET 10 die Datei allein.
 

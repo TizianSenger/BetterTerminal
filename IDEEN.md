@@ -10,6 +10,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 - **18.12.:** Projekten vertrauen, auch für Git; einzelne Tests aus dem Editor starten; Debugger für Python, JavaScript, TypeScript und Go.
 - **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys; danach Merge-Konflikte auflösen, Blockauswahl im Vim-Modus (`Ctrl+V`), Git-Stand aller Repositorys einer Gruppe auf der Kachel, alle auf einmal pullen und ein Hinweis, wenn Git fehlt.
 - **21.12.:** Bilder, Videos und Ton bearbeiten (FFmpeg liegt bei), Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter; Looks und Farbregler, Text und Musik im Video, Klangregler, Umwandeln und Zusammenfügen; Bearbeitung wie im Studio mit Kurve, Farbrädern, Bereichen, 4K und Zwischenbildern; Filmstreifen im Bildbetrachter; Haltepunkte mit Bedingung; Bild-KI auf dem eigenen Rechner; RAW-Fotos (CR2, NEF, ARW, DNG); Konflikte im Editor, Rebase und Cherry-Pick; Git-Infos im Prompt von WSL.
+- **22.12., spät:** Klick-Test über die ganze App; RAW für RW2, ORF und RAF mit X-Trans; Kotlin und Groovy debuggen; zsh und fish in WSL geprüft; C und C++ als CMake- oder Make-Projekt; Befehlspalette mit Gruppen; Git-Panel, Vertrauensfrage, VIM-Anzeige und leere Widgets überarbeitet.
 - **22.12.:** KI-Auswahl erst rot zeigen und mit dem Pinsel nachbessern, Motiv oder Hintergrund als Bereich mit allen Reglern, Hervorhebung beim Überfahren. Bewegung in der ganzen Oberfläche, Befehlspalette mit zuletzt benutzten Befehlen, Explorer folgt der offenen Datei.
 
 ## Meine Empfehlungen
@@ -36,23 +37,28 @@ Aus der Usability-Analyse vom 22.12.2026; was davon schon umgesetzt ist, steht i
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
 | Eingaben beim Debuggen von C# | mittel | `Console.ReadLine` geht nicht, weil netcoredbg stdin selbst braucht. Ginge über eine eigene Eingabezeile, die Gimbal an das Programm weiterreicht |
-| Kotlin, Groovy, PowerShell | mittel | Kotlin und Groovy laufen auf der JVM und können den Java-Debugger mitbenutzen, PowerShell über PowerShellEditorServices |
+| PowerShell debuggen | mittel | Über PowerShellEditorServices. Kotlin und Groovy gehen seit dem 22.12. über den Java-Debugger |
 
 ## Terminal
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| zsh und fish echt ausprobieren | klein | Blöcke und Git-Infos sind eingebaut, liefen aber noch nie. Dafür in WSL `sudo apt install zsh fish`, dann prüfen `TerminalTest` und `CommandBlocksShellTest` beide mit |
 
 ## Medien
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
 | Übergänge zwischen Clips, Bild im Bild, Tempo nur für Teile | groß | Dafür bräuchte die Zeitleiste mehrere Spuren; heute hat sie eine für Bild und eine für Ton |
-| Weitere RAW-Formate (CR3, RAF mit X-Trans, RW2, ORF) | mittel je Format | CR2, NEF, ARW und DNG entwickelt Gimbal selbst, bei den anderen zeigt es das Bild der Kamera |
+| RAW: CR3 und komprimierte RAF | groß | CR2, NEF, ARW, DNG, RW2, ORF und unkomprimierte RAF (auch X-Trans) entwickelt Gimbal selbst. CR3 nutzt den Wavelet-Codec CRX von Canon, komprimierte RAF ein eigenes Verfahren von Fujifilm; bei beiden zeigt Gimbal das Bild der Kamera |
 | Entrauschen und Objektivkorrektur für RAW | mittel | Lightroom gleicht Rauschen und Verzeichnung nach Kamera und Objektiv aus |
 | Videos mit KI vergrößern | groß | Für Bilder gibt es das. Ein Full-HD-Bild braucht einige Sekunden, eine Minute Video also Stunden; dafür müsste die Recheneinheit um ein Vielfaches schneller werden |
 | Gesichter wiederherstellen (GFPGAN, CodeFormer) | mittel | Weggelassen, weil die Lizenzen kommerzielle Nutzung nicht oder nicht klar erlauben. Lohnt, sobald es ein freies Modell gibt |
+
+## Eclipse RCP
+
+| Idee | Aufwand | Was es bringt |
+|---|---|---|
+| Projekte mit `.product`, `plugin.xml` und Tycho | mittel | Erkennen, mit Maven Tycho bauen und testen, das Produkt starten und den Java-Debugger anhängen. Eclipse ist Open Source (EPL 2.0), nichts davon ist Eclipse-intern |
 
 ## Weitergeben
 
