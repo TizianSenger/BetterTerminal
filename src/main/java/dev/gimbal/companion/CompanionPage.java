@@ -157,6 +157,10 @@ public final class CompanionPage {
             }, (WritableImage image) -> {
                 view.setImage(image);
                 busy = false;
+            }, t -> {
+                // Ein misslungenes Bild darf die Vorschau nicht fuer immer anhalten
+                renderer = null;
+                busy = false;
             });
         }
     }

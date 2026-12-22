@@ -1028,6 +1028,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private void cancel() {
         commitText();
         if (modified.get() && !app.workspace().confirm("Discard changes", "Discard your changes to " + Texts.name(file) + "?", "Discard")) return;
+        stopThinking(); // sonst rechnete die KI fuer einen Editor weiter, den es nicht mehr gibt
         leave.run();
     }
 
@@ -1089,14 +1090,15 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     @Override
     public boolean confirmClose() {
-        stopThinking();
         commitText();
-        if (!modified.get()) return true;
-        return switch (Dialogs.askSave(app.workspace().scene(), Texts.name(file))) {
+        boolean close = !modified.get() || switch (Dialogs.askSave(app.workspace().scene(), Texts.name(file))) {
             case SAVE -> saveNow();
             case DISCARD -> true;
             case CANCEL -> false;
         };
+        // Erst wenn der Tab wirklich zugeht: Wer abbricht, will auch das Ergebnis der KI noch
+        if (close) stopThinking();
+        return close;
     }
 
     /** Speichert sofort, das Fenster wartet so lange: Danach ist der Tab zu, vielleicht auch Gimbal. */
