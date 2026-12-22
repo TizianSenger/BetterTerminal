@@ -700,3 +700,4 @@
 /* In der Navigation der Einstellungen zeigt ein schmaler Strich links, wo man ist */
 .settings-nav .glides > .glider { -fx-background-radius: 4; -fx-border-color: transparent transparent transparent -gimbal-accent; -fx-border-width: 0 0 0 2; -fx-border-radius: 4 0 0 4; }
 .explorer .current-file { -fx-text-fill: -gimbal-accent; }
+.palette-header { -fx-padding: 8 12 2 14; } .palette-header .palette-title { -fx-text-fill: -gimbal-muted; -fx-font-size: 11px; -fx-font-weight: bold; } .palette .list-cell.palette-header:filled:hover { -fx-background-color: transparent; }

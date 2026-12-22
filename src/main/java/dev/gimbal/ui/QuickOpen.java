@@ -50,20 +50,47 @@ final class QuickOpen {
      */
     Function<String, List<PaletteItem>> commands(boolean editingMedia) {
         List<AppCommand> usable = app.commands.all().stream().filter(c -> editingMedia || c.scope() != AppCommand.Scope.MEDIA).toList();
-        List<PaletteItem> items = usable.stream().map(c -> command(c, "")).toList();
         List<String> used = recent();
         return q -> {
-            if (!q.isBlank()) return Fuzzy.filter(q, items, PaletteItem::title, 80);
+            if (!q.isBlank()) {
+                // Gesucht wird im vollen Titel, damit "git push" trifft; die Gruppe steht dann klein daneben
+                return Fuzzy.filter(q, usable, AppCommand::title, 80).stream().map(c -> command(c, group(c))).toList();
+            }
             List<PaletteItem> out = new ArrayList<>();
-            for (String id : used) usable.stream().filter(c -> c.id().equals(id)).findFirst().ifPresent(c -> out.add(command(c, "recently used")));
-            usable.stream().filter(c -> !used.contains(c.id())).sorted(java.util.Comparator.comparing(AppCommand::title, String.CASE_INSENSITIVE_ORDER))
-                    .forEach(c -> out.add(command(c, "")));
+            List<AppCommand> recently = used.stream().flatMap(id -> usable.stream().filter(c -> c.id().equals(id))).toList();
+            if (!recently.isEmpty()) {
+                out.add(PaletteItem.header("Recently used"));
+                recently.forEach(c -> out.add(command(c, group(c))));
+            }
+            java.util.Map<String, List<AppCommand>> groups = new java.util.TreeMap<>((a, b) -> a.equals(b) ? 0 : a.equals(GENERAL) ? -1 : b.equals(GENERAL) ? 1 : a.compareToIgnoreCase(b));
+            for (AppCommand c : usable) if (!recently.contains(c)) groups.computeIfAbsent(group(c), g -> new ArrayList<>()).add(c);
+            groups.forEach((name, members) -> {
+                out.add(PaletteItem.header(name));
+                members.stream().sorted(java.util.Comparator.comparing(QuickOpen::shortTitle, String.CASE_INSENSITIVE_ORDER)).forEach(c -> out.add(command(c, "")));
+            });
             return out;
         };
     }
 
+    /** Befehle ohne Gruppe im Titel, etwa "New terminal". */
+    static final String GENERAL = "General";
+
+    /** "Git" aus "Git: push"; ohne Doppelpunkt {@link #GENERAL}. */
+    static String group(AppCommand c) {
+        int colon = c.title().indexOf(": ");
+        return colon > 0 ? c.title().substring(0, colon) : GENERAL;
+    }
+
+    /** "Push" aus "Git: push": Die Gruppe steht schon als Ueberschrift darueber. */
+    static String shortTitle(AppCommand c) {
+        int colon = c.title().indexOf(": ");
+        if (colon < 0) return c.title();
+        String rest = c.title().substring(colon + 2);
+        return rest.isEmpty() ? c.title() : Character.toUpperCase(rest.charAt(0)) + rest.substring(1);
+    }
+
     private PaletteItem command(AppCommand c, String note) {
-        return new PaletteItem(c.title(), note, c.icon(), CommandRegistry.display(app.commands.shortcutOf(c)), () -> {
+        return new PaletteItem(shortTitle(c), note, c.icon(), CommandRegistry.display(app.commands.shortcutOf(c)), () -> {
             remember(c.id());
             app.commands.run(c);
         });

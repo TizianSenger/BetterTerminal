@@ -20,6 +20,9 @@ final class CommandPalette extends StackPane {
     private final TextField input = new TextField();
     private final ListView<PaletteItem> list = new ListView<>();
     private final VBox card = new VBox(input, list);
+    /** Hoehe einer Zeile und einer Ueberschrift. */
+    private static final double ROW = 44;
+    private static final double HEADER = 28;
     private Function<String, List<PaletteItem>> provider = q -> List.of();
     private long query;
     private boolean searching;
@@ -31,7 +34,6 @@ final class CommandPalette extends StackPane {
         getStyleClass().add("palette-backdrop");
         card.getStyleClass().add("palette");
         card.setMaxSize(640, USE_PREF_SIZE);
-        list.setFixedCellSize(44);
         list.setFocusTraversable(false);
         list.setCellFactory(l -> new Cell());
         list.setPlaceholder(Ui.label("Nothing found", "muted"));
@@ -83,7 +85,7 @@ final class CommandPalette extends StackPane {
     }
 
     private void run(PaletteItem item) {
-        if (item == null) return;
+        if (item == null || item.header()) return;
         close();
         item.action().run();
     }
@@ -98,8 +100,9 @@ final class CommandPalette extends StackPane {
             if (n != query) return;
             searching = false;
             list.getItems().setAll(items);
-            list.setPrefHeight(Math.max(1, Math.min(9, items.size())) * 44 + 12);
-            if (!items.isEmpty()) list.getSelectionModel().select(0);
+            list.setPrefHeight(Math.max(44, items.stream().limit(9).mapToDouble(i -> i.header() ? HEADER : ROW).sum()) + 12);
+            list.getSelectionModel().clearSelection();
+            select(0, 1);
             if (runFirst && isVisible()) run(list.getSelectionModel().getSelectedItem());
         }, t -> {
             if (n != query) return;
@@ -109,7 +112,20 @@ final class CommandPalette extends StackPane {
     }
 
     private void select(int i) {
-        Ui.selectWrapped(list, i);
+        int now = list.getSelectionModel().getSelectedIndex();
+        select(i, i < now ? -1 : 1);
+    }
+
+    /** Waehlt den Eintrag i, oder den naechsten in Richtung step, der keine Ueberschrift ist; ueber das Ende hinaus von vorn. */
+    private void select(int i, int step) {
+        int n = list.getItems().size();
+        for (int k = 0; k < n; k++) {
+            int at = Math.floorMod(i + k * step, n);
+            if (!list.getItems().get(at).header()) {
+                Ui.selectWrapped(list, at);
+                return;
+            }
+        }
     }
 
     private final class Cell extends ListCell<PaletteItem> {
@@ -131,12 +147,16 @@ final class CommandPalette extends StackPane {
         @Override
         protected void updateItem(PaletteItem item, boolean empty) {
             super.updateItem(item, empty);
+            getStyleClass().remove("palette-header");
             if (empty || item == null) {
                 setGraphic(null);
                 return;
             }
+            setPrefHeight(item.header() ? HEADER : ROW);
+            setMouseTransparent(item.header());
+            if (item.header()) getStyleClass().add("palette-header");
             title.setText(item.title());
-            title.setGraphic(Ui.icon(item.icon()));
+            title.setGraphic(item.icon() == null ? null : Ui.icon(item.icon()));
             title.setGraphicTextGap(12);
             subtitle.setText(item.subtitle());
             shortcut.setText(item.shortcut());

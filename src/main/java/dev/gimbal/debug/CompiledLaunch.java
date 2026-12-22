@@ -53,13 +53,120 @@ final class CompiledLaunch {
                 .orElseThrow(() -> needLlvm("Debugging " + (cpp ? "C++" : "C") + " needs clang or gcc"));
         Path dap = lldbDap(compiler.getParent())
                 .orElseThrow(() -> needLlvm("Debugging " + (cpp ? "C++" : "C") + " needs lldb-dap, which comes with LLVM"));
+        Set<String> extensions = new java.util.HashSet<>(NATIVE);
+        extensions.addAll(HEADERS);
+        // Ein ganzes Projekt, wenn es eins gibt: Sonst fehlten die anderen Dateien und Bibliotheken
+        Path cmake = topmost(PathUtil.folderOf(file), "CMakeLists.txt");
+        if (cmake != null) {
+            Path program = cmakeBuild(cmake.getParent(), file);
+            return lldb(cpp ? "C++" : "C", dap, program, cmake.getParent(), Set.copyOf(extensions), List.of());
+        }
+        Path make = upward(PathUtil.folderOf(file), "Makefile");
+        if (make == null) make = upward(PathUtil.folderOf(file), "makefile");
+        if (make != null) {
+            Path program = makeBuild(make.getParent());
+            return lldb(cpp ? "C++" : "C", dap, program, make.getParent(), Set.copyOf(extensions), List.of());
+        }
         Path out = Files.createTempDirectory("gimbal-debug").resolve(stem(file) + (ShellRegistry.isWindows() ? ".exe" : ""));
         Path folder = PathUtil.folderOf(file);
         // Ohne Optimierung, sonst springen die Schritte und Variablen fehlen
         run(List.of(compiler.toString(), "-g", "-O0", "-o", out.toString(), file.toString()), folder, "The program did not compile");
-        Set<String> extensions = new java.util.HashSet<>(NATIVE);
-        extensions.addAll(HEADERS);
         return lldb(cpp ? "C++" : "C", dap, out, folder, Set.copyOf(extensions), List.of());
+    }
+
+    /** Eigener Ordner fuer den Debug-Build, damit ein Release-Build daneben unberuehrt bleibt. */
+    static final String CMAKE_BUILD = "build-gimbal-debug";
+
+    /**
+     * Baut ein CMake-Projekt mit Debug-Informationen. Welches Programm zur Datei gehoert, sagt die File-API von CMake: das
+     * Ziel, unter dessen Quellen sie steht; sonst das einzige Programm des Projekts.
+     */
+    static Path cmakeBuild(Path project, Path file) throws IOException {
+        Path tool = ShellRegistry.findOnPath(exe("cmake")).orElseThrow(() -> new DapLaunch.Missing(
+                "This is a CMake project, and building it needs CMake. Install it from cmake.org or with your package manager.", ""));
+        Path build = project.resolve(CMAKE_BUILD);
+        Files.createDirectories(build.resolve(".cmake/api/v1/query"));
+        Files.writeString(build.resolve(".cmake/api/v1/query/codemodel-v2"), "");
+        run(List.of(tool.toString(), "-S", project.toString(), "-B", build.toString(), "-DCMAKE_BUILD_TYPE=Debug"), project, "CMake could not set up the project");
+        run(List.of(tool.toString(), "--build", build.toString(), "--config", "Debug"), project, "The program did not compile");
+        return cmakeProgram(build, file).orElseThrow(() -> new IOException("The CMake project builds no program to debug for " + file.getFileName() + "."));
+    }
+
+    /** Liest die Antwort der CMake-File-API: Programme samt ihren Quellen. */
+    static Optional<Path> cmakeProgram(Path build, Path file) throws IOException {
+        Path reply = build.resolve(".cmake/api/v1/reply");
+        Path index = newestFirst(reply, "index-*.json").stream().findFirst().orElse(null);
+        if (index == null) return Optional.empty();
+        JsonNode root = Json.MAPPER.readTree(index.toFile());
+        String codemodel = null;
+        for (JsonNode o : root.path("objects")) if ("codemodel".equals(o.path("kind").asText())) codemodel = o.path("jsonFile").asText();
+        if (codemodel == null) return Optional.empty();
+        JsonNode model = Json.MAPPER.readTree(reply.resolve(codemodel).toFile());
+        Path source = Path.of(model.path("paths").path("source").asText(build.toString()));
+        List<Path> programs = new ArrayList<>();
+        Path own = null;
+        for (JsonNode t : model.path("configurations").path(0).path("targets")) {
+            JsonNode target = Json.MAPPER.readTree(reply.resolve(t.path("jsonFile").asText()).toFile());
+            if (!"EXECUTABLE".equals(target.path("type").asText()) || target.path("artifacts").isEmpty()) continue;
+            Path program = build.resolve(target.path("artifacts").path(0).path("path").asText()).normalize();
+            programs.add(program);
+            for (JsonNode s : target.path("sources")) {
+                Path p = source.resolve(s.path("path").asText()).normalize();
+                if (sameFile(p, file)) own = program;
+            }
+        }
+        if (own != null) return Optional.of(own);
+        return programs.size() == 1 ? Optional.of(programs.get(0)) : Optional.empty();
+    }
+
+    private static boolean sameFile(Path a, Path b) {
+        try {
+            return Files.exists(a) && Files.exists(b) ? Files.isSameFile(a, b) : a.equals(b);
+        } catch (IOException e) {
+            return a.equals(b);
+        }
+    }
+
+    /** Baut mit make und Debug-Schaltern; das Programm ist die ausfuehrbare Datei, die dabei neu entstanden ist. */
+    static Path makeBuild(Path project) throws IOException {
+        Path tool = List.of("make", "mingw32-make", "gmake").stream().map(CompiledLaunch::exe).map(ShellRegistry::findOnPath)
+                .flatMap(Optional::stream).findFirst().orElseThrow(() -> new DapLaunch.Missing(
+                        "This project has a Makefile, and building it needs make. Install it with your package manager.", ""));
+        long before = System.currentTimeMillis() - 1000;
+        run(List.of(tool.toString(), "CFLAGS=-g -O0", "CXXFLAGS=-g -O0"), project, "The program did not compile");
+        return newProgram(project, before).orElseThrow(() -> new IOException(
+                "make finished, but no new program appeared in " + project + ". Debugging needs a program the Makefile builds."));
+    }
+
+    /** Die zuletzt geaenderte ausfuehrbare Datei im Ordner oder eine Ebene tiefer, juenger als since. */
+    static Optional<Path> newProgram(Path project, long since) throws IOException {
+        try (var files = Files.walk(project, 2)) {
+            return files.filter(Files::isRegularFile).filter(CompiledLaunch::isProgram).filter(p -> modified(p) >= since)
+                    .max(java.util.Comparator.comparingLong(CompiledLaunch::modified));
+        }
+    }
+
+    private static boolean isProgram(Path p) {
+        String name = p.getFileName().toString();
+        if (ShellRegistry.isWindows()) return name.endsWith(".exe");
+        return Files.isExecutable(p) && !name.contains(".");
+    }
+
+    private static long modified(Path p) {
+        try {
+            return Files.getLastModifiedTime(p).toMillis();
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    /** Die oberste Datei dieses Namens ueber folder, bei CMake die Wurzel des Projekts. */
+    static Path topmost(Path folder, String name) {
+        Path found = null;
+        for (Path p = folder; p != null && !PathUtil.neverAProject(p); p = p.getParent()) {
+            if (Files.isRegularFile(p.resolve(name))) found = p.resolve(name);
+        }
+        return found;
     }
 
     // ---------------------------------------------------------------- Rust
