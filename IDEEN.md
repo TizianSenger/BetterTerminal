@@ -46,7 +46,7 @@ Aus der Usability-Analyse vom 22.12.2026; was davon schon umgesetzt ist, steht i
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Übergänge zwischen Clips, Bild im Bild, Tempo nur für Teile | groß | Dafür bräuchte die Zeitleiste mehrere Spuren; heute hat sie eine für Bild und eine für Ton |
+| Übergänge zwischen Clips, Bild im Bild | groß | Dafür bräuchte die Zeitleiste mehrere Spuren; heute hat sie eine für Bild und eine für Ton. Tempo nur für Teile geht seit dem 22.12. |
 | RAW: CR3 und komprimierte RAF | groß | CR2, NEF, ARW, DNG, RW2, ORF und unkomprimierte RAF (auch X-Trans) entwickelt Gimbal selbst. CR3 nutzt den Wavelet-Codec CRX von Canon, komprimierte RAF ein eigenes Verfahren von Fujifilm; bei beiden zeigt Gimbal das Bild der Kamera |
 | Entrauschen und Objektivkorrektur für RAW | mittel | Lightroom gleicht Rauschen und Verzeichnung nach Kamera und Objektiv aus |
 | Videos mit KI vergrößern | groß | Für Bilder gibt es das. Ein Full-HD-Bild braucht einige Sekunden, eine Minute Video also Stunden; dafür müsste die Recheneinheit um ein Vielfaches schneller werden |

@@ -70,7 +70,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
 
     /** Schnelles Kuerzen: vorhandene Bilder kopieren statt neu zu kodieren. Schneidet nur an Schluesselbildern. */
     static boolean fast(Info info, State s, Output out) {
-        return out.format().video() && !out.exact() && out.untouched() && s.onlyTrimmed() && out.format().keepsPicture(info.codec())
+        return out.format().video() && !out.exact() && out.untouched() && s.onlyTrimmed() && s.paces().isEmpty() && out.format().keepsPicture(info.codec())
                 && (s.audio().muted() || out.format().keepsSound(info.sounds()));
     }
 
@@ -92,7 +92,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
         int card = smoother != null && smoother.device() >= 0 ? smoother.device() : enlarge ? powers.enlarge() : -1;
         Graph g = new Graph(source, card >= 0 ? Powers.use(card).toArray(String[]::new) : new String[0]);
         // "Stumm" gilt fuers Video; wer nur den Ton speichert, will ihn auch hoeren
-        g.join(s.cuts().pieces(), picture, tone && info.sound() && (!s.audio().muted() || format.soundOnly() && s.audio().music() == null), each ? "," + smoother.filter() : "");
+        g.join(s.segments(), picture, tone && info.sound() && (!s.audio().muted() || format.soundOnly() && s.audio().music() == null), each ? "," + smoother.filter() : "");
         List<String> end = new ArrayList<>();
         if (picture) {
             if (smoother != null && !each) g.picture((info.hdr() ? FROM_HDR + "," : "") + smoother.filter());
@@ -345,8 +345,8 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
 
     private static void titles(Graph g, State s, Size size) {
         for (Title t : s.titles()) {
-            double from = s.cuts().position(t.from()) / 1000.0 / s.speed();
-            double to = s.cuts().position(t.to()) / 1000.0 / s.speed();
+            double from = s.outSeconds(s.cuts().position(t.from()));
+            double to = s.outSeconds(s.cuts().position(t.to()));
             // Ist die ganze Stelle herausgeschnitten, faellt der Titel mit weg
             if (to <= from) continue;
             String when = ":enable='gte(t," + number(from) + ")*lt(t," + number(to) + ")'";
@@ -393,6 +393,14 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
 
     // ---------------------------------------------------------------- Ton
 
+    /** Ton schneller oder langsamer, ohne die Tonhoehe zu aendern; langsamer als halb geht nur in mehreren Schritten. */
+    static String tempo(double factor) {
+        StringBuilder chain = new StringBuilder();
+        double rest = factor;
+        for (; rest < 0.5; rest *= 2) chain.append("atempo=0.5,");
+        return chain.append("atempo=").append(number(rest)).toString();
+    }
+
     private static void sound(Graph g, State s) {
         Audio audio = s.audio();
         Music music = audio.music();
@@ -401,9 +409,7 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
             g.sound("aresample=" + SOUND_RATE);
             audio.effects().filters(SOUND_RATE).forEach(g::sound);
             g.sound("volume=" + number(audio.decibels()) + "dB");
-            double rest = s.speed();
-            for (; rest < 0.5; rest *= 2) g.sound("atempo=0.5"); // langsamer als halb geht nur in zwei Schritten
-            g.sound("atempo=" + number(rest));
+            g.sound(tempo(s.speed()));
         }
         if (music != null) g.music(music, seconds);
         Fade f = s.fade();
@@ -431,17 +437,19 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
         }
 
         /** Jedes Stueck einzeln ausschneiden und aneinanderhaengen. @param each noch ein Filter je Stueck Bild, mit Komma davor */
-        void join(List<Piece> pieces, boolean picture, boolean tone, String each) {
+        void join(List<VideoEdit.Segment> pieces, boolean picture, boolean tone, String each) {
             if (!picture && !tone) return;
             StringBuilder joined = new StringBuilder();
             for (int i = 0; i < pieces.size(); i++) {
                 String range = "start=" + time(pieces.get(i).from()) + ":end=" + time(pieces.get(i).to());
+                double f = pieces.get(i).factor();
+                boolean paced = Double.compare(f, 1) != 0;
                 if (picture) {
-                    text.append("[0:v:0]trim=").append(range).append(",setpts=PTS-STARTPTS").append(each).append("[v").append(i).append("];");
+                    text.append("[0:v:0]trim=").append(range).append(paced ? ",setpts=(PTS-STARTPTS)/" + number(f) : ",setpts=PTS-STARTPTS").append(each).append("[v").append(i).append("];");
                     joined.append("[v").append(i).append(']');
                 }
                 if (tone) {
-                    text.append("[0:a:0]atrim=").append(range).append(",asetpts=PTS-STARTPTS[a").append(i).append("];");
+                    text.append("[0:a:0]atrim=").append(range).append(",asetpts=PTS-STARTPTS").append(paced ? "," + tempo(f) : "").append("[a").append(i).append("];");
                     joined.append("[a").append(i).append(']');
                 }
             }

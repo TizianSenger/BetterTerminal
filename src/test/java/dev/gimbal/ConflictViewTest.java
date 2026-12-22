@@ -69,6 +69,7 @@ class ConflictViewTest {
         app.reset();
         ConflictTab tab = open(root, file);
         Fx.await("drei Konflikte", 10, () -> tab.open() == 3);
+        Fx.await("Knoepfe da", 10, () -> app.active().content().lookupAll(".button").stream().anyMatch(b -> b instanceof Button x && "Take base".equals(x.getText())));
         press("Take base", 0);
         press("Change", 0);
         press("Take both", 0);

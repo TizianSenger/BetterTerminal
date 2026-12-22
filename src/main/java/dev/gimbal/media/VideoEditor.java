@@ -85,6 +85,8 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     /** Die laufende Rechnung fuer "Preview"; null = keine. */
     private Ffmpeg.Job previewing;
     private boolean disposed;
+    /** Der Player ist schon freigegeben, etwa nach dem Speichern; danach darf ihn nichts mehr anfassen. */
+    private boolean playerGone;
 
     private final Studio studio;
     private final Button play = Ui.iconButton("fth-play", "Play or pause (Space)", () -> command("play"));
@@ -301,7 +303,16 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         speed.setAccessibleText("Speed");
         speed.setFocusTraversable(false);
         speed.setOnAction(e -> {
-            if (!showing && speed.getValue() != null) change(edit.now().faster(speed.getValue()));
+            if (showing || speed.getValue() == null) return;
+            if (!timeline.hasSelection()) {
+                change(edit.now().faster(speed.getValue()));
+                return;
+            }
+            // Mit Auswahl: nur sie, etwa als Zeitlupe; die Grenzen gelten in der Quelle und bleiben beim Schneiden, wo sie sind
+            CutList cuts = edit.now().cuts();
+            change(edit.now().paced(cuts.source(timeline.selectionFrom()), cuts.source(timeline.selectionTo()), speed.getValue()));
+            app.workspace().toast(Double.compare(speed.getValue(), 1) == 0 ? "The selection plays at normal speed again"
+                    : "The selection plays at " + speed.getConverter().toString(speed.getValue()), Tone.INFO);
         });
         volume.setPrefWidth(90);
         Ui.steps(volume, 1, 0);
@@ -337,12 +348,21 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         if (previewing != null) previewing.cancel();
         preview.close();
         track.cancel();
-        player.dispose();
+        stage.detach();
+        if (!playerGone) player.dispose();
+        playerGone = true;
     }
 
     private void moved() {
         cut.setDisable(!timeline.hasSelection());
         keep.setDisable(!timeline.hasSelection());
+        // Mit Auswahl gilt das Tempo nur fuer sie
+        State now = edit.now();
+        boolean was = showing;
+        showing = true;
+        speed.setValue(timeline.hasSelection() ? now.factorAt(now.cuts().source(timeline.selectionFrom())) : now.speed());
+        showing = was;
+        speed.getTooltip().setText(timeline.hasSelection() ? "Speed of the selection" : "Speed");
         String selection = timeline.hasSelection() ? "   ·   selected " + clock(timeline.selectionTo() - timeline.selectionFrom()) : "";
         time.setText(clock(timeline.cursor()) + " / " + clock(edit.length()) + selection);
         if (!playing) seek(edit.now().cuts().source(timeline.cursor()));
@@ -354,7 +374,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         State s = edit.now();
         long source = s.cuts().source(timeline.cursor());
         stage.setTitles(s.titles().stream().filter(t -> t.shows(source)).map(t -> new VideoStage.Shown(t, pose(s, t))).toList());
-        double at = timeline.cursor() / 1000.0 / s.speed();
+        double at = s.outSeconds(timeline.cursor());
         double in = s.fade().in() > 0 ? 1 - at / s.fade().in() : 0;
         double out = s.fade().out() > 0 ? 1 - (s.seconds() - at) / s.fade().out() : 0;
         // Im Stand soll man auch am Anfang sehen, was man tut
@@ -364,9 +384,9 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     /** Im Stand steht jeder Text fertig da, sonst koennte man ihn am Anfang nicht sehen. */
     private Title.Pose pose(State s, Title t) {
         if (!playing) return new Title.Pose(1, 0, 0);
-        double from = s.cuts().position(t.from()) / 1000.0 / s.speed();
-        double to = s.cuts().position(t.to()) / 1000.0 / s.speed();
-        return t.pose(timeline.cursor() / 1000.0 / s.speed() - from, to - from);
+        double from = s.outSeconds(s.cuts().position(t.from()));
+        double to = s.outSeconds(s.cuts().position(t.to()));
+        return t.pose(s.outSeconds(timeline.cursor()) - from, to - from);
     }
 
     private static String clock(long millis) {
@@ -392,9 +412,11 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         noMusic.setVisible(audio.music() != null);
         musicName.setText(audio.music() == null ? "No music" : Texts.name(audio.music().file()));
         showing = false;
-        player.setRate(s.speed());
-        player.setMute(audio.muted());
-        player.setVolume(Math.min(1, Math.pow(10, audio.decibels() / 20)));
+        if (!playerGone) {
+            player.setRate(s.speed() * s.factorAt(s.cuts().source(timeline.cursor())));
+            player.setMute(audio.muted());
+            player.setVolume(Math.min(1, Math.pow(10, audio.decibels() / 20)));
+        }
         stage.show(s.crop(), s.turns());
         stage.setStyle(s.style());
         style.follow();
@@ -448,7 +470,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
 
     private void seek(long source) {
         seekUntil = System.nanoTime() + SEEK_NANOS;
-        player.seek(Duration.millis(source));
+        if (!playerGone) player.seek(Duration.millis(source));
     }
 
     private long end() {
@@ -456,6 +478,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     }
 
     private void play() {
+        if (playerGone) return;
         long start = timeline.hasSelection() ? timeline.selectionFrom() : 0;
         long from = timeline.cursor() < start || timeline.cursor() >= end() ? start : timeline.cursor();
         playing = true;
@@ -469,12 +492,16 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
     private void pause() {
         playing = false;
         follow.stop();
-        player.pause();
+        if (!playerGone) player.pause();
         play.setGraphic(Ui.icon("fth-play"));
     }
 
     /** Laeuft die Vorschau in eine herausgeschnittene Stelle, springt sie zum naechsten Stueck. */
     private void following(long now) {
+        if (playerGone) {
+            follow.stop();
+            return;
+        }
         long source = Math.round(player.getCurrentTime().toMillis());
         long expected = edit.now().cuts().source(timeline.cursor());
         if (now < seekUntil && Math.abs(source - expected) > 400) return; // der Sprung ist noch unterwegs
@@ -487,6 +514,9 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
             moved();
             return;
         }
+        // Teile mit eigenem Tempo: die Vorschau laeuft dort schneller oder langsamer
+        double rate = edit.now().speed() * edit.now().factorAt(source);
+        if (Double.compare(player.getRate(), rate) != 0) player.setRate(rate);
         timeline.follow(position);
         moved();
         if (next > source) seek(next);
@@ -776,7 +806,9 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
         if (own && !disposed) {
             disposed = true;
             pause();
+            stage.detach();
             player.dispose(); // haelt sonst die Datei fest
+            playerGone = true;
         }
         Async.run(() -> {
             try {

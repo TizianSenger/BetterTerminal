@@ -46,7 +46,7 @@ final class TestApp {
                 Stage stage = new Stage();
                 gimbal.start(stage);
                 // Fehler in Ereignissen landen sonst nur im Log, und der Test merkt nichts.
-                Thread.setDefaultUncaughtExceptionHandler((t, x) -> ERRORS.add(t.getName() + ": " + x));
+                Thread.setDefaultUncaughtExceptionHandler((t, x) -> ERRORS.add(t.getName() + ": " + x + where(x)));
                 return new TestApp(stage, gimbal.window, gimbal.app);
             });
         } finally {
@@ -81,6 +81,12 @@ final class TestApp {
                 window.closeTab(t);
             }
         });
+    }
+
+    /** Die erste Stelle in Gimbal, an der es passierte; ohne sie hilft die Meldung bei der Suche wenig. */
+    private static String where(Throwable x) {
+        for (StackTraceElement e : x.getStackTrace()) if (e.getClassName().startsWith("dev.gimbal.")) return " (at " + e + ")";
+        return x.getStackTrace().length == 0 ? "" : " (at " + x.getStackTrace()[0] + ")";
     }
 
     /** Schlaegt fehl, wenn seit dem letzten Aufruf irgendwo in der App eine Ausnahme durchgerutscht ist. */

@@ -394,4 +394,45 @@ class VideoEditTest {
         String c = VideoPlan.export(e.info, s, Output.STANDARD, Path.of("mein film.mp4"), Path.of("neu.mp4")).command();
         assertEquals("ffmpeg -ss 0.000 -i \"mein film.mp4\" -t 1.000 -map 0:v:0 -map 0:a:0 -c copy -movflags +faststart -f mp4 neu.mp4", c);
     }
+    /** Tempo nur fuer Teile: Zeitlupe in der Mitte, schneller am Ende; Grenzen in der Quelle, auch ueber Schnitte hinweg. */
+    @Test
+    void pacesForParts() {
+        State s = State.of(CutList.whole(10_000)).paced(2000, 4000, 0.5).paced(8000, 10_000, 2);
+        assertEquals(List.of(new VideoEdit.Pace(2000, 4000, 0.5), new VideoEdit.Pace(8000, 10_000, 2.0)), s.paces());
+        assertEquals(0.5, s.factorAt(3000));
+        assertEquals(1, s.factorAt(5000));
+        // 2 s normal, 2 s halbe Geschwindigkeit = 4 s, 4 s normal, 2 s doppelt = 1 s
+        assertEquals(11, s.seconds(), 1e-9);
+        assertEquals(6, s.outSeconds(4000), 1e-9, "nach der Zeitlupe");
+        assertEquals(5.5, s.faster(2).seconds(), 1e-9, "das Tempo des ganzen Videos gilt dazu");
+        assertEquals(List.of(new VideoEdit.Segment(0, 2000, 1), new VideoEdit.Segment(2000, 4000, 0.5), new VideoEdit.Segment(4000, 8000, 1),
+                new VideoEdit.Segment(8000, 10_000, 2)), s.segments());
+        // Ein Schnitt mitten durch die Zeitlupe: die Grenzen bleiben in der Quelle
+        State cut = s.with(s.cuts().without(3000, 5000));
+        assertEquals(List.of(new VideoEdit.Segment(0, 2000, 1), new VideoEdit.Segment(2000, 3000, 0.5), new VideoEdit.Segment(5000, 8000, 1),
+                new VideoEdit.Segment(8000, 10_000, 2)), cut.segments());
+        // Ueberschreiben, teilen, zurueck auf normal, Nachbarn mit gleichem Tempo verschmelzen
+        State mixed = s.paced(3000, 9000, 0.25);
+        assertEquals(List.of(new VideoEdit.Pace(2000, 3000, 0.5), new VideoEdit.Pace(3000, 9000, 0.25), new VideoEdit.Pace(9000, 10_000, 2.0)), mixed.paces());
+        assertEquals(List.of(new VideoEdit.Pace(2000, 3000, 0.5), new VideoEdit.Pace(9000, 10_000, 2.0)), mixed.paced(3000, 9000, 1).paces());
+        assertEquals(List.of(new VideoEdit.Pace(2000, 6000, 0.5)), State.of(CutList.whole(10_000)).paced(2000, 4000, 0.5).paced(4000, 6000, 0.5).paces());
+        assertSame(s, s.paced(5000, 5000, 3), "leere Auswahl");
+        assertFalse(s.onlyTrimmed(), "mit Tempo geht es nicht ohne neues Kodieren");
+        // Der Filter: setpts und atempo je Stueck
+        String args = String.join(" ", VideoPlan.export(new Info(10, "h264", 320, 240, 25, List.of("aac"), true, "", false), s, Output.STANDARD,
+                Path.of("a.mp4"), Path.of("b.mp4")).arguments());
+        assertTrue(args.contains("setpts=(PTS-STARTPTS)/0.5"), args);
+        assertTrue(args.contains("asetpts=PTS-STARTPTS,atempo=0.5"), args);
+        assertTrue(args.contains("atempo=2"), args);
+        assertTrue(VideoPlan.tempo(0.25).startsWith("atempo=0.5,atempo=0.5"), VideoPlan.tempo(0.25));
+    }
+
+    /** Wirklich gerechnet: vier Sekunden Film, die mittleren zwei in halber Geschwindigkeit, ergeben sechs. */
+    @Test
+    @EnabledIf("ffmpeg")
+    void exportsSlowMotion() throws Exception {
+        VideoEdit e = new VideoEdit(Ffmpeg.probe(film));
+        e.set(e.now().paced(1000, 3000, 0.5));
+        assertEquals(6, export(e, Output.STANDARD).seconds(), 0.2);
+    }
 }

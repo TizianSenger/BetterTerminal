@@ -185,6 +185,30 @@ class VideoEditorTest {
         assertEquals("240x240, 2 s, silent", Films.describe(file));
     }
 
+    /** Mit Auswahl gilt das Tempo nur fuer sie: zwei Sekunden in Zeitlupe machen aus vier Sekunden sechs. */
+    @Test
+    void slowMotionForTheSelection() throws Exception {
+        select(0.25, 0.75);
+        assertShows("selected 0:02.0");
+        Fx.run(() -> test.active().content().lookupAll(".combo-box").stream().map(ComboBox.class::cast)
+                .filter(c -> "Speed".equals(c.getAccessibleText())).forEach(c -> {
+                    assertEquals("Speed of the selection", c.getTooltip().getText());
+                    speed(c, 0.5);
+                }));
+        Fx.await("gemeldet", 5, () -> TestApp.text(test.window.lookup(".toast-layer")).contains("The selection plays at 0.5×"));
+        select(0, 0);
+        press(KeyCode.SPACE); // die Vorschau laeuft durch die Zeitlupe
+        Thread.sleep(1500);
+        press(KeyCode.SPACE);
+        answer(() -> test.app.commands.run("media.save"), "Overwrite");
+        try {
+            Fx.await("wieder im Betrachter", 60, () -> test.active() instanceof MediaTab t && !t.editing());
+        } catch (AssertionError e) {
+            throw new AssertionError(e.getMessage() + ": " + Fx.get(() -> TestApp.text(test.window.lookup(".toast-layer")) + " | " + test.app.activity.recent()), e);
+        }
+        assertEquals("320x240, 6 s, sound", Films.describe(file));
+    }
+
     @SuppressWarnings("unchecked")
     private static void speed(ComboBox<?> box, double value) {
         ((ComboBox<Double>) box).setValue(value);

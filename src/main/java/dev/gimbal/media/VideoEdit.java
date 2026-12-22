@@ -59,57 +59,72 @@ final class VideoEdit {
     }
 
     /**
+     * Ein Stueck der Quelle mit eigenem Tempo, etwa Zeitlupe; from und to in Millisekunden der Quelle. So bleibt es an
+     * seiner Stelle im Film, auch wenn davor geschnitten wird. Das Tempo des ganzen Videos gilt zusaetzlich.
+     */
+    record Pace(long from, long to, double speed) {}
+
+    /** Ein Stueck des Schnitts mit einem Tempo: der Baustein fuer FFmpeg. from und to in der Quelle. */
+    record Segment(long from, long to, double factor) {
+        long length() {
+            return to - from;
+        }
+    }
+
+    /**
      * @param crop   Ausschnitt im ungedrehten Bild, null = alles
      * @param turns  Vierteldrehungen im Uhrzeigersinn, 0 bis 3
      * @param steady verwackelte Aufnahmen beruhigen
      */
-    record State(CutList cuts, Box crop, int turns, double speed, Style style, boolean steady, Audio audio, List<Title> titles, Fade fade, Boost boost) {
+    record State(CutList cuts, Box crop, int turns, double speed, Style style, boolean steady, Audio audio, List<Title> titles, Fade fade, Boost boost,
+                 List<Pace> paces) {
         State {
             titles = List.copyOf(titles);
+            paces = List.copyOf(paces);
         }
 
         static State of(CutList cuts) {
-            return new State(cuts, null, 0, 1, Style.NONE, false, Audio.ORIGINAL, List.of(), Fade.NONE, Boost.NONE);
+            return new State(cuts, null, 0, 1, Style.NONE, false, Audio.ORIGINAL, List.of(), Fade.NONE, Boost.NONE, List.of());
         }
 
         State with(CutList now) {
-            return new State(now, crop, turns, speed, style, steady, audio, titles, fade, boost);
+            return new State(now, crop, turns, speed, style, steady, audio, titles, fade, boost, paces);
         }
 
         State cropped(Box box) {
-            return new State(cuts, box, turns, speed, style, steady, audio, titles, fade, boost);
+            return new State(cuts, box, turns, speed, style, steady, audio, titles, fade, boost, paces);
         }
 
         State turned() {
-            return new State(cuts, crop, (turns + 1) % 4, speed, style, steady, audio, titles, fade, boost);
+            return new State(cuts, crop, (turns + 1) % 4, speed, style, steady, audio, titles, fade, boost, paces);
         }
 
         State faster(double factor) {
-            return new State(cuts, crop, turns, factor, style, steady, audio, titles, fade, boost);
+            return new State(cuts, crop, turns, factor, style, steady, audio, titles, fade, boost, paces);
         }
 
         State with(Style next) {
-            return new State(cuts, crop, turns, speed, next, steady, audio, titles, fade, boost);
+            return new State(cuts, crop, turns, speed, next, steady, audio, titles, fade, boost, paces);
         }
 
         State steady(boolean on) {
-            return new State(cuts, crop, turns, speed, style, on, audio, titles, fade, boost);
+            return new State(cuts, crop, turns, speed, style, on, audio, titles, fade, boost, paces);
         }
 
         State with(Audio next) {
-            return new State(cuts, crop, turns, speed, style, steady, next, titles, fade, boost);
+            return new State(cuts, crop, turns, speed, style, steady, next, titles, fade, boost, paces);
         }
 
         State with(List<Title> next) {
-            return new State(cuts, crop, turns, speed, style, steady, audio, next, fade, boost);
+            return new State(cuts, crop, turns, speed, style, steady, audio, next, fade, boost, paces);
         }
 
         State with(Fade next) {
-            return new State(cuts, crop, turns, speed, style, steady, audio, titles, next, boost);
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, next, boost, paces);
         }
 
         State with(Boost next) {
-            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, next);
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, next, paces);
         }
 
         /** Nur Anfang oder Ende gekuerzt: Das geht ohne neues Kodieren, in Sekunden und ohne Verlust. */
@@ -118,13 +133,82 @@ final class VideoEdit {
         }
 
         double seconds() {
-            return cuts.length() / 1000.0 / speed;
+            return outSeconds(cuts.length());
+        }
+
+        /** Ein Stueck der Quelle bekommt ein eigenes Tempo; 1 = wieder normal. Ueberlappendes wird ersetzt. */
+        State paced(long from, long to, double factor) {
+            if (to <= from) return this;
+            List<Pace> next = new ArrayList<>();
+            for (Pace p : paces) {
+                if (p.to() <= from || p.from() >= to) next.add(p);
+                else {
+                    if (p.from() < from) next.add(new Pace(p.from(), from, p.speed()));
+                    if (p.to() > to) next.add(new Pace(to, p.to(), p.speed()));
+                }
+            }
+            if (Double.compare(factor, 1) != 0) next.add(new Pace(from, to, factor));
+            next.sort(java.util.Comparator.comparingLong(Pace::from));
+            // Nebeneinander mit gleichem Tempo: eins
+            List<Pace> joined = new ArrayList<>();
+            for (Pace p : next) {
+                int last = joined.size() - 1;
+                if (last >= 0 && joined.get(last).to() == p.from() && Double.compare(joined.get(last).speed(), p.speed()) == 0) {
+                    joined.set(last, new Pace(joined.get(last).from(), p.to(), p.speed()));
+                } else {
+                    joined.add(p);
+                }
+            }
+            return new State(cuts, crop, turns, speed, style, steady, audio, titles, fade, boost, joined);
+        }
+
+        /** Tempo an dieser Stelle der Quelle, ohne das des ganzen Videos. */
+        double factorAt(long source) {
+            for (Pace p : paces) if (source >= p.from() && source < p.to()) return p.speed();
+            return 1;
+        }
+
+        /** Die Stuecke des Schnitts, an den Grenzen der Tempi geteilt. */
+        List<Segment> segments() {
+            List<Segment> out = new ArrayList<>();
+            for (CutList.Piece piece : cuts.pieces()) {
+                long at = piece.from();
+                while (at < piece.to()) {
+                    long end = piece.to();
+                    double factor = 1;
+                    for (Pace p : paces) {
+                        if (at >= p.from() && at < p.to()) {
+                            factor = p.speed();
+                            end = Math.min(end, p.to());
+                        } else if (p.from() > at) {
+                            end = Math.min(end, p.from());
+                        }
+                    }
+                    out.add(new Segment(at, end, factor));
+                    at = end;
+                }
+            }
+            return out;
+        }
+
+        /** Sekunden im fertigen Video bis zu dieser Stelle im Schnitt, mit allen Tempi. */
+        double outSeconds(long position) {
+            if (paces.isEmpty()) return position / 1000.0 / speed;
+            double seconds = 0;
+            long at = 0;
+            for (Segment s : segments()) {
+                if (at >= position) break;
+                long part = Math.min(s.length(), position - at);
+                seconds += part / 1000.0 / s.factor();
+                at += s.length();
+            }
+            return seconds / speed;
         }
 
         /** Nur dieses Stueck des Schnitts, sonst genau wie im ganzen Video; fuer eine Vorschau. */
         State window(long from, long to) {
             Music m = audio.music();
-            Audio shifted = m == null ? audio : audio.with(new Music(m.file(), m.decibels(), m.skip() + from / 1000.0 / speed));
+            Audio shifted = m == null ? audio : audio.with(new Music(m.file(), m.decibels(), m.skip() + outSeconds(from)));
             return with(cuts.only(from, to)).with(shifted).with(new Fade(from == 0 ? fade.in() : 0, to >= cuts.length() ? fade.out() : 0));
         }
 

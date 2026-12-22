@@ -73,6 +73,7 @@ final class VideoStage extends Pane implements Surface {
     private long until;
     private List<Shown> shownTitles = List.of();
     private double titlesWidth;
+    private boolean detached;
     private final AnimationTimer frames = new AnimationTimer() {
         @Override
         public void handle(long now) {
@@ -252,8 +253,17 @@ final class VideoStage extends Pane implements Surface {
     }
 
     /** Nimmt das gerade gezeigte Bild auf und legt es mit den neuen Farben darueber; hoechstens eins gleichzeitig. */
+    /** Vor dem Freigeben des Players: Ab jetzt fragt die Ansicht ihn nicht mehr nach der Zeit. Sein Status sagt das erst spaeter. */
+    void detach() {
+        detached = true;
+        frames.stop();
+    }
+
     private void frame(long now) {
-        Duration at = view.getMediaPlayer().getCurrentTime();
+        // Nach dem Speichern ist der Player schon freigegeben, die Ansicht aber noch kurz zu sehen
+        javafx.scene.media.MediaPlayer player = view.getMediaPlayer();
+        if (detached || player == null || player.getStatus() == javafx.scene.media.MediaPlayer.Status.DISPOSED) return;
+        Duration at = player.getCurrentTime();
         if (!at.equals(seen)) settle();
         seen = at;
         graded.setVisible(!comparing && !style.none() && graded.getImage() != null);
