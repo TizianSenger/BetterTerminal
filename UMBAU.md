@@ -6,20 +6,12 @@ Zuletzt aktualisiert am 22.12.2026
 
 ## Stand
 
-**Alle Wünsche bis zum 22.12.2026 sind gebaut.** Letzter voller Prüfstand (21.12.2026): 737 Tests, 14 übersprungen, weil hier Werkzeuge fehlen, dazu `DapSessionTest#cSharp` ausgelassen; Zeilenabdeckung 85,1 %. Noch nie gelaufen: der Offline-Test vom USB-Stick, das Linux-Paket und die Skripte für zsh und fish.
+**Alle Wünsche bis zum 22.12.2026 sind gebaut.** Letzter voller Prüfstand (22.12.2026, mittags): 758 Tests, kein Fehler, 14 übersprungen, weil hier Werkzeuge fehlen, dazu `DapSessionTest#cSharp` ausgelassen. Zeilenabdeckung zuletzt gemessen am 21.12.: 85,1 %. Noch nie gelaufen: der Offline-Test vom USB-Stick, das Linux-Paket und die Skripte für zsh und fish.
 
-## Offen, als Nächstes (Stand 22.12.2026, nachts)
+## Offen, als Nächstes (Stand 22.12.2026, mittags)
 
-Vom Nutzer gemeldet, noch **nicht** behoben:
-
-1. **Rückgängig und Wiederholen im Bildeditor sind unzuverlässig.** Der Test `ImageUndoTest` zeigt es und ist so lange mit `@Disabled` abgestellt. Gefunden, aber noch nicht umgebaut:
-   - `Ctrl+Z` wirkt nur, wenn der Tastaturfokus im Bild liegt. Knöpfe und Regler holen ihn sich nicht, nach einem Klick in den Explorer geht `Ctrl+Z` also ins Leere (`MainWindow.context` gibt dann keinen Bereich `MEDIA` zurück). Plan: Ein Mausklick irgendwo im Editor holt den Fokus in den Editor, außer auf Regler und Textfelder; dasselbe für Video und Ton.
-   - Der Regler **Straighten** springt bei Rückgängig und Wiederholen nicht mit. Nach einem Wiederholen steht er auf 0, und weiteres Ziehen dreht zusätzlich. Plan: sich zu jedem Schritt den Winkel merken und in `ImageEditor.changed()` den Regler und `straightened` danach setzen.
-   - `Ctrl+Shift+Z` als Wiederholen wie in Adobe fehlt, es gibt nur `Ctrl+Y`. Plan: einen zweiten Befehl in `ui/MediaCommands`.
-   - Absicherung: `History.amend` soll nur den Stand ändern, den die letzte Änderung angelegt hat, nach Rückgängig also einen neuen anlegen.
-   - Im Test scheitert zuerst „Schritt 1 ändert etwas“: Das Ziehen an **Exposure** auf der Seite Light hat im Test nichts geändert. Klären, ob das am Test liegt (falscher Regler gefunden) oder am Editor.
-2. **„Open to the side“ bei Bildern:** Das rechte Bild lässt sich nicht mehr schließen. Noch nicht angesehen.
-3. Voller Testlauf am 22.12. nachts: 729 Tests; alle zur Bildbearbeitung grün. Gescheitert sind vier, alle außerhalb davon und unter Last: `LanguageUiTest.debugsAMavenProject` (Zeitüberschreitung im Java-Debugger), `DebugSessionTest.stopsOnlyWhenTheConditionHolds` (Bedingung „a is unknown here“), `CommandBlocksShellTest` mit Git Bash (Zeitüberschreitung, bekannt wackelig). Einzeln wiederholen und klären, ob es nur die Last war.
+1. **„Open to the side“ bei Bildern, rechtes Bild lässt sich nicht schließen:** So nicht nachzustellen. Geprüft mit Kreuz, Kürzel und echten Mausklicks, rechts im Betrachter wie im Editor (`ImageSplitTest`). Gefunden und behoben wurde eine Lücke, die dazu passt: Bei vielen Tabs hatte der Tab der anderen Hälfte kein Kreuz. Tritt es weiter auf, braucht es die genauen Schritte vom Nutzer.
+2. `DebugSessionTest.stopsOnlyWhenTheConditionHolds` scheiterte am 22.12. nachts einmal unter Last mit „a is unknown here“. Seitdem in zwei vollen Läufen und einzeln grün; im Code keine Ursache gefunden. Weiter beobachten.
 
 ## Was weiter gilt
 
@@ -121,3 +113,22 @@ Vom Nutzer gemeldet, noch **nicht** behoben:
   - **WSL:** Git-Infos im Prompt, in echtem Ubuntu mit Bash geprüft. Die Skripte für zsh und fish (`terminal/ShellFolder`) sind noch nie gelaufen, weil beide hier nicht installiert sind.
   - 737 Tests, 14 übersprungen, `DapSessionTest#cSharp` ausgelassen; Zeilenabdeckung 85,1 %, Zweige 69,9 %, `raw` 95,5 %, `media` 96,1 %, `ai` 78,4 % (der eigene Prozess zählt nicht mit). Im letzten vollen Lauf scheiterten zwei Tests: einer am Fensterfokus (behoben), `CommandBlocksShellTest` mit Git Bash an einer Zeitüberschreitung unter Last, danach lief er viermal durch.
 - **22.12.2026, Auswahl wie in Photoshop und Lightroom:** Die KI tut nichts mehr auf gut Glück. **Remove the subject**, **Remove the background** und der Pinsel zeigen erst rot mit Umriss, was sich ändert (`media/Selection`); der Pinsel bessert nach, mit `Alt` nimmt er weg, `Ctrl+Z` nimmt Striche zurück, `Enter` führt aus, `Esc` verwirft. Statt der festen Knöpfe „Brighten the subject“, „Blur the background“ und „Gray background“ gibt es **Select the subject** und **Select the background**, auch als **Subject** und **Background** unter Areas: Daraus wird ein Bereich mit allen Reglern. Bereiche sind rot zu sehen, solange man sie bearbeitet (nicht beim Ziehen eines Reglers), und leuchten beim Überfahren ihrer Zeile auf; der Mülleimer steht jetzt in der Zeile. Markierungen bekommen unter der Maus einen Rahmen. Doku aufgeräumt: `KONZEPT-MEDIEN.md` ist umgesetzt und gelöscht, aus dieser Datei sind Review, Konkurrenzvergleich und Konzept des UI-Umbaus vom 17.12. herausgenommen (in der Git-Historie bleiben sie), ebenso die Bilder von vorher.
+- **22.12.2026, Rückgängig im Bildeditor:** `Ctrl+Z` wirkt nach einem Klick irgendwo in den Editor, auch wenn vorher der Explorer den Fokus hatte (`MediaUi.keepFocus`, ebenso für Video und Ton). `Ctrl+Shift+Z` wiederholt wie in Adobe-Programmen. Der Regler **Straighten** springt bei Rückgängig und Wiederholen mit. `History.amend` legt nach Rückgängig und am Anfang einen neuen Stand an, statt den alten zu überschreiben. `ImageUndoTest` ist wieder an; er war zuerst am Testbild gescheitert (reines Weiß und Blau werden mit mehr Belichtung nicht heller).
+- **22.12.2026, 15 Bug-Runden:** Jede Runde nahm sich einen Bereich vor. Danach 758 Tests, kein Fehler, 14 übersprungen. Behoben:
+
+  | Runde | Bereich | Behoben |
+  |---|---|---|
+  | 1 | Bildeditor | Nach Farbreglern, einer Markierung und dann Drehen bekamen KI und Auswahl das **ungedrehte** Bild: Rot lag daneben, und „Paint over something“ gab eine Maske mit vertauschten Seiten weiter. Die Farben stehen jetzt immer nach dem letzten Drehen oder Zuschneiden; eine vorher gezeichnete Markierung bekommt die Farbregler dafür mit ab. Ein einzelner Pinselklick setzt einen Tupfer. |
+  | 2, 3 | Video, Ton | Nichts gefunden: Titel, Vorschau-Ausschnitt, Musik und Pausen rechnen sauber. |
+  | 4 | Farbregler, Bereiche, Masken | Nichts gefunden. |
+  | 5 | RAW | Eine Fläche, deren Ende vor dem Anfang liegt, brach mit einer Java-Meldung ab; unsinnig große Angaben hätten den ganzen Speicher verlangt (`Makers.size`). |
+  | 6 | KI | Fehlende optionale Eingaben in ONNX-Modellen (etwa ohne Bias) führten an sechs Stellen zu NullPointerException; die Fehlerausgabe der KI konnte ihre eigentliche Meldung verdecken. |
+  | 7 | Texteditor | Nichts gefunden. |
+  | 8 | Terminal | Nichts gefunden. |
+  | 9 | Debugger | Nichts gefunden. |
+  | 10 | Git | Nichts gefunden. |
+  | 11 | Videotexte | Die Zeit eines Texts zeigte die Aufnahme statt des Schnitts: Nach einem Schnitt vorn passte sie nicht zur Uhr. |
+  | 12 | Querschnitt, Explorer | Nur die Groß-/Kleinschreibung zu ändern (`readme.md` → `README.md`, auch beim Umbenennen einer Java-Klasse) tat unter Windows still nichts (`PathUtil.rename`). |
+  | 13 | Startseite, Wetter, Einstellungen | Zahlen erschienen mit deutschem Komma mitten in englischer Oberfläche. |
+  | 14 | Companion, Querschnitt | Die Vorschau in den Einstellungen blieb nach einem einzigen misslungenen Bild für immer stehen. Eine laufende KI-Berechnung wurde schon vor der Rückfrage beim Schließen abgebrochen, auch wenn man dann „Cancel“ wählte. |
+  | 15 | Eigene Korrekturen, voller Lauf | Kein Fehler in den Korrekturen. `WorkbenchTest.mergeConflictsAreResolvedInTheirOwnView` prüfte den Text der Konfliktansicht, bevor sie ausgelegt war; er wartet jetzt darauf. |
