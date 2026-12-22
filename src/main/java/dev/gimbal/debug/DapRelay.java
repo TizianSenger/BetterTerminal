@@ -41,7 +41,20 @@ public final class DapRelay {
 
     private DapRelay() {}
 
+    /** Was die Befehlszeile sagt. @param program null = der Adapter startet das Programm */
+    record Call(int port, List<String> program, List<String> adapter) {}
+
     public static void main(String[] args) throws Exception {
+        Call c = parse(args);
+        if (c == null) {
+            System.err.println("Usage: DapRelay <port> [--start <hook.dll> <program> [args …] --] <adapter> [args …]");
+            System.exit(2);
+        }
+        System.exit(run(c.port(), c.program(), c.adapter(), System.out, System.err));
+    }
+
+    /** @return null bei einer unvollstaendigen Befehlszeile */
+    static Call parse(String[] args) {
         List<String> all = Arrays.asList(args);
         List<String> program = null;
         int adapter = 1;
@@ -51,11 +64,8 @@ public final class DapRelay {
             program = all.subList(2, end);
             adapter = end + 1;
         }
-        if (args.length < 2 || adapter >= all.size() || program != null && program.size() < 2) {
-            System.err.println("Usage: DapRelay <port> [--start <hook.dll> <program> [args …] --] <adapter> [args …]");
-            System.exit(2);
-        }
-        System.exit(run(Integer.parseInt(args[0]), program, all.subList(adapter, all.size()), System.out, System.err));
+        if (args.length < 2 || adapter >= all.size() || program != null && program.size() < 2 || !args[0].matches("\\d{1,5}")) return null;
+        return new Call(Integer.parseInt(args[0]), program, all.subList(adapter, all.size()));
     }
 
     /** @return Exit-Code des Adapters, 1 wenn Gimbal nicht kam */

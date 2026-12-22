@@ -139,4 +139,110 @@ class DapRelayTest {
     private static byte[] frame0(String json) {
         return json.getBytes(StandardCharsets.UTF_8);
     }
+    @Test
+    void readsItsCommandLine() {
+        assertNull(DapRelay.parse(new String[]{"4711"}));
+        assertNull(DapRelay.parse(new String[]{"port", "adapter"}));
+        assertNull(DapRelay.parse(new String[]{"4711", "--start", "hook.dll", "--", }));
+        assertNull(DapRelay.parse(new String[]{"4711", "--start", "hook.dll", "--", "adapter"}), "ohne Programm");
+        var plain = DapRelay.parse(new String[]{"4711", "netcoredbg", "--interpreter=vscode"});
+        assertEquals(4711, plain.port());
+        assertNull(plain.program());
+        assertEquals(List.of("netcoredbg", "--interpreter=vscode"), plain.adapter());
+        var started = DapRelay.parse(new String[]{"1", "--start", "hook.dll", "dotnet", "a.dll", "--", "netcoredbg"});
+        assertEquals(List.of("hook.dll", "dotnet", "a.dll"), started.program());
+        assertEquals(List.of("netcoredbg"), started.adapter());
+    }
+
+    /** Die ganze Bruecke im selben Prozess: Gimbal verbindet sich, der Adapter antwortet, das Programm wartet auf "los". */
+    @Test
+    void relaysBetweenGimbalAndTheAdapter(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        String jvm = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        List<String> adapter = List.of(jvm, "-cp", System.getProperty("java.class.path"), EchoAdapter.class.getName());
+        java.nio.file.Path seen = dir.resolve("gestartet.txt");
+        // Das "Programm": wartet wie der Startup-Hook auf die Datei aus GIMBAL_DEBUG_GO und vermerkt dann den Start
+        java.nio.file.Path program = java.nio.file.Files.writeString(dir.resolve("Warte.java"), """
+                public class Warte {
+                    public static void main(String[] a) throws Exception {
+                        java.nio.file.Path go = java.nio.file.Path.of(System.getenv("GIMBAL_DEBUG_GO"));
+                        for (int i = 0; i < 600 && !java.nio.file.Files.exists(go); i++) Thread.sleep(50);
+                        java.nio.file.Files.writeString(java.nio.file.Path.of(a[0]), "los");
+                        Thread.sleep(60_000);
+                    }
+                }
+                """);
+        int port;
+        try (java.net.ServerSocket s = new java.net.ServerSocket(0)) {
+            port = s.getLocalPort();
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        java.util.concurrent.CompletableFuture<Integer> exit = new java.util.concurrent.CompletableFuture<>();
+        int p = port;
+        Thread.ofPlatform().start(() -> {
+            try {
+                exit.complete(DapRelay.run(p, List.of(dir.resolve("hook.dll").toString(), jvm, program.toString(), seen.toString()), adapter,
+                        new PrintStream(out, true, StandardCharsets.UTF_8), System.err));
+            } catch (Exception e) {
+                exit.completeExceptionally(e);
+            }
+        });
+        java.net.Socket gimbal = null;
+        for (int i = 0; i < 100 && gimbal == null; i++) {
+            try {
+                gimbal = new java.net.Socket(java.net.InetAddress.getLoopbackAddress(), port);
+            } catch (java.io.IOException e) {
+                Thread.sleep(50);
+            }
+        }
+        assertNotNull(gimbal, "Bruecke lauscht");
+        try (java.net.Socket g = gimbal) {
+            var to = g.getOutputStream();
+            var from = g.getInputStream();
+            to.write(frame("{\"seq\":1,\"type\":\"request\",\"command\":\"launch\",\"arguments\":{\"program\":\"a.dll\"}}").getBytes(StandardCharsets.UTF_8));
+            to.flush();
+            var attach = new com.fasterxml.jackson.databind.ObjectMapper().readTree(DapRelay.read(from));
+            assertEquals("attach", attach.path("command").asText(), "aus launch wurde attach");
+            assertTrue(attach.path("body").path("processId").asLong() > 0);
+            DapRelay.read(from); // die Ausgabe des Adapters
+            assertFalse(java.nio.file.Files.exists(seen), "wartet noch");
+            to.write(frame("{\"seq\":2,\"type\":\"request\",\"command\":\"configurationDone\"}").getBytes(StandardCharsets.UTF_8));
+            to.flush();
+            DapRelay.read(from);
+            for (int i = 0; i < 200 && !java.nio.file.Files.exists(seen); i++) Thread.sleep(50);
+            assertTrue(java.nio.file.Files.exists(seen), "nach configurationDone losgelassen");
+            to.write(frame("{\"seq\":3,\"type\":\"request\",\"command\":\"disconnect\"}").getBytes(StandardCharsets.UTF_8));
+            to.flush();
+            DapRelay.read(from);
+        }
+        assertEquals(0, (int) exit.get(30, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(out.toString(StandardCharsets.UTF_8).contains("vom Adapter"), "Ausgabe im Terminal");
+
+        // Ohne --start: unveraendert durchgereicht
+        int q;
+        try (java.net.ServerSocket s = new java.net.ServerSocket(0)) {
+            q = s.getLocalPort();
+        }
+        java.util.concurrent.CompletableFuture<Integer> plain = new java.util.concurrent.CompletableFuture<>();
+        Thread.ofPlatform().start(() -> {
+            try {
+                plain.complete(DapRelay.run(q, adapter, new PrintStream(new ByteArrayOutputStream()), System.err));
+            } catch (Exception e) {
+                plain.completeExceptionally(e);
+            }
+        });
+        java.net.Socket second = null;
+        for (int i = 0; i < 100 && second == null; i++) {
+            try {
+                second = new java.net.Socket(java.net.InetAddress.getLoopbackAddress(), q);
+            } catch (java.io.IOException e) {
+                Thread.sleep(50);
+            }
+        }
+        try (java.net.Socket g = second) {
+            g.getOutputStream().write(frame("{\"seq\":1,\"type\":\"request\",\"command\":\"launch\",\"arguments\":{}}").getBytes(StandardCharsets.UTF_8));
+            g.getOutputStream().flush();
+            assertEquals("launch", new com.fasterxml.jackson.databind.ObjectMapper().readTree(DapRelay.read(g.getInputStream())).path("command").asText());
+        }
+        plain.get(30, java.util.concurrent.TimeUnit.SECONDS);
+    }
 }
