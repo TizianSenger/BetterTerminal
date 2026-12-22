@@ -12,7 +12,7 @@ Mit dem Debugger hältst du ein Programm an einer Zeile an und siehst dir an, wa
 | Go | Go und Delve. Fehlt Delve, bietet Gimbal an, es zu installieren |
 | C, C++ | clang oder gcc und lldb-dap. Windows: beides in llvm-mingw, Mac: die Xcode Command Line Tools, Linux: die Pakete `clang` und `lldb`. Fehlt etwas, bietet Gimbal an, es zu installieren |
 | Rust | Rust (rustup) und lldb-dap wie bei C. Vec, String und Co. zeigt Gimbal mit den Darstellungen, die Rust für lldb mitbringt |
-| C# | das .NET SDK; der Debugger (netcoredbg) liegt unter Windows bei, sonst muss er im PATH stehen. Die Ausgabe des Programms steht im Terminal, Eingaben mit `Console.ReadLine` gehen beim Debuggen aber nicht |
+| C# | das .NET SDK; der Debugger (netcoredbg) liegt unter Windows bei, sonst muss er im PATH stehen. Das Programm läuft im Terminal: Dort steht seine Ausgabe, und dort tippst du, was `Console.ReadLine` liest |
 | Kotlin | der Kotlin-Compiler (`kotlinc` im PATH oder unter `KOTLIN_HOME`); angehalten wird mit dem Java-Debugger von Gimbal |
 | Groovy | Groovy (`groovyc` im PATH oder unter `GROOVY_HOME`); Skripte und Klassen mit `main`, ebenfalls mit dem Java-Debugger |
 

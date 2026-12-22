@@ -50,4 +50,93 @@ class DapRelayTest {
         assertTrue(c.get(2).split(java.io.File.pathSeparator).length <= 4, "nur das Noetigste: " + c.get(2));
         assertEquals(List.of(DapRelay.class.getName(), "4711", "netcoredbg", "--interpreter=vscode"), c.subList(3, c.size()));
     }
+    @Test
+    void launchBecomesAttachToTheProgramTheRelayStarted() throws Exception {
+        String launch = "{\"seq\":2,\"type\":\"request\",\"command\":\"launch\",\"arguments\":{\"program\":\"a.dll\",\"justMyCode\":false}}";
+        var m = new com.fasterxml.jackson.databind.ObjectMapper().readTree(DapRelay.attachInstead(launch.getBytes(StandardCharsets.UTF_8), 4711));
+        assertEquals("attach", m.path("command").asText());
+        assertEquals(2, m.path("seq").asInt());
+        assertEquals(4711, m.path("arguments").path("processId").asLong());
+        assertFalse(m.path("arguments").path("justMyCode").asBoolean());
+        assertFalse(m.path("arguments").has("program"));
+        byte[] other = "{\"command\":\"threads\"}".getBytes(StandardCharsets.UTF_8);
+        assertSame(other, DapRelay.attachInstead(other, 1));
+        byte[] broken = "kein json".getBytes(StandardCharsets.UTF_8);
+        assertSame(broken, DapRelay.attachInstead(broken, 1));
+
+        // Von Gimbal zum Adapter: nur "launch" aendert sich
+        ByteArrayOutputStream toAdapter = new ByteArrayOutputStream();
+        DapRelay.forward(new ByteArrayInputStream((frame(launch) + frame("{\"command\":\"threads\"}")).getBytes(StandardCharsets.UTF_8)), toAdapter, 7);
+        String sent = toAdapter.toString(StandardCharsets.UTF_8);
+        assertTrue(sent.contains("\"command\":\"attach\"") && sent.contains("\"processId\":7") && sent.endsWith(frame("{\"command\":\"threads\"}")), sent);
+    }
+
+    @Test
+    void theProgramStartsOnceTheBreakpointsAreSet(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        assertTrue(DapRelay.configured(frame0("{\"type\":\"response\",\"command\":\"configurationDone\",\"success\":true}")));
+        assertFalse(DapRelay.configured(frame0("{\"type\":\"request\",\"command\":\"configurationDone\"}")));
+        assertFalse(DapRelay.configured(frame0("kaputt")));
+
+        // Ein Programm, das wartet, bis die Datei erscheint: so wie der Startup-Hook
+        java.nio.file.Path go = dir.resolve("los");
+        String jvm = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Process p = new ProcessBuilder(jvm, "-version").start(); // nur ein Prozess zum Beenden
+        DapRelay.Held held = new DapRelay.Held(p, go);
+        String done = "{\"type\":\"response\",\"command\":\"configurationDone\",\"success\":true}";
+        DapRelay.pump(new ByteArrayInputStream(frame(done).getBytes(StandardCharsets.UTF_8)), new ByteArrayOutputStream(), System.out, System.err, held);
+        assertTrue(java.nio.file.Files.exists(go), "losgelassen");
+        held.end();
+        assertFalse(java.nio.file.Files.exists(go));
+        assertTrue(p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS));
+    }
+
+    @Test
+    void startsTheProgramWithTheHookAndTheGoFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        // Ein Java-Programm statt .NET: Es schreibt die beiden Umgebungsvariablen in eine Datei
+        java.nio.file.Path probe = java.nio.file.Files.writeString(dir.resolve("Env.java"), """
+                public class Env {
+                    public static void main(String[] a) throws Exception {
+                        java.nio.file.Files.writeString(java.nio.file.Path.of(a[0]),
+                                System.getenv("DOTNET_STARTUP_HOOKS") + "|" + System.getenv("GIMBAL_DEBUG_GO"));
+                    }
+                }
+                """);
+        String jvm = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        java.nio.file.Path seen = dir.resolve("env.txt");
+        DapRelay.Held held = DapRelay.Held.start(dir.resolve("hook.dll"), List.of(jvm, probe.toString(), seen.toString()));
+        assertTrue(held.process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS));
+        String[] env = java.nio.file.Files.readString(seen).split("\\|");
+        assertTrue(env[0].startsWith(dir.resolve("hook.dll").toString()), env[0]);
+        assertTrue(env[1].contains("gimbal-debug-") && !java.nio.file.Files.exists(java.nio.file.Path.of(env[1])), "noch nicht losgelassen: " + env[1]);
+        held.release();
+        assertTrue(java.nio.file.Files.exists(java.nio.file.Path.of(env[1])));
+        held.end();
+    }
+
+    @Test
+    void knowsTheTargetFramework(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path bin = java.nio.file.Files.createDirectories(dir.resolve("bin/Debug/net9.0"));
+        assertEquals("net9.0", CompiledLaunch.tfmOf(bin.resolve("App.dll")), "ohne runtimeconfig: der Ordner");
+        java.nio.file.Files.writeString(bin.resolve("App.runtimeconfig.json"), "{\"runtimeOptions\":{\"tfm\":\"net10.0\"}}");
+        assertEquals("net10.0", CompiledLaunch.tfmOf(bin.resolve("App.dll")));
+        assertEquals("net8.0", CompiledLaunch.tfmOf(dir.resolve("App.dll")), "nichts bekannt");
+        List<String> c = CompiledLaunch.relay(1, List.of("hook.dll", "dotnet", "a.dll"), List.of("netcoredbg"));
+        assertEquals(List.of("1", "--start", "hook.dll", "dotnet", "a.dll", "--", "netcoredbg"), c.subList(4, c.size()));
+    }
+
+    /** Der Startup-Hook baut sich mit dem .NET, das auch das Programm baut, und nur einmal. */
+    @Test
+    void buildsTheStartupHookOnce(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        var dotnet = CompiledLaunch.dotnetSdk();
+        org.junit.jupiter.api.Assumptions.assumeTrue(dotnet.isPresent(), "dotnet mit SDK fehlt");
+        java.nio.file.Path hook = CompiledLaunch.debugHook(dotnet.get(), "net10.0", dir);
+        assertTrue(java.nio.file.Files.isRegularFile(hook));
+        long built = java.nio.file.Files.getLastModifiedTime(hook).toMillis();
+        assertEquals(hook, CompiledLaunch.debugHook(dotnet.get(), "net10.0", dir));
+        assertEquals(built, java.nio.file.Files.getLastModifiedTime(hook).toMillis(), "nicht noch einmal gebaut");
+    }
+
+    private static byte[] frame0(String json) {
+        return json.getBytes(StandardCharsets.UTF_8);
+    }
 }

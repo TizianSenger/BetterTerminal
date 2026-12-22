@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class FakeServer implements LanguageServer, LanguageClientAware, TextDocumentService, WorkspaceService {
     private final Map<String, String> texts = new ConcurrentHashMap<>();
     private LanguageClient client;
+    private static final String LIBRARY = "jdt://contents/fake.jar/fake/Tabelle.class?x=1";
 
     public static void main(String[] args) throws Exception {
         FakeServer server = new FakeServer();
@@ -141,6 +142,12 @@ public final class FakeServer implements LanguageServer, LanguageClientAware, Te
         return out;
     }
 
+    /** Wie jdt.ls: der Quelltext einer Klasse aus einer Bibliothek. */
+    @org.eclipse.lsp4j.jsonrpc.services.JsonRequest("java/classFileContents")
+    public CompletableFuture<String> classFileContents(TextDocumentIdentifier document) {
+        return CompletableFuture.completedFuture(LIBRARY.equals(document.getUri()) ? "class Tabelle {\r\n  int spalten;\r\n  int zeilen;\r\n}\r\n" : null);
+    }
+
     // ---------------------------------------------------------------- Antworten
 
     @Override
@@ -191,6 +198,10 @@ public final class FakeServer implements LanguageServer, LanguageClientAware, Te
     @Override
     public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> definition(DefinitionParams p) {
         String uri = p.getTextDocument().getUri();
+        // "tabelle" steht in einer Bibliothek: ein Ort ausserhalb des Projekts, dessen Text der Server liefert
+        if ("tabelle".equals(word(p.getTextDocument(), p.getPosition()))) {
+            return CompletableFuture.completedFuture(Either.forLeft(List.of(new Location(LIBRARY, new Range(new Position(2, 0), new Position(2, 3))))));
+        }
         List<Range> all = occurrences(uri, word(p.getTextDocument(), p.getPosition()));
         return CompletableFuture.completedFuture(Either.forLeft(all.isEmpty() ? List.of() : List.of(new Location(uri, all.get(0)))));
     }

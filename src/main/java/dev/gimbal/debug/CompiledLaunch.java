@@ -342,12 +342,16 @@ final class CompiledLaunch {
         // Ohne Projekt baut .NET 10 die eine Datei allein ("file-based app")
         Path target = project != null ? project : file;
         List<String> lines = run(List.of(dotnet.toString(), "build", target.toString(), "-c", "Debug", "-nologo", "-v", "minimal",
-                "-p:GenerateFullPaths=true"), target.getParent(), "The program did not build");
+                "-p:GenerateFullPaths=true",
+                // Eine Datei ohne Projekt baut .NET wie fuer AOT, und damit ohne Startup-Hooks; den braucht das Debuggen
+                "-p:StartupHookSupport=true"), target.getParent(), "The program did not build");
         Path dll = builtDll(lines).orElseThrow(() -> new IOException("dotnet build did not say where the program is:\n" + tail(lines)));
         int port = DapLaunch.freePort();
         // netcoredbg stuerzt unter Windows im Server-Modus ab (3.1 und 3.2); ueber stdin/stdout laeuft es, die Bruecke
-        // im Terminal haengt es an einen Port und schreibt die Ausgabe des Programms dorthin
-        List<String> terminal = relay(port, List.of(dbg.toString(), "--interpreter=vscode"));
+        // im Terminal haengt es an einen Port. Das Programm startet die Bruecke selbst, angehalten, mit dem Terminal als
+        // Konsole: So gehen Eingaben wie Console.ReadLine, obwohl stdin des Adapters fuer die Nachrichten gebraucht wird.
+        Path hook = debugHook(dotnet, tfmOf(dll), dev.gimbal.core.AppDirs.standard().root().resolve("dotnet-hook"));
+        List<String> terminal = relay(port, List.of(hook.toString(), dotnet.toString(), dll.toString()), List.of(dbg.toString(), "--interpreter=vscode"));
         Map<String, Object> launch = new LinkedHashMap<>();
         launch.put("request", "launch");
         launch.put("name", "Gimbal");
@@ -361,6 +365,11 @@ final class CompiledLaunch {
 
     /** Befehlszeile fuer {@link DapRelay}: dasselbe Java wie Gimbal, Klassenpfad nur mit dem Noetigsten, damit er kurz bleibt. */
     static List<String> relay(int port, List<String> adapter) {
+        return relay(port, List.of(), adapter);
+    }
+
+    /** @param program leer = der Adapter startet es; sonst Startup-Hook und Programm, das die Bruecke im Terminal startet */
+    static List<String> relay(int port, List<String> program, List<String> adapter) {
         Path runtime = Path.of(System.getProperty("java.home"), "bin", exe("java"));
         java.util.LinkedHashSet<String> path = new java.util.LinkedHashSet<>();
         for (Class<?> c : new Class<?>[]{DapRelay.class, com.fasterxml.jackson.databind.ObjectMapper.class,
@@ -369,6 +378,11 @@ final class CompiledLaunch {
         }
         List<String> c = new ArrayList<>(List.of(runtime.toString(), "-cp", String.join(java.io.File.pathSeparator, path),
                 DapRelay.class.getName(), String.valueOf(port)));
+        if (!program.isEmpty()) {
+            c.add("--start");
+            c.addAll(program);
+            c.add("--");
+        }
         c.addAll(adapter);
         return c;
     }
@@ -379,6 +393,59 @@ final class CompiledLaunch {
         } catch (java.net.URISyntaxException | RuntimeException e) {
             return System.getProperty("java.class.path");
         }
+    }
+
+    /** Quelltext des Startup-Hooks: haelt das Programm vor Main fest, bis die Datei aus {@link DapRelay#GO} erscheint. */
+    static final String HOOK_SOURCE = """
+            internal class StartupHook {
+                public static void Initialize() {
+                    string go = System.Environment.GetEnvironmentVariable("GIMBAL_DEBUG_GO");
+                    if (string.IsNullOrEmpty(go)) return;
+                    System.DateTime end = System.DateTime.UtcNow.AddSeconds(60);
+                    while (!System.IO.File.Exists(go) && System.DateTime.UtcNow < end) System.Threading.Thread.Sleep(10);
+                }
+            }
+            """;
+
+    /**
+     * Der Startup-Hook fuer dieses Zielframework, einmal gebaut und dann wiederverwendet. Er braucht kein Paket aus dem
+     * Netz: Das Zielframework des Programms ist schon da, sonst haette es sich nicht bauen lassen.
+     */
+    static Path debugHook(Path dotnet, String tfm, Path cache) throws IOException {
+        Path folder = cache.resolve("v1-" + tfm.replaceAll("[^A-Za-z0-9.]", "_"));
+        Path dll = folder.resolve("out").resolve("GimbalDebugHook.dll");
+        if (Files.isRegularFile(dll)) return dll;
+        Files.createDirectories(folder);
+        Files.writeString(folder.resolve("GimbalDebugHook.csproj"), """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>%s</TargetFramework>
+                    <ImplicitUsings>disable</ImplicitUsings>
+                    <Nullable>disable</Nullable>
+                    <DebugType>none</DebugType>
+                  </PropertyGroup>
+                </Project>
+                """.formatted(tfm));
+        Files.writeString(folder.resolve("StartupHook.cs"), HOOK_SOURCE);
+        run(List.of(dotnet.toString(), "build", folder.resolve("GimbalDebugHook.csproj").toString(), "-c", "Release", "-nologo", "-v", "minimal",
+                "-o", folder.resolve("out").toString()), folder, "The helper for debugging C# did not build");
+        if (!Files.isRegularFile(dll)) throw new IOException("The helper for debugging C# did not build: " + dll + " is missing");
+        return dll;
+    }
+
+    /** Zielframework aus der runtimeconfig.json neben der DLL, etwa "net10.0"; ohne sie das Framework, mit dem gebaut wurde. */
+    static String tfmOf(Path dll) {
+        String name = dll.getFileName().toString();
+        Path config = dll.resolveSibling(name.substring(0, name.length() - 4) + ".runtimeconfig.json");
+        try {
+            String tfm = Json.MAPPER.readTree(config.toFile()).path("runtimeOptions").path("tfm").asText("");
+            if (!tfm.isBlank()) return tfm;
+        } catch (IOException | RuntimeException e) {
+            // dann der Ordnername
+        }
+        Path parent = dll.getParent();
+        String folder = parent == null ? "" : parent.getFileName().toString();
+        return folder.matches("net\\d+\\.\\d+") ? folder : "net8.0";
     }
 
     /** Die Zeile "Name -> C:\...\Name.dll" aus der Ausgabe von dotnet build. */

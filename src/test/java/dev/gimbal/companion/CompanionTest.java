@@ -251,4 +251,110 @@ class CompanionTest {
     private static long windows() {
         return List.of(Window.getWindows()).stream().filter(Window::isShowing).count();
     }
+    /** Ein Mausereignis direkt an die Figur, wie es Swing selbst schickt. */
+    private static void mouse(java.awt.Component view, int id, int x, int y, int button, boolean popup, int clicks) {
+        java.awt.Point screen = view.getLocationOnScreen();
+        int mods = button == java.awt.event.MouseEvent.BUTTON1 ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : java.awt.event.InputEvent.BUTTON3_DOWN_MASK;
+        view.dispatchEvent(new java.awt.event.MouseEvent(view, id, System.currentTimeMillis(), mods, x, y,
+                screen.x + x, screen.y + y, clicks, popup, button));
+    }
+
+    private static java.awt.Component view(CompanionWindow w) throws Exception {
+        java.lang.reflect.Field f = CompanionWindow.class.getDeclaredField("window");
+        f.setAccessible(true);
+        return ((javax.swing.JWindow) f.get(w)).getContentPane();
+    }
+
+    @Test
+    void reactsToTheMouseAndShowsEveryMove() throws Exception {
+        CompanionWindow w = open();
+        try {
+            Fx.await("Bild", 10, () -> w.picture() != null);
+            java.awt.Component view = view(w);
+            int before = w.bounds().width;
+            SwingUtilities.invokeAndWait(() -> view.dispatchEvent(new java.awt.event.MouseWheelEvent(view, java.awt.event.MouseEvent.MOUSE_WHEEL,
+                    System.currentTimeMillis(), 0, 20, 20, 0, false, java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL, 1, -1)));
+            Fx.await("groesser mit dem Rad", 3, () -> w.bounds().width > before);
+
+            // Klick: Er freut sich
+            SwingUtilities.invokeAndWait(() -> {
+                mouse(view, java.awt.event.MouseEvent.MOUSE_PRESSED, 30, 30, java.awt.event.MouseEvent.BUTTON1, false, 1);
+                mouse(view, java.awt.event.MouseEvent.MOUSE_RELEASED, 30, 30, java.awt.event.MouseEvent.BUTTON1, false, 1);
+                mouse(view, java.awt.event.MouseEvent.MOUSE_CLICKED, 30, 30, java.awt.event.MouseEvent.BUTTON1, false, 1);
+            });
+            Fx.await("freut sich", 3, () -> w.shown() == State.OK);
+
+            // Schnell werfen: Er fliegt, prallt ab und bleibt irgendwann liegen
+            SwingUtilities.invokeAndWait(() -> mouse(view, java.awt.event.MouseEvent.MOUSE_PRESSED, 30, 30, java.awt.event.MouseEvent.BUTTON1, false, 1));
+            for (int i = 1; i <= 6; i++) {
+                int step = i;
+                SwingUtilities.invokeAndWait(() -> mouse(view, java.awt.event.MouseEvent.MOUSE_DRAGGED, 30 - step * 60, 30 - step * 40, java.awt.event.MouseEvent.BUTTON1, false, 0));
+                Thread.sleep(15);
+            }
+            SwingUtilities.invokeAndWait(() -> mouse(view, java.awt.event.MouseEvent.MOUSE_RELEASED, 30, 30, java.awt.event.MouseEvent.BUTTON1, false, 1));
+            Fx.await("rollt durch die Luft", 3, () -> w.shown() == State.ROLL);
+            Fx.await("gelandet", 15, () -> w.shown() != State.ROLL);
+
+            // Rechtsklick: das Menue; jede Bewegung einmal vorfuehren
+            SwingUtilities.invokeAndWait(() -> mouse(view, java.awt.event.MouseEvent.MOUSE_PRESSED, 30, 30, java.awt.event.MouseEvent.BUTTON3, true, 1));
+            Fx.await("Menue", 3, () -> w.menu() != null);
+            java.lang.reflect.Field r = CompanionMenu.class.getDeclaredField("robot");
+            r.setAccessible(true);
+            CompanionMenu.Robot robot = (CompanionMenu.Robot) r.get(w.menu());
+            java.util.Set<String> moves = new java.util.HashSet<>();
+            for (int i = 0; i < State.values().length; i++) {
+                SwingUtilities.invokeAndWait(() -> moves.add(robot.nextMove()));
+                Thread.sleep(60);
+            }
+            assertTrue(moves.containsAll(List.of("Happy", "Startled", "Build", "Sleep")), moves.toString());
+            SwingUtilities.invokeAndWait(() -> {
+                robot.setQuiet(true);
+                assertTrue(robot.quiet());
+                robot.setQuiet(false);
+                robot.changeSize(12);
+                robot.openSettings();
+                robot.hide();
+                robot.closed();
+            });
+            SwingUtilities.invokeAndWait(() -> mouse(view, java.awt.event.MouseEvent.MOUSE_RELEASED, 30, 30, java.awt.event.MouseEvent.BUTTON3, true, 1));
+
+            // Jeder Zustand von aussen, dazu Pause im Vollbild, Schlafmuetze, Sprechblase
+            for (State s : State.values()) {
+                w.setState(s);
+                Thread.sleep(40);
+            }
+            w.setState(State.IDLE);
+            w.setSleepCap(true);
+            w.push();
+            w.conflict(true);
+            Fx.await("Konflikt", 3, () -> w.shown() == State.CONFLICT);
+            w.conflict(false);
+            w.searching(true);
+            w.searching(false);
+            w.debugging(true);
+            w.debugging(false);
+            w.buildStarted();
+            w.buildProgress(0.5);
+            w.rest();
+            w.say("Hallo   aus dem Test, mit einem sehr langen Satz, der in der Sprechblase gekuerzt werden muss");
+            w.setSuspended(true);
+            w.setSuspended(false);
+            w.activity();
+            w.react(true);
+            w.react(false);
+
+            // Eine Meldung mit Klick: Klick auf die Figur fuehrt sie aus
+            AtomicInteger clicked = new AtomicInteger();
+            w.setManners(false, true);
+            w.commandFinished("lang", true, clicked::incrementAndGet);
+            Fx.await("winkt", 15, () -> w.shown() == State.WAVE);
+            SwingUtilities.invokeAndWait(() -> mouse(view, java.awt.event.MouseEvent.MOUSE_CLICKED, 30, 30, java.awt.event.MouseEvent.BUTTON1, false, 1));
+            Fx.await("geklickt", 3, () -> clicked.get() == 1);
+            w.hide();
+            Thread.sleep(200);
+            assertFalse(w.bounds().isEmpty());
+        } finally {
+            w.dispose();
+        }
+    }
 }

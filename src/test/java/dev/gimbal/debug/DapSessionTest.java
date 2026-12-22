@@ -353,6 +353,36 @@ class DapSessionTest {
         assertTrue(output().contains("fertig 41"), "Ausgabe im Terminal: " + output());
     }
 
+    /** Console.ReadLine liest, was im Terminal getippt wird, obwohl stdin von netcoredbg die Nachrichten traegt. */
+    @Test
+    void cSharpReadsWhatIsTypedInTheTerminal() throws Exception {
+        String source = """
+                using System;
+
+                class Frage {
+                    static void Main() {
+                        Console.WriteLine("Name?");
+                        string name = Console.ReadLine();
+                        int laenge = name.Length;
+                        Console.WriteLine("Hallo " + name + " " + laenge);
+                    }
+                }
+                """;
+        start("Frage.cs", source, "int laenge");
+        Thread.sleep(1500);
+        assertTrue(output().contains("Name?"), "Frage im Terminal: " + output());
+        process.getOutputStream().write("Ada\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        process.getOutputStream().flush();
+        Stop s = stop();
+        assertEquals(line(source, "int laenge"), s.frames().get(0).line());
+        assertEquals("\"Ada\"", variable(session.variables(0).get(10, TimeUnit.SECONDS), "name").value());
+        session.resume();
+        Object e = next();
+        while ("resumed".equals(e)) e = next();
+        assertEquals("ended ", e);
+        assertTrue(output().contains("Hallo Ada 3"), output());
+    }
+
     @Test
     void rust() throws Exception {
         drive("probe.rs", RUST, "41", null, "panic");

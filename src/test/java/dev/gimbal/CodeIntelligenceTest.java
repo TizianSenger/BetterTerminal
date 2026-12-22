@@ -2,13 +2,10 @@ package dev.gimbal;
 
 import dev.gimbal.lsp.ServerSpec;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.DialogPane;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseEvent;
-import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -158,6 +155,26 @@ class CodeIntelligenceTest {
         // Formatieren nimmt die Leerzeichen am Zeilenende
         Fx.run(() -> app.app.commands.run("code.format"));
         Fx.await("formatiert", 10, () -> !app.code().getText().contains("tabelle   "));
+
+        // Definition in einer Bibliothek: ein nur lesbarer Tab mit dem Text vom Server, an der richtigen Zeile
+        int at = Fx.get(() -> app.code().getParagraph(0).getText().indexOf("tabelle")) + 2;
+        caret(0, at);
+        Fx.run(() -> app.app.commands.run("code.definition"));
+        Fx.await("Quelltext der Bibliothek", 10, () -> app.window.activeTabProperty().get() != null
+                && "Tabelle.class".equals(app.window.activeTabProperty().get().titleProperty().get())
+                && app.window.activeTabProperty().get().content().lookup(".code-area") instanceof org.fxmisc.richtext.CodeArea a
+                && a.getText().contains("int zeilen"));
+        Fx.run(() -> {
+            var tab = app.window.activeTabProperty().get();
+            assertTrue(tab.key().startsWith("jdt://contents/"));
+            tab.onShown();
+            var area = (org.fxmisc.richtext.CodeArea) tab.content().lookup(".code-area");
+            assertFalse(area.isEditable());
+            assertEquals(2, area.getCurrentParagraph(), "an der Zeile der Definition");
+            assertFalse(area.getText().contains("\r"));
+            app.window.closeTab(tab);
+        });
+        Fx.run(() -> app.window.openFile(file));
 
         // Symbole und Springen zwischen Meldungen
         Fx.run(() -> app.app.commands.run("code.symbols"));
