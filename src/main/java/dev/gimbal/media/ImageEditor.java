@@ -55,6 +55,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -159,6 +160,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private Tool tool = Tool.MOVE;
     /** Der Schritt, den der Regler "Straighten" gerade aendert; null = beim naechsten Ziehen entsteht einer. */
     private Step straightened;
+    private final Map<Step, Angle> angles = new IdentityHashMap<>();
+    /** True, waehrend der Regler "Straighten" nur dem Stand folgt; das ist dann kein Ziehen. */
+    private boolean following;
     private final Image originalImage;
     private BufferedImage shown;
     private boolean rendering;
@@ -188,6 +192,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         shown = edit.original();
         originalImage = image;
         getStyleClass().addAll("viewer", "image-editor");
+        MediaUi.keepFocus(this, this::focus);
 
         style = new StylePanel(app, new StylePanel.Subject() {
             @Override
@@ -603,11 +608,15 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     private void straighten(double angle) {
         degrees.setText(String.format(java.util.Locale.ROOT, "%.1f°", angle));
+        if (following) return;
         if (straightened == null && angle == 0) return;
         Step before = straightened;
-        int w = shown.getWidth();
-        int h = shown.getHeight();
+        // Weiter gezogen wird das Bild vor dem Drehen gedreht, nicht das schon gedrehte noch einmal
+        int[] size = before == null ? new int[]{shown.getWidth(), shown.getHeight()} : angles.get(before).size();
+        int w = size[0];
+        int h = size[1];
         Step now = Step.reshape(img -> ImageOps.straighten(img, angle), a -> a.straightened(angle, w, h), a -> a.upright(angle, w, h));
+        angles.put(now, new Angle(angle, size));
         straightened = now;
         if (before == null) {
             add(now);
@@ -618,14 +627,34 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         }
     }
 
-    /** Kam etwas anderes dazu oder ging es zurueck, faengt der Regler wieder bei 0 an. */
+    /** Winkel und Bildgroesse vor dem Drehen, je Schritt des Reglers "Straighten". */
+    private record Angle(double degrees, int[] size) {}
+
+    /**
+     * Der Regler zeigt den Winkel des letzten Schritts, wenn das ein Geraderichten ist, sonst 0. So springt er bei
+     * Rueckgaengig und Wiederholen mit, und weiteres Ziehen aendert diesen Schritt statt noch einmal zu drehen.
+     */
     private void followStraighten() {
-        if (straightened != null && !edit.isLatest(straightened)) resetStraighten();
+        Step latest = edit.steps().stream().filter(angles::containsKey).filter(edit::isLatest).findFirst().orElse(null);
+        straightened = latest;
+        following = true;
+        try {
+            straighten.setValue(latest == null ? 0 : angles.get(latest).degrees());
+        } finally {
+            following = false;
+        }
     }
 
     private void resetStraighten() {
+        // Dieser Schritt ist abgeschlossen, der Regler nimmt ihn nicht wieder auf
+        if (straightened != null) angles.remove(straightened);
         straightened = null;
-        straighten.setValue(0);
+        following = true;
+        try {
+            straighten.setValue(0);
+        } finally {
+            following = false;
+        }
     }
 
     /** Die Schritte sind anders: Knoepfe nachziehen und das Bild neu berechnen. */

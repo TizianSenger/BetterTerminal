@@ -7,7 +7,6 @@ import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -16,7 +15,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Rueckgaengig und Wiederholen im Bildeditor ueber viele verschiedene Schritte, so wie man sie mit der Tastatur ausloest. */
-@Disabled("Zeigt die offenen Fehler beim Rueckgaengig, siehe UMBAU.md, Abschnitt Offen")
 class ImageUndoTest extends ImageEditing {
     /** Groesse und einige Bildpunkte: woran man einen Stand wiedererkennt. */
     private static String look() throws Exception {
@@ -79,7 +77,7 @@ class ImageUndoTest extends ImageEditing {
     void everyStepGoesBackAndForthByKeyboard() throws Exception {
         List<String> states = new ArrayList<>(List.of(look()));
         command("light");
-        drag(visible("Exposure"), 0.6);
+        drag(visible("Exposure"), -0.6); // Das Testbild ist reines Weiss und Blau: heller aendert nichts
         states.add(look());
         shape("Rotate right");
         states.add(look());
@@ -91,7 +89,7 @@ class ImageUndoTest extends ImageEditing {
         click("Gradient");
         states.add(look());
         command("light");
-        drag(visible("Contrast"), 0.5);
+        drag(visible("Contrast"), -0.5);
         states.add(look());
         for (int i = 1; i < states.size(); i++) assertNotEquals(states.get(i - 1), states.get(i), "Schritt " + i + " aendert etwas");
 

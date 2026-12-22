@@ -31,6 +31,26 @@ final class MediaUi {
 
     private MediaUi() {}
 
+    /**
+     * Ein Mausklick irgendwo im Editor holt den Tastaturfokus dorthin, damit Ctrl+Z und die anderen Kuerzel gelten,
+     * auch wenn er vorher etwa im Explorer stand. Regler, Felder und Listen behalten ihren Klick fuer sich.
+     */
+    static void keepFocus(Region editor, Runnable focus) {
+        editor.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            for (Node n = e.getTarget() instanceof Node t ? t : null; n != null && n != editor; n = n.getParent()) {
+                if (n instanceof javafx.scene.control.Slider || n instanceof javafx.scene.control.TextInputControl
+                        || n instanceof javafx.scene.control.ComboBoxBase<?> || n instanceof javafx.scene.control.Spinner<?>
+                        || n instanceof javafx.scene.control.ListView<?> || n instanceof javafx.scene.control.ScrollBar) return;
+            }
+            if (editor.getScene() != null && !inside(editor.getScene().getFocusOwner(), editor)) focus.run();
+        });
+    }
+
+    private static boolean inside(Node node, Node parent) {
+        for (Node n = node; n != null; n = n.getParent()) if (n == parent) return true;
+        return false;
+    }
+
     static ToggleButton tool(ToggleGroup group, String icon, String tooltip, Runnable selected) {
         ToggleButton b = new ToggleButton();
         b.setGraphic(Ui.icon(icon));

@@ -292,11 +292,12 @@ final class TabStrip extends HBox {
         private void setBeside(boolean on) {
             getStyleClass().remove("beside");
             if (on) getStyleClass().add("beside");
+            showClose();
         }
 
-        /** In schmalen Tabs bekommt der Titel den Platz; schliessen geht dann im aktiven Tab oder per Mittelklick. */
+        /** In schmalen Tabs bekommt der Titel den Platz; schliessen geht dann im aktiven Tab, im Tab der anderen Haelfte oder per Mittelklick. */
         private void showClose() {
-            boolean show = current || getPrefWidth() < 0 || getPrefWidth() >= 120 || tab.modifiedProperty().get();
+            boolean show = current || getStyleClass().contains("beside") || getPrefWidth() < 0 || getPrefWidth() >= 120 || tab.modifiedProperty().get();
             close.setVisible(show);
             close.setManaged(show);
         }

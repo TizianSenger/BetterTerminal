@@ -220,6 +220,7 @@ public final class VideoEditor extends BorderPane implements MediaEditor {
             }
         });
         getStyleClass().addAll("viewer", "video-editor");
+        MediaUi.keepFocus(this, this::focus);
         studio = new Studio(this);
         style.addTo(studio, MediaUi.section("Video", seconds("Fade in", fadeIn), seconds("Fade out", fadeOut), steady));
         studio.gap();

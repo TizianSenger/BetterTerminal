@@ -8,6 +8,8 @@ final class History<T> {
     private final List<T> states = new ArrayList<>();
     private int current;
     private T saved;
+    /** True, solange der jetzige Stand von der letzten Aenderung stammt und nicht von Rueckgaengig oder Wiederholen. */
+    private boolean fresh;
 
     History(T start) {
         states.add(start);
@@ -23,10 +25,18 @@ final class History<T> {
         states.subList(current + 1, states.size()).clear();
         states.add(next);
         current++;
+        fresh = true;
     }
 
-    /** Aendert den jetzigen Stand, ohne einen neuen anzulegen. */
+    /**
+     * Aendert den jetzigen Stand, ohne einen neuen anzulegen. Stammt er nicht von der letzten Aenderung, etwa gleich nach
+     * Rueckgaengig oder ganz am Anfang, entsteht doch ein neuer: Sonst ginge der Stand verloren, zu dem man zurueckwollte.
+     */
     synchronized void amend(T next) {
+        if (!fresh) {
+            push(next);
+            return;
+        }
         states.set(current, next);
     }
 
@@ -50,10 +60,12 @@ final class History<T> {
 
     synchronized void undo() {
         if (canUndo()) current--;
+        fresh = false;
     }
 
     synchronized void redo() {
         if (canRedo()) current++;
+        fresh = false;
     }
 
     /** True, wenn der Stand ein anderer ist als zuletzt gespeichert. */

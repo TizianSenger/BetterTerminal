@@ -34,6 +34,8 @@ public final class MediaCommands {
         add(app, active, "saveAs", "save as …", "fth-save", "Ctrl+Shift+S");
         add(app, active, "undo", "undo", "fth-corner-up-left", "Ctrl+Z");
         add(app, active, "redo", "redo", "fth-corner-up-right", "Ctrl+Y");
+        // Wie in Adobe-Programmen geht Wiederholen auch mit Ctrl+Shift+Z
+        add(app, active, "redoShift", "redo", "redo (as in Adobe programs)", "fth-corner-up-right", "Ctrl+Shift+Z");
         add(app, active, "adjust", "looks", "fth-image", "C");
         add(app, active, "looks", "page: looks", "fth-image", "1");
         add(app, active, "light", "page: light and curve", "fth-sun", "2");
@@ -59,8 +61,13 @@ public final class MediaCommands {
     }
 
     private static void add(AppContext app, ObservableValue<GimbalTab> active, String id, String title, String icon, String shortcut) {
+        add(app, active, id, id, title, icon, shortcut);
+    }
+
+    /** @param command was der Tab ausfuehrt; mehrere Befehle mit eigenen Kuerzeln koennen dasselbe tun */
+    private static void add(AppContext app, ObservableValue<GimbalTab> active, String id, String command, String title, String icon, String shortcut) {
         app.commands.register(new AppCommand("media." + id, "Media: " + title, icon, shortcut, Scope.MEDIA, () -> {
-            if (active.getValue() instanceof Target t && t.editing()) t.command(id);
+            if (active.getValue() instanceof Target t && t.editing()) t.command(command);
             else app.workspace().toast("This works while editing an image, a video or an audio file.", Tone.INFO);
         }));
     }

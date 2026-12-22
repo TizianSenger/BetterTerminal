@@ -129,6 +129,7 @@ public final class AudioEditor extends BorderPane implements MediaEditor {
         wave = new WaveView(new Track(edit), app.themes, this::moved);
         player = new AudioPlayer(reason -> Platform.runLater(() -> app.workspace().toast(reason, Tone.WARNING)));
         getStyleClass().addAll("viewer", "audio-editor");
+        MediaUi.keepFocus(this, this::focus);
         studio = new Studio(this);
         setCenter(wave);
         setBottom(bar());
