@@ -40,13 +40,68 @@ final class QuickOpen {
         this.git = git;
     }
 
-    Function<String, List<PaletteItem>> commands() {
-        List<PaletteItem> items = app.commands.all().stream().map(this::command).toList();
-        return q -> Fuzzy.filter(q, items, PaletteItem::title, 80);
+    /** So viele zuletzt benutzte Befehle stehen oben, wenn noch nichts getippt ist. */
+    private static final int RECENT = 6;
+    private List<String> recent;
+
+    /**
+     * Leer: erst die zuletzt benutzten Befehle, dann alle nach dem Alphabet. Befehle fuer Bilder, Videos und Ton
+     * erscheinen nur, solange so etwas bearbeitet wird; sonst taeten sie ohnehin nichts.
+     */
+    Function<String, List<PaletteItem>> commands(boolean editingMedia) {
+        List<AppCommand> usable = app.commands.all().stream().filter(c -> editingMedia || c.scope() != AppCommand.Scope.MEDIA).toList();
+        List<PaletteItem> items = usable.stream().map(c -> command(c, "")).toList();
+        List<String> used = recent();
+        return q -> {
+            if (!q.isBlank()) return Fuzzy.filter(q, items, PaletteItem::title, 80);
+            List<PaletteItem> out = new ArrayList<>();
+            for (String id : used) usable.stream().filter(c -> c.id().equals(id)).findFirst().ifPresent(c -> out.add(command(c, "recently used")));
+            usable.stream().filter(c -> !used.contains(c.id())).sorted(java.util.Comparator.comparing(AppCommand::title, String.CASE_INSENSITIVE_ORDER))
+                    .forEach(c -> out.add(command(c, "")));
+            return out;
+        };
     }
 
-    private PaletteItem command(AppCommand c) {
-        return new PaletteItem(c.title(), "", c.icon(), CommandRegistry.display(app.commands.shortcutOf(c)), () -> app.commands.run(c));
+    private PaletteItem command(AppCommand c, String note) {
+        return new PaletteItem(c.title(), note, c.icon(), CommandRegistry.display(app.commands.shortcutOf(c)), () -> {
+            remember(c.id());
+            app.commands.run(c);
+        });
+    }
+
+    /** Die zuletzt aus der Palette gestarteten Befehle, neueste zuerst; ueberstehen einen Neustart. */
+    synchronized List<String> recent() {
+        if (recent == null) {
+            recent = new ArrayList<>();
+            try {
+                Path file = recentFile();
+                if (Files.isRegularFile(file)) {
+                    for (var n : dev.gimbal.core.Json.MAPPER.readTree(file.toFile())) if (n.isTextual()) recent.add(n.asText());
+                }
+            } catch (IOException e) {
+                recent.clear(); // kaputt: dann eben ohne Verlauf
+            }
+        }
+        return List.copyOf(recent);
+    }
+
+    private synchronized void remember(String id) {
+        recent();
+        recent.remove(id);
+        recent.add(0, id);
+        while (recent.size() > RECENT) recent.remove(recent.size() - 1);
+        List<String> now = List.copyOf(recent);
+        dev.gimbal.core.Async.run(() -> {
+            try {
+                dev.gimbal.core.Json.write(recentFile(), now);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+
+    private Path recentFile() {
+        return app.dirs.root().resolve("recent-commands.json");
     }
 
     /** Verlauf nach Haeufigkeit, dazu Vervollstaendigung, sobald ein Pfad eingetippt wird. */

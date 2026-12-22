@@ -69,6 +69,8 @@ final class Dashboard extends Pane {
         for (Tile t : custom ? app.prefs().home.tiles : Grid.standard(columns)) find(t.id).ifPresent(w -> frames.add(new Frame(w, t)));
         getChildren().add(ghost);
         getChildren().addAll(frames);
+        // Die Widgets kommen kurz nacheinander, in der Reihenfolge, in der man liest
+        for (int i = 0; i < frames.size(); i++) Ui.reveal(frames.get(i), 12, 40 + i * 45.0);
     }
 
     private Optional<HomeWidget> find(String id) {

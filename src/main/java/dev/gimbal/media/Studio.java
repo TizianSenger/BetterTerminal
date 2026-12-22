@@ -45,6 +45,7 @@ final class Studio {
     Studio(BorderPane root) {
         this.root = root;
         rail.getStyleClass().add("studio-rail");
+        dev.gimbal.ui.Motion.glide(rail);
         side.getStyleClass().add("studio-side");
         side.prefWidthProperty().bind(Bindings.createDoubleBinding(() -> Math.max(NARROWEST, Math.min(WIDEST, root.getWidth() * SHARE)), root.widthProperty()));
         side.minWidthProperty().bind(side.prefWidthProperty());

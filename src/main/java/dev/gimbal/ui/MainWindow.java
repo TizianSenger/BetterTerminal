@@ -354,6 +354,7 @@ public final class MainWindow extends StackPane implements Workspace {
         searchToggle.setOnAction(e -> showLeft(Left.SEARCH, false));
         HBox box = new HBox(2, filesToggle, searchToggle);
         box.getStyleClass().addAll("segmented", "left-switch");
+        Motion.glide(box);
         HBox bar = new HBox(box);
         bar.getStyleClass().add("left-switch-bar");
         return bar;
@@ -437,11 +438,24 @@ public final class MainWindow extends StackPane implements Workspace {
         else toast("Open a file in the editor first.", Tone.INFO);
     }
 
+    /** Der Hinweis nennt auch das Kuerzel, so lernt man es nebenbei; eigene Belegungen gelten sofort. */
+    private Button withShortcut(Button b, String text, String command) {
+        Runnable show = () -> {
+            String keys = app.commands.displayShortcut(command);
+            b.getTooltip().setText(keys.isEmpty() ? text : text + "   " + keys);
+        };
+        show.run();
+        app.settings.onChange(s -> show.run());
+        return b;
+    }
+
     private Node rail() {
         spaceRail = new SpaceRail(this::selectSpace, this::spaceMenu,
                 sidebarButton, gitButton,
-                Ui.iconButton("fth-command", "Commands", () -> app.commands.run("palette.commands")),
-                Ui.iconButton("fth-settings", "Settings", () -> app.commands.run("settings.open")));
+                withShortcut(Ui.iconButton("fth-command", "Commands", () -> app.commands.run("palette.commands")), "Commands", "palette.commands"),
+                withShortcut(Ui.iconButton("fth-settings", "Settings", () -> app.commands.run("settings.open")), "Settings", "settings.open"));
+        withShortcut(sidebarButton, "Show or hide files and search", "explorer.toggle");
+        withShortcut(gitButton, "Show or hide Git", "git.panel");
         refreshRail();
         return spaceRail;
     }
@@ -560,7 +574,7 @@ public final class MainWindow extends StackPane implements Workspace {
         add("tab.next", "Next tab", "fth-arrow-right", "Ctrl+Tab", () -> cycle(1));
         add("tab.previous", "Previous tab", "fth-arrow-left", "Ctrl+Shift+Tab", () -> cycle(-1));
         add("palette.commands", "Command palette", "fth-command", "Ctrl+Shift+P",
-                () -> openPalette("Search commands", quickOpen.commands()));
+                () -> openPalette("Search commands", quickOpen.commands(active.get() instanceof MediaCommands.Target m && m.editing())));
         add("palette.folders", "Go to folder", "fth-corner-down-right", "Ctrl+Shift+O",
                 () -> openPalette("Search folders or type a path", quickOpen.folders(directory.get())));
         add("file.find", "Find file", "fth-file", "Ctrl+P", () -> {
@@ -939,6 +953,7 @@ public final class MainWindow extends StackPane implements Workspace {
         if (now instanceof TerminalTab t) lastTerminal = t;
         else if (fresh) Ui.reveal(now.content(), 8, 0);
         now.directory().ifPresent(this::setDirectory);
+        explorer.follow(now instanceof FileTab f ? f.file() : null);
         horizon.show(now, directory.get());
         now.onShown();
     }

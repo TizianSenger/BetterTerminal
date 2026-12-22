@@ -62,6 +62,8 @@ public final class FileExplorer extends BorderPane {
     /** Offene Projektgruppe: Ihre Ordner stehen als oberste Eintraege im Baum; null = ein einzelner Ordner. */
     private ProjectGroup group;
     private String lastOptions = "";
+    /** Die Datei des aktiven Tabs; null = keine. */
+    private Path current;
 
     private ContextMenu moreMenu() {
         boolean hidden = app.prefs().files.showHidden;
@@ -152,6 +154,59 @@ public final class FileExplorer extends BorderPane {
         if (getScene() != null) Ui.reveal(tree, 6, 0);
     }
 
+    /**
+     * Hebt die Datei des aktiven Tabs im Baum hervor. Liegt sie ausserhalb des gezeigten Projekts, oder zeigt er gar
+     * keins, sondern etwa den Benutzerordner, springt er in ihren Ordner; in einem Projekt bleibt er stehen, damit man
+     * beim Lesen die Uebersicht behaelt.
+     *
+     * @param file null = kein Tab mit Datei
+     */
+    public void follow(Path file) {
+        current = file;
+        boolean outside = file != null && file.getParent() != null
+                && (group != null ? group.folders().stream().noneMatch(file::startsWith)
+                : root == null || !file.startsWith(root)
+                // Im Benutzerordner oder auf dem Laufwerk saehe man die Datei tief unten ohnehin nicht
+                || PathUtil.neverAProject(root) && !root.equals(file.getParent()));
+        if (outside) show(file.getParent());
+        else tree.refresh();
+        if (file != null) reveal(file);
+    }
+
+    /** Klappt die Ordner bis zur Datei auf und holt sie ins Bild, wie "Auto Reveal" in VS Code. */
+    private void reveal(Path file) {
+        TreeItem<Path> top = tree.getRoot();
+        if (top == null || file.getParent() == null) return;
+        TreeItem<Path> start = group == null ? top
+                : top.getChildren().stream().filter(c -> file.startsWith(c.getValue())).findFirst().orElse(null);
+        if (start != null && file.startsWith(start.getValue())) descend(start, file, true);
+    }
+
+    /** @param fresh darf den Ordner noch einmal lesen, falls die Datei darin noch fehlt */
+    private void descend(TreeItem<Path> item, Path file, boolean fresh) {
+        if (!file.equals(current)) return; // inzwischen ist eine andere Datei dran
+        Path dir = item.getValue();
+        Path next = dir.resolve(file.getName(dir.getNameCount()));
+        TreeItem<Path> child = item.getChildren().stream().filter(c -> c.getValue().equals(next)).findFirst().orElse(null);
+        if (child == null) {
+            if (fresh) load(item, () -> descend(item, file, false)); // noch nicht gelesen
+            return; // etwa versteckt oder weggefiltert
+        }
+        if (next.equals(file)) {
+            tree.getSelectionModel().select(child);
+            int row = tree.getRow(child);
+            if (row >= 0) tree.scrollTo(Math.max(0, row - 3));
+            return;
+        }
+        if (!child.isExpanded()) child.setExpanded(true);
+        load(child, () -> descend(child, file, false));
+    }
+
+    /** Fuer Tests: die hervorgehobene Datei, sonst null. */
+    public Path current() {
+        return current;
+    }
+
     /** Fuer Tests: die gezeigte Gruppe, sonst null. */
     public ProjectGroup group() {
         return group;
@@ -206,6 +261,11 @@ public final class FileExplorer extends BorderPane {
     private record Entry(Path path, boolean directory) {}
 
     private void load(TreeItem<Path> item) {
+        load(item, null);
+    }
+
+    /** @param then laeuft, sobald der Inhalt da ist; null = nichts */
+    private void load(TreeItem<Path> item, Runnable then) {
         Path dir = item.getValue();
         boolean hidden = app.prefs().files.showHidden;
         // In einer Gruppe stehen ihre Ordner fest oben; der Filter gilt fuer deren Inhalt
@@ -216,6 +276,7 @@ public final class FileExplorer extends BorderPane {
             // Ergebnis verwerfen, wenn inzwischen weitergetippt wurde
             boolean stale = top && !needle.equals(filter.getText().trim().toLowerCase(Locale.ROOT));
             if (!stale) merge(item, entries);
+            if (then != null) then.run();
         }, t -> merge(item, List.of()));
     }
 
@@ -488,6 +549,7 @@ public final class FileExplorer extends BorderPane {
             Character m = gitMarks.get(p);
             mark.setText(m == null ? "" : m.toString());
             name.getStyleClass().setAll("label");
+            if (p.equals(current)) name.getStyleClass().add("current-file");
             mark.getStyleClass().setAll("label", "git-mark");
             if (m != null) {
                 String tone = switch (m) {

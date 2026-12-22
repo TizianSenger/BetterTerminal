@@ -95,6 +95,8 @@ public final class Pages {
         return f;
     }
 
+    private static final double THEME_CARD = 222;
+
     /** Kleine Vorschau in den Farben des Themes. */
     private static Node themeCard(Theme t, boolean active, Runnable choose) {
         VBox sample = new VBox(5);
@@ -103,20 +105,27 @@ public final class Pages {
                 sampleLine(t.ansi().get(2), "~/project ", t.accent(), "main"),
                 sampleLine(t.ansi().get(4), "git ", t.text(), "status"),
                 sampleLine(t.ansi().get(3), "3 changed ", t.ansi().get(1), "1 deleted"));
-        HBox dots = new HBox(5);
-        for (int i = 1; i < 7; i++) dots.getChildren().add(new Circle(4.5, Color.web(t.ansi().get(i))));
+        HBox dots = new HBox(4);
+        for (int i = 1; i < 7; i++) dots.getChildren().add(new Circle(3.5, Color.web(t.ansi().get(i))));
         Label name = new Label(t.name());
         name.setStyle("-fx-text-fill:" + t.text() + ";-fx-font-weight:bold;");
         HBox foot = new HBox(8, name, Ui.spacer(), dots);
         foot.setAlignment(Pos.CENTER_LEFT);
         foot.setStyle("-fx-background-color:" + t.raised() + ";-fx-background-radius:0 0 8 8;-fx-padding:9 14 9 14;");
         Button card = new Button();
-        card.setGraphic(new VBox(sample, foot));
+        VBox body = new VBox(sample, foot);
+        body.setPrefWidth(THEME_CARD - 4); // ohne den Rand
+        body.setMinWidth(THEME_CARD - 4);
+        card.setGraphic(body);
         card.getStyleClass().add("theme-card");
         if (active) card.getStyleClass().add("active");
         card.setAccessibleText("Theme " + t.name());
         card.setOnAction(e -> choose.run());
-        sample.setPrefWidth(218);
+        // Alle gleich breit, sonst bricht die Reihe je nach Laenge des Namens mal nach einer, mal nach zwei Karten um
+        name.setMinWidth(0);
+        card.setPrefWidth(THEME_CARD);
+        card.setMinWidth(THEME_CARD);
+        card.setMaxWidth(THEME_CARD);
         return card;
     }
 

@@ -36,6 +36,8 @@ import java.util.function.Function;
 final class TabStrip extends HBox {
     private static final double MIN_TAB = 92;
     private static final double MAX_TAB = 230;
+    private static final double INDICATOR = 2;
+    private static final double SLIDE_MS = 240;
 
     private final ObservableList<GimbalTab> tabs;
     /** Alle Tabs; die Leiste zeigt nur die des aktiven Space, sortiert wird aber in der ganzen Liste. */
@@ -56,7 +58,18 @@ final class TabStrip extends HBox {
         void cancel();
     }
     private final HBox row = new HBox();
-    private final ScrollPane scroll = new ScrollPane(row);
+    /** Die Linie ueber dem aktiven Tab; sie gleitet beim Wechsel hinueber, statt zu springen. */
+    private final javafx.scene.layout.Region indicator = new javafx.scene.layout.Region();
+    private final StackPane track = new StackPane(row, indicator);
+    private final ScrollPane scroll = new ScrollPane(track);
+    private final javafx.beans.property.DoubleProperty indicatorX = new javafx.beans.property.SimpleDoubleProperty();
+    private final javafx.beans.property.DoubleProperty indicatorWidth = new javafx.beans.property.SimpleDoubleProperty();
+    /** Der Kopf, dem die Linie folgt, wenn er breiter wird oder wandert. */
+    private Header marked;
+    private boolean sliding;
+    private Runnable stopSlide = () -> { };
+    // ChangeListener, nicht InvalidationListener: Der meldet sich nur wieder, wenn der Wert dazwischen gelesen wurde
+    private final javafx.beans.value.ChangeListener<Number> follow = (o, a, b) -> placeIndicator(sliding);
     private final HBox trailing;
     private final Map<GimbalTab, Header> headers = new LinkedHashMap<>();
 
@@ -83,6 +96,14 @@ final class TabStrip extends HBox {
             double extra = row.getWidth() - scroll.getViewportBounds().getWidth();
             if (extra > 0) scroll.setHvalue(scroll.getHvalue() - (e.getDeltaY() + e.getDeltaX()) / extra);
         });
+        track.setAlignment(Pos.TOP_LEFT);
+        indicator.getStyleClass().add("tab-indicator");
+        indicator.setManaged(false);
+        indicator.setMouseTransparent(true);
+        indicator.setVisible(false);
+        javafx.beans.InvalidationListener draw = o -> indicator.resizeRelocate(indicatorX.get(), 0, indicatorWidth.get(), INDICATOR);
+        indicatorX.addListener(draw);
+        indicatorWidth.addListener(draw);
         getChildren().addAll(scroll, this.trailing);
         widthProperty().addListener((o, a, b) -> fit());
         tabs.addListener((ListChangeListener<GimbalTab>) c -> sync());
@@ -93,7 +114,14 @@ final class TabStrip extends HBox {
     private void sync() {
         // Auch Koepfe aus anderen Spaces behalten: Neue bei jedem Wechsel blieben ueber ihre Beobachter im Speicher
         headers.keySet().removeIf(t -> !source.contains(t));
-        for (GimbalTab t : tabs) headers.computeIfAbsent(t, Header::new);
+        boolean first = headers.isEmpty();
+        for (GimbalTab t : tabs) {
+            if (headers.containsKey(t)) continue;
+            Header h = new Header(t);
+            headers.put(t, h);
+            // Ein neuer Tab blendet ein und gleitet von oben an seinen Platz; beim Start nicht, da kommen alle auf einmal
+            if (!first && Ui.animations()) Motion.fadeIn(h, -6, 180);
+        }
         row.getChildren().setAll(tabs.stream().map(headers::get).toList());
         nameTabs();
         select(active.get());
@@ -145,7 +173,47 @@ final class TabStrip extends HBox {
             h.setBeside(t == beside);
         });
         Header h = headers.get(tab);
-        if (h != null) Platform.runLater(() -> scrollTo(h));
+        if (h != null) Platform.runLater(() -> {
+            scrollTo(h);
+            placeIndicator(true);
+        });
+        else placeIndicator(false);
+    }
+
+    /** Setzt die Linie ueber den aktiven Tab. @param slide gleitet vom alten hinueber, sonst steht sie gleich dort */
+    private void placeIndicator(boolean slide) {
+        Header h = headers.get(active.get());
+        if (h == null || h.getParent() != row) {
+            indicator.setVisible(false);
+            return;
+        }
+        if (h != marked) {
+            if (marked != null) {
+                marked.layoutXProperty().removeListener(follow);
+                marked.widthProperty().removeListener(follow);
+            }
+            marked = h;
+            h.layoutXProperty().addListener(follow);
+            h.widthProperty().addListener(follow);
+        }
+        if (h.getWidth() <= 0) return; // noch nicht ausgelegt; follow meldet sich dann
+        boolean shown = indicator.isVisible() && indicatorWidth.get() > 0;
+        indicator.setVisible(true);
+        stopSlide.run();
+        if (slide && shown && Ui.animations()) {
+            sliding = true;
+            Runnable x = Ui.animate(indicatorX, h.getLayoutX(), SLIDE_MS, () -> sliding = false);
+            Runnable w = Ui.animate(indicatorWidth, h.getWidth(), SLIDE_MS, null);
+            stopSlide = () -> {
+                x.run();
+                w.run();
+            };
+        } else {
+            sliding = false;
+            indicatorX.set(h.getLayoutX());
+            indicatorWidth.set(h.getWidth());
+            stopSlide = () -> { };
+        }
     }
 
     /** Platz verteilen: Wer weniger braucht, bekommt genau das, der Rest teilt sich, was uebrig ist. */

@@ -58,6 +58,7 @@ public class GimbalApp extends Application {
         Scene scene = new Scene(window, Math.min(prefs.width, screen.getWidth()), Math.min(prefs.height, screen.getHeight() - 40));
         scene.setFill(Color.web(app.themes.current().bg()));
         app.themes.attach(scene);
+        dev.gimbal.ui.Motion.install(scene);
         app.themes.currentProperty().addListener((o, a, t) -> {
             scene.setFill(Color.web(t.bg()));
             NativeWindow.applyTheme(stage, t);

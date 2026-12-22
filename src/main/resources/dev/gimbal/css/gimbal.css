@@ -176,7 +176,9 @@
 .tab { -fx-padding: 0 4 0 11; -fx-border-color: transparent -gimbal-border transparent transparent; -fx-border-width: 2 1 0 0; }
 .tab:hover { -fx-background-color: -gimbal-raised; }
 .tab .label { -fx-text-fill: -gimbal-muted; }
-.tab.active { -fx-background-color: -gimbal-bg; -fx-border-color: -gimbal-accent -gimbal-border transparent transparent; }
+.tab.active { -fx-background-color: -gimbal-bg; -fx-border-color: transparent -gimbal-border transparent transparent; }
+/* Die Linie ueber dem aktiven Tab gleitet beim Wechsel hinueber (TabStrip) */
+.tab-indicator { -fx-background-color: -gimbal-accent; -fx-background-radius: 0 0 2 2; }
 .tab.active .label { -fx-text-fill: -gimbal-text; }
 .tab .tab-close { -fx-padding: 3; -fx-opacity: 0; }
 .tab:hover .tab-close, .tab.active .tab-close, .tab.modified .tab-close { -fx-opacity: 1; }
@@ -688,3 +690,13 @@
 .conflict-code.conflict-theirs { -fx-border-color: -gimbal-warning; -fx-border-width: 0 0 0 2; }
 .conflict-code.conflict-result { -fx-border-color: -gimbal-success; -fx-border-width: 0 0 0 2; }
 .conflict-bar { -fx-padding: 8 16 8 16; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-background-color: -gimbal-surface; }
+
+/* ------------------------------------------------ Gleitende Auswahl (ui/Motion.glide) */
+/* Den Hintergrund des gewaehlten Knopfs malt die Flaeche, die beim Wechsel hinuebergleitet */
+.glides > .toggle-button:selected, .glides > .toggle-button:selected:hover { -fx-background-color: transparent; }
+.glides > .glider { -fx-background-color: -gimbal-raised; -fx-background-radius: 4; }
+.left-switch > .glider { -fx-background-radius: 3; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 4, 0, 0, 1); }
+.studio-rail > .glider { -fx-background-radius: 6; }
+/* In der Navigation der Einstellungen zeigt ein schmaler Strich links, wo man ist */
+.settings-nav .glides > .glider { -fx-background-radius: 4; -fx-border-color: transparent transparent transparent -gimbal-accent; -fx-border-width: 0 0 0 2; -fx-border-radius: 4 0 0 4; }
+.explorer .current-file { -fx-text-fill: -gimbal-accent; }

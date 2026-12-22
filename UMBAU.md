@@ -132,3 +132,11 @@ Zuletzt aktualisiert am 22.12.2026
   | 13 | Startseite, Wetter, Einstellungen | Zahlen erschienen mit deutschem Komma mitten in englischer Oberfläche. |
   | 14 | Companion, Querschnitt | Die Vorschau in den Einstellungen blieb nach einem einzigen misslungenen Bild für immer stehen. Eine laufende KI-Berechnung wurde schon vor der Rückfrage beim Schließen abgebrochen, auch wenn man dann „Cancel“ wählte. |
   | 15 | Eigene Korrekturen, voller Lauf | Kein Fehler in den Korrekturen. `WorkbenchTest.mergeConflictsAreResolvedInTheirOwnView` prüfte den Text der Konfliktansicht, bevor sie ausgelegt war; er wartet jetzt darauf. |
+- **22.12.2026, Usability-Analyse und Bewegung:** Die App mit der UI-Tour durchgeklickt und die Bilder angesehen. Befunde: Auswahlmarkierungen sprangen, statt zu gleiten; Knöpfe gaben beim Klicken keine Rückmeldung; Menüs und Dialoge erschienen schlagartig; die Befehlspalette zeigte leer geöffnet Befehle in zufälliger Reihenfolge, Medienbefehle auch ohne Medium; der Explorer zeigte beim Wechsel in eine Datei weiter irgendeinen Ordner; die Theme-Karten brachen je nach Namenslänge unregelmäßig um; die Symbole links nannten ihre Kürzel nicht. Umgesetzt:
+  - `ui/Motion`: Knöpfe geben beim Drücken nach und federn zurück; Menüs, Aufklapplisten und Tooltips blenden weich ein, Dialoge ebenso. Gilt für die ganze App, ohne dass jede Stelle es einbaut.
+  - Die Linie über dem aktiven Tab gleitet zum neuen Tab; neue Tabs blenden ein. Die Auswahl gleitet auch im Umschalter Files/Search, in der Navigation der Einstellungen (mit Akzentstrich) und in der Leiste des Medien-Studios (`Motion.glide`).
+  - Die Widgets der Startseite erscheinen nacheinander.
+  - Befehlspalette: zuletzt benutzte Befehle oben (überstehen einen Neustart, `recent-commands.json`), der Rest nach dem Alphabet; Medienbefehle nur beim Bearbeiten eines Mediums.
+  - Explorer hebt die Datei des aktiven Tabs hervor, klappt bis zu ihr auf und springt in ihren Ordner, wenn sie außerhalb des gezeigten Projekts liegt oder er gar kein Projekt zeigt.
+  - Theme-Karten gleich breit, zwei je Reihe. Tooltips der linken Leiste nennen das Kürzel.
+  - Alles hängt am Schalter **Animations**. Hover-Farben überblenden geht erst mit JavaFX 23; das und weitere Funde stehen in IDEEN.md unter „Bedienung und Oberfläche“.

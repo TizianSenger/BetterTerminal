@@ -59,12 +59,13 @@ public final class SettingsTab extends GimbalTab {
             boolean narrow = w.doubleValue() < 620;
             side.setPrefWidth(narrow ? 66 : 210);
             ContentDisplay display = narrow ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT;
-            nav.getChildren().forEach(n -> ((ToggleButton) n).setContentDisplay(display));
+            nav.getChildren().stream().filter(ToggleButton.class::isInstance).forEach(n -> ((ToggleButton) n).setContentDisplay(display));
             reset.setContentDisplay(display);
         });
         root.setLeft(side);
         root.setCenter(scroll);
-        if (!nav.getChildren().isEmpty()) ((ToggleButton) nav.getChildren().get(0)).setSelected(true);
+        nav.getChildren().stream().filter(ToggleButton.class::isInstance).findFirst().ifPresent(n -> ((ToggleButton) n).setSelected(true));
+        dev.gimbal.ui.Motion.glide(nav);
     }
 
     private void render() {
