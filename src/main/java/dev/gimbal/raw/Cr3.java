@@ -83,7 +83,7 @@ final class Cr3 {
         }
         if (ifd0 == null || best == null) throw new IOException("The file is damaged.");
         Crx.Header h = best.header();
-        if (!h.readable()) throw new IOException(h.levels() > 0 ? "Gimbal can't read the sensor data of C-RAW files yet." : Makers.UNSUPPORTED);
+        if (!h.readable()) throw new IOException(Makers.UNSUPPORTED);
         short[] values = Crx.decode(d, h, best.offset(), best.size());
         int w = h.width();
         int height = h.height();

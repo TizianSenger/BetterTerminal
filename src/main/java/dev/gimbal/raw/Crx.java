@@ -26,7 +26,7 @@ final class Crx {
 
         /** Nur verlustfrei mit vier Ebenen: so schreiben Kameras "RAW". */
         boolean readable() {
-            return (version == 0x100 || version == 0x200) && planes == 4 && levels == 0 && encoding == 0 && bits > 8 && bits <= 14
+            return (version == 0x100 || version == 0x200) && planes == 4 && levels <= 3 && encoding == 0 && bits > 8 && bits <= 14
                     && cfa <= 3 && headerSize > 0 && tileWidth <= width && tileHeight <= height && width % 2 == 0 && height % 2 == 0;
         }
     }
@@ -192,6 +192,14 @@ final class Crx {
             if (bitCode >= 41) bitCode = in.bits(21);
             else if (k != 0) bitCode = in.bits(k) | bitCode << k;
             return bitCode;
+        }
+
+        static int signedOf(int bitCode) {
+            return signed(bitCode);
+        }
+
+        static int predictKOf(int prevK, int bitCode, int max) {
+            return predictK(prevK, bitCode, max);
         }
 
         private static int signed(int bitCode) {
@@ -501,12 +509,504 @@ final class Crx {
         }
     }
 
+    // ---------------------------------------------------------------- Teilbaender, Kacheln und Wavelets
+
+    private static final int[] EX_COEF = {1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0,
+            0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 1, 0,
+            0, 0, 1, 2, 2, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 1, 2, 2,
+            1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 2, 2, 2, 2, 1, 1, 1,
+            1, 2, 2, 1, 1, 1, 1, 2, 2, 1, 1, 0, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    private static final int[] Q_STEP = {0x28, 0x2D, 0x33, 0x39, 0x40, 0x48, 0, 0};
+    private static final int RIGHT = 1;
+    private static final int LEFT = 2;
+    private static final int BOTTOM = 4;
+    private static final int TOP = 8;
+
+    /** Ein Teilband einer Ebene in einer Kachel. */
+    private static final class Sub {
+        int width;
+        int height;
+        long size;
+        long offset;
+        boolean partial;
+        int qParam = 4;
+        int kParam;
+        int qStepBase;
+        int qStepMult;
+        int rowStart;
+        int rowEnd;
+        int colStart;
+        int colEnd;
+        int levelShift;
+        Band param;
+        int[] buf;
+    }
+
+    /** Eine Ebene einer Kachel: ihre Teilbaender in der Reihenfolge der Datei. */
+    private static final class Comp {
+        long size;
+        long offset;
+        boolean partial;
+        int rounded;
+        Sub[] subs;
+    }
+
+    private static final class Tile {
+        int flag;
+        int width;
+        int height;
+        long offset;
+        long qpSize;
+        long extra;
+        Comp[] comps = new Comp[4];
+        QStep[] qStep;
+    }
+
+    /** Quantisierung je Stelle; maxIndex wie in LibRaw, das notfalls bis kurz vor das Ende der ganzen Tabelle greift. */
+    private record QStep(int[] table, int start, int width, int maxIndex) {}
+
+    /** Eine Stufe der inversen Wavelet-Transformation, wie CrxWaveletTransform. */
+    private static final class Wave {
+        int[] s0;
+        int[] s1;
+        int[] s2;
+        int[] s3;
+        final int[][] lineBuf = new int[8][];
+        int curLine;
+        int curH;
+        int tap;
+        int height;
+        int width;
+    }
+
+    private static void subIdx(Header h, Sub b, int level, int colStart, int widthEx, int rowStart, int heightEx) {
+        if (h.version() == 0x200) {
+            b.rowStart = rowStart;
+            b.rowEnd = heightEx;
+            b.colStart = colStart;
+            b.colEnd = widthEx;
+            b.levelShift = 3 - level;
+        }
+    }
+
+    /** Breite und Hoehe jedes Teilbands, wie crxProcessSubbands. */
+    private static void processSubbands(Header h, Tile t, Comp c, int levels) {
+        int bandIdx = c.subs.length - 1;
+        int bandHeight = t.height;
+        int bandWidth = t.width;
+        int widthEx = 0;
+        int heightEx = 0;
+        if (levels > 0) {
+            int row = 0x30 * (levels - 1) + 6 * (t.width & 7);
+            int col = 0x30 * (levels - 1) + 6 * (t.height & 7);
+            for (int level = 0; level < levels; level++) {
+                int widthOdd = bandWidth & 1;
+                int heightOdd = bandHeight & 1;
+                bandWidth = (widthOdd + bandWidth) >> 1;
+                bandHeight = (heightOdd + bandHeight) >> 1;
+                int w0 = 0, w1 = 0, h0 = 0, h1 = 0, colStart = 0, rowStart = 0;
+                if ((t.flag & RIGHT) != 0) {
+                    w0 = EX_COEF[row + 2 * level];
+                    w1 = EX_COEF[row + 2 * level + 1];
+                }
+                if ((t.flag & LEFT) != 0) {
+                    w0++;
+                    colStart = 1;
+                }
+                if ((t.flag & BOTTOM) != 0) {
+                    h0 = EX_COEF[col + 2 * level];
+                    h1 = EX_COEF[col + 2 * level + 1];
+                }
+                if ((t.flag & TOP) != 0) {
+                    h0++;
+                    rowStart = 1;
+                }
+                Sub b = c.subs[bandIdx];
+                b.width = bandWidth + w0 - widthOdd;
+                b.height = bandHeight + h0 - heightOdd;
+                subIdx(h, b, level + 1, colStart, w0 - colStart, rowStart, h0 - rowStart);
+                b = c.subs[bandIdx - 1];
+                b.width = bandWidth + w1;
+                b.height = bandHeight + h0 - heightOdd;
+                subIdx(h, b, level + 1, 0, w1, rowStart, h0 - rowStart);
+                b = c.subs[bandIdx - 2];
+                b.width = bandWidth + w0 - widthOdd;
+                b.height = bandHeight + h1;
+                subIdx(h, b, level + 1, colStart, w0 - colStart, 0, h1);
+                bandIdx -= 3;
+            }
+            if ((t.flag & RIGHT) != 0) widthEx = EX_COEF[row + 2 * levels - 1];
+            if ((t.flag & BOTTOM) != 0) heightEx = EX_COEF[col + 2 * levels - 1];
+        }
+        Sub b = c.subs[bandIdx];
+        b.width = widthEx + bandWidth;
+        b.height = heightEx + bandHeight;
+        if (levels > 0) subIdx(h, b, levels, 0, widthEx, 0, heightEx);
+    }
+
+    private static int qStepValue(int q) {
+        if (q / 6 >= 6) return Q_STEP[q % 6] << ((q / 6 - 6) & 0x1F);
+        return Q_STEP[Math.max(0, q % 6)] >> (6 - q / 6);
+    }
+
+    /** Die Quantisierung je Stelle aus den QP-Daten einer Kachel, wie crxReadImageHeaders und crxMakeQStep. */
+    private static QStep[] qSteps(byte[] d, long from, long size, Tile t, int levels) throws IOException {
+        Bits in = new Bits(d, from, size);
+        int qpWidth = (t.width >> 3) + ((t.width & 7) != 0 ? 1 : 0);
+        int qpHeight = (t.height >> 1) + (t.height & 1);
+        int[] qp = new int[qpHeight * qpWidth];
+        int[] lines = new int[2 * (qpWidth + 2)];
+        int[] k = {0};
+        int cur = 0;
+        for (int r = 0; r < qpHeight; r++) {
+            int l0 = (r & 1) != 0 ? qpWidth + 2 : 0;
+            int l1 = (r & 1) != 0 ? 0 : qpWidth + 2;
+            if (r > 0) golombNormal(in, qpWidth, lines, l0, l1, k);
+            else golombTop(in, qpWidth, lines, l1, k);
+            for (int c = 0; c < qpWidth; c++) qp[cur++] = lines[l1 + c + 1] + 4;
+        }
+        int qpHeight4 = (t.height >> 2) + ((t.height & 3) != 0 ? 1 : 0);
+        int qpHeight8 = (t.height >> 3) + ((t.height & 7) != 0 ? 1 : 0);
+        int total = qpHeight + (levels > 1 ? qpHeight4 : 0) + (levels > 2 ? qpHeight8 : 0);
+        int[] table = new int[total * qpWidth + 4];
+        int words = total * qpWidth + 2;
+        QStep[] out = new QStep[levels];
+        int at = 0;
+        int n = 0;
+        if (levels == 3) {
+            out[n++] = new QStep(table, at, qpWidth, words - at);
+            for (int r = 0; r < qpHeight8; r++) {
+                int r0 = qpWidth * Math.min(4 * r, qpHeight - 1);
+                int r1 = qpWidth * Math.min(4 * r + 1, qpHeight - 1);
+                int r2 = qpWidth * Math.min(4 * r + 2, qpHeight - 1);
+                int r3 = qpWidth * Math.min(4 * r + 3, qpHeight - 1);
+                for (int c = 0; c < qpWidth; c++) {
+                    int q = qp[r0++] + qp[r1++] + qp[r2++] + qp[r3++];
+                    q = ((q < 0 ? 3 : 0) + q) >> 2;
+                    table[at++] = qStepValue(q);
+                }
+            }
+        }
+        if (levels >= 2) {
+            out[n++] = new QStep(table, at, qpWidth, words - at);
+            for (int r = 0; r < qpHeight4; r++) {
+                int r0 = qpWidth * Math.min(2 * r, qpHeight - 1);
+                int r1 = qpWidth * Math.min(2 * r + 1, qpHeight - 1);
+                for (int c = 0; c < qpWidth; c++) table[at++] = qStepValue((qp[r0++] + qp[r1++]) / 2);
+            }
+        }
+        out[n] = new QStep(table, at, qpWidth, words - at);
+        for (int q : qp) table[at++] = qStepValue(q);
+        return out;
+    }
+
+    private static int readQP(Bits in, int k) {
+        int qp = in.zeros();
+        if (qp >= 23) qp = in.bits(8);
+        else if (k != 0) qp = in.bits(k) | qp << k;
+        return qp;
+    }
+
+    private static void golombTop(Bits in, int width, int[] b, int at, int[] k) {
+        b[at] = 0;
+        while (width-- > 0) {
+            b[at + 1] = b[at];
+            int qp = readQP(in, k[0]);
+            b[at + 1] += Band.signedOf(qp);
+            k[0] = Band.predictKOf(k[0], qp, 7);
+            at++;
+        }
+        b[at + 1] = b[at] + 1;
+    }
+
+    private static void golombNormal(Bits in, int width, int[] b, int l0, int l1, int[] k) {
+        b[l1] = b[l0 + 1];
+        int deltaH = b[l0 + 1] - b[l0];
+        while (width-- > 0) {
+            int left = b[l1];
+            int top = b[l0 + 1];
+            int deltaV = b[l0] - b[l1];
+            int[] symb = {left + deltaH, left + deltaH, left, top};
+            b[l1 + 1] = symb[((deltaV < 0 ? 1 : 0) ^ (deltaH < 0 ? 1 : 0)) << 1 | ((left < top ? 1 : 0) ^ (deltaH < 0 ? 1 : 0))];
+            int qp = readQP(in, k[0]);
+            b[l1 + 1] += Band.signedOf(qp);
+            if (width > 0) {
+                deltaH = b[l0 + 2] - b[l0 + 1];
+                k[0] = Band.predictKOf(k[0], (qp + 2 * Math.abs(deltaH)) >>> 1, 7);
+                l0++;
+            } else {
+                k[0] = Band.predictKOf(k[0], qp, 7);
+            }
+            l1++;
+        }
+        b[l1 + 1] = b[l1] + 1;
+    }
+
+    private static int subbandRow(Sub b, int row) {
+        // wie getSubbandRow in LibRaw, auch mit rowEnd in der Mitte
+        return row < b.rowStart ? 0 : row < b.height - b.rowEnd ? row - b.rowEnd : b.height - b.rowEnd - b.rowStart - 1;
+    }
+
+    /** Eine Zeile eines Teilbands lesen und zurueckrechnen, wie crxDecodeLineWithIQuantization. */
+    private static void quantizedLine(Sub b, QStep q) throws IOException {
+        if (b.size == 0) {
+            java.util.Arrays.fill(b.buf, 0);
+            return;
+        }
+        if (b.partial && q == null) {
+            int bitCode = b.param.in.zeros();
+            if (bitCode >= 23) bitCode = b.param.in.bits(8);
+            else if (b.kParam != 0) bitCode = b.param.in.bits(b.kParam) | bitCode << b.kParam;
+            b.qParam += Band.signedOf(bitCode);
+            b.kParam = Band.predictKOf(b.kParam, bitCode, 0);
+            if (b.kParam > 7) throw new IOException("The file is damaged.");
+        }
+        b.param.next(b.buf);
+        if (b.width <= 0) return;
+        int[] buf = b.buf;
+        if (q != null) {
+            long base = (long) q.width() * subbandRow(b, b.param.line - 1);
+            for (int i = 0; i < b.colStart; i++) buf[i] *= quant(b, q, base);
+            for (int i = b.colStart; i < b.width - b.colEnd; i++) buf[i] *= quant(b, q, base + ((i - b.colStart) >> b.levelShift));
+            int last = (b.width - b.colEnd - b.colStart - 1) >> b.levelShift;
+            for (int i = b.width - b.colEnd; i < b.width; i++) buf[i] *= quant(b, q, base + last);
+        } else {
+            int scale = Q_STEP[Math.max(0, b.qParam % 6)] >> (6 - b.qParam / 6);
+            if (b.qParam / 6 >= 6) scale = Q_STEP[b.qParam % 6] * (1 << (b.qParam / 6 + 26));
+            if (scale != 1) for (int i = 0; i < b.width; i++) buf[i] *= scale;
+        }
+    }
+
+    private static int quant(Sub b, QStep q, long index) {
+        long i = index < 0 ? 0 : Math.min(index, q.maxIndex());
+        int v = b.qStepBase + (int) (((q.table()[q.start() + (int) i] & 0xFFFFFFFFL) * b.qStepMult) >> 3);
+        return Math.max(1, Math.min(0x168000, v));
+    }
+
+    /** Die Ebene einer Kachel mit ihren Wavelet-Stufen. */
+    private static final class Planes {
+        final Comp comp;
+        final int flag;
+        final Wave[] waves;
+        final QStep[] q;
+
+        Planes(Comp comp, int flag, Tile t, int levels, QStep[] q) {
+            this.comp = comp;
+            this.flag = flag;
+            this.q = q;
+            waves = new Wave[levels];
+            for (int level = 0; level < levels; level++) {
+                Wave w = new Wave();
+                int band = 3 * level + 1;
+                int width;
+                if (level >= levels - 1) {
+                    w.height = t.height;
+                    width = t.width;
+                } else {
+                    w.height = comp.subs[band + 3].height;
+                    width = comp.subs[band + 4].width;
+                }
+                w.width = width;
+                for (int i = 0; i < 8; i++) w.lineBuf[i] = new int[width + 2];
+                w.s1 = comp.subs[band].buf;
+                w.s2 = comp.subs[band + 1].buf;
+                w.s3 = comp.subs[band + 2].buf;
+                waves[level] = w;
+            }
+            if (levels > 0) waves[0].s0 = comp.subs[0].buf;
+        }
+
+        private QStep q(int level) {
+            return q == null ? null : q[level];
+        }
+
+        int[] getLine(int level) {
+            Wave w = waves[level];
+            int[] r = w.lineBuf[(w.tap - w.curH + 5) % 5 + 3];
+            w.curH--;
+            return r;
+        }
+
+        void decode(int level) throws IOException {
+            Wave w = waves[level];
+            if (w.curH != 0) return;
+            int s = 3 * level;
+            QStep ql = q(level);
+            if (w.height - 3 <= w.curLine && (flag & BOTTOM) == 0) {
+                if ((w.height & 1) != 0) {
+                    if (level > 0) decode(level - 1);
+                    else quantizedLine(comp.subs[s], ql);
+                    quantizedLine(comp.subs[s + 1], ql);
+                }
+            } else {
+                if (level > 0) decode(level - 1);
+                else quantizedLine(comp.subs[s], ql);
+                quantizedLine(comp.subs[s + 1], ql);
+                quantizedLine(comp.subs[s + 2], ql);
+                quantizedLine(comp.subs[s + 3], ql);
+            }
+        }
+
+        /** Eine Zeile aus L- und H-Band waagerecht zusammensetzen, wie der L-Teil in crxIdwt53FilterTransform. */
+        private void horizontal(int[] out, int[] b0, int[] b1, int width) {
+            int o = 0, i0 = 0, i1 = 0;
+            if (width <= 1) {
+                out[0] = b0[0];
+                return;
+            }
+            if ((flag & LEFT) != 0) {
+                out[0] = b0[0] - ((b1[0] + b1[1] + 2) >> 2);
+                i1++;
+            } else {
+                out[0] = b0[0] - ((b1[0] + 1) >> 1);
+            }
+            i0++;
+            for (int i = 0; i < width - 3; i += 2) {
+                int delta = b0[i0] - ((b1[i1] + b1[i1 + 1] + 2) >> 2);
+                out[o + 1] = b1[i1] + ((out[o] + delta) >> 1);
+                out[o + 2] = delta;
+                i0++;
+                i1++;
+                o += 2;
+            }
+            if ((flag & RIGHT) != 0) {
+                int delta = b0[i0] - ((b1[i1] + b1[i1 + 1] + 2) >> 2);
+                out[o + 1] = b1[i1] + ((out[o] + delta) >> 1);
+                if ((width & 1) != 0) out[o + 2] = delta;
+            } else if ((width & 1) != 0) {
+                int delta = b0[i0] - ((b1[i1] + 1) >> 1);
+                out[o + 1] = b1[i1] + ((out[o] + delta) >> 1);
+                out[o + 2] = delta;
+            } else {
+                out[o + 1] = b1[i1] + out[o];
+            }
+        }
+
+        void transform(int level) throws IOException {
+            Wave w = waves[level];
+            if (w.curH != 0) return;
+            if (w.curLine >= w.height - 3) {
+                if ((flag & BOTTOM) == 0) {
+                    if ((w.height & 1) != 0) {
+                        if (level > 0) {
+                            if (waves[level - 1].curH == 0) transform(level - 1);
+                            w.s0 = getLine(level - 1);
+                        }
+                        int[] h0 = w.lineBuf[w.tap + 3];
+                        int[] h1 = w.lineBuf[(w.tap + 1) % 5 + 3];
+                        int[] h2 = w.lineBuf[(w.tap + 2) % 5 + 3];
+                        int[] l0 = w.lineBuf[0];
+                        int[] l1 = w.lineBuf[1];
+                        w.lineBuf[1] = w.lineBuf[2];
+                        w.lineBuf[2] = l1;
+                        horizontal(l0, w.s0, w.s1, w.width);
+                        l0 = w.lineBuf[0];
+                        l1 = w.lineBuf[1];
+                        for (int i = 0; i < w.width; i++) {
+                            int delta = l0[i] - ((l1[i] + 1) >> 1);
+                            h1[i] = l1[i] + ((delta + h0[i]) >> 1);
+                            h2[i] = delta;
+                        }
+                        w.curH += 3;
+                        w.curLine += 3;
+                        w.tap = (w.tap + 3) % 5;
+                    } else {
+                        int[] l2 = w.lineBuf[2];
+                        int[] h0 = w.lineBuf[w.tap + 3];
+                        int[] h1 = w.lineBuf[(w.tap + 1) % 5 + 3];
+                        // wie in LibRaw: beide auf die dritte Zeile
+                        w.lineBuf[1] = l2;
+                        w.lineBuf[2] = w.lineBuf[1];
+                        for (int i = 0; i < w.width; i++) h1[i] = h0[i] + l2[i];
+                        w.curH += 2;
+                        w.curLine += 2;
+                        w.tap = (w.tap + 2) % 5;
+                    }
+                }
+                return;
+            }
+            if (level > 0) {
+                if (waves[level - 1].curH == 0) transform(level - 1);
+                w.s0 = getLine(level - 1);
+            }
+            int[] l0 = w.lineBuf[0];
+            int[] l1 = w.lineBuf[1];
+            int[] h0 = w.lineBuf[w.tap + 3];
+            int[] h1 = w.lineBuf[(w.tap + 1) % 5 + 3];
+            int[] h2 = w.lineBuf[(w.tap + 2) % 5 + 3];
+            w.lineBuf[1] = w.lineBuf[2];
+            w.lineBuf[2] = l1;
+            if (w.width <= 1) {
+                l0[0] = w.s0[0];
+                l1[0] = w.s2[0];
+            } else {
+                horizontal(l0, w.s0, w.s1, w.width);
+                horizontal(l1, w.s2, w.s3, w.width);
+            }
+            l0 = w.lineBuf[0];
+            l1 = w.lineBuf[1];
+            int[] l2 = w.lineBuf[2];
+            for (int i = 0; i < w.width; i++) {
+                int delta = l0[i] - ((l2[i] + l1[i] + 2) >> 2);
+                h1[i] = l1[i] + ((delta + h0[i]) >> 1);
+                h2[i] = delta;
+            }
+            if (w.curLine >= w.height - 3 && (w.height & 1) != 0) {
+                w.curH += 3;
+                w.curLine += 3;
+                w.tap = (w.tap + 3) % 5;
+            } else {
+                w.curH += 2;
+                w.curLine += 2;
+                w.tap = (w.tap + 2) % 5;
+            }
+        }
+
+        void initialize(int levels) throws IOException {
+            for (int level = 0, band = 0; level < levels; level++, band += 3) {
+                QStep ql = q(level);
+                Wave w = waves[level];
+                if (level > 0) w.s0 = getLine(level - 1);
+                else quantizedLine(comp.subs[band], ql);
+                int[] h0 = w.lineBuf[w.tap + 3];
+                if (w.height > 1) {
+                    quantizedLine(comp.subs[band + 1], ql);
+                    quantizedLine(comp.subs[band + 2], ql);
+                    quantizedLine(comp.subs[band + 3], ql);
+                    int[] l0 = w.lineBuf[0];
+                    int[] l1 = w.lineBuf[1];
+                    int[] l2 = w.lineBuf[2];
+                    if ((flag & TOP) != 0) {
+                        horizontal(l0, w.s0, w.s1, w.width);
+                        horizontal(w.lineBuf[1], w.s2, w.s3, w.width);
+                        quantizedLine(comp.subs[band + 3], ql);
+                        quantizedLine(comp.subs[band + 2], ql);
+                        horizontal(l2, w.s2, w.s3, w.width);
+                        for (int i = 0; i < w.width; i++) h0[i] = l0[i] - ((l1[i] + l2[i] + 2) >> 2);
+                    } else {
+                        horizontal(l0, w.s0, w.s1, w.width);
+                        horizontal(w.lineBuf[2], w.s2, w.s3, w.width);
+                        for (int i = 0; i < w.width; i++) h0[i] = l0[i] - ((l2[i] + 1) >> 1);
+                    }
+                    decode(level);
+                    transform(level);
+                } else {
+                    quantizedLine(comp.subs[band + 1], ql);
+                    horizontal(h0, w.s0, w.s1, w.width);
+                    w.curLine++;
+                    w.curH++;
+                    w.tap = (w.tap + 1) % 5;
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- Das ganze Bild
 
     /**
      * Liest das Bild einer Spur.
      *
-     * @param at   wo die Daten der Spur beginnen: zuerst die Koepfe, mdatHdrSize Byte lang, dann die Kacheln
+     * @param at wo die Daten der Spur beginnen: zuerst die Koepfe, mdatHdrSize Byte lang, dann die Kacheln
      * @return die Messwerte als Bayer-Bild, so breit und hoch wie im Kopf
      */
     static short[] decode(byte[] d, Header h, long at, long size) throws IOException {
@@ -519,29 +1019,36 @@ final class Crx {
         if (tw < 0x16 || th < 0x16) throw new IOException("The file is damaged.");
         int cols = (pw + tw - 1) / tw;
         int rows = (ph + th - 1) / th;
+        if (pw - tw * (cols - 1) < 0x16 || ph - th * (rows - 1) < 0x16) throw new IOException("The file is damaged.");
         long data = at + h.headerSize();
         if (at < 0 || data > d.length || size > d.length - at) throw new IOException("The file is damaged.");
+        int levels = h.levels();
+        int subbands = 3 * levels + 1;
 
-        // Koepfe: je Kachel einer, darin je Ebene einer, darin das eine Teilband
+        Tile[] tiles = new Tile[rows * cols];
         int p = (int) at;
         int hdrEnd = (int) data;
-        int tiles = rows * cols;
-        long[] tileOffset = new long[tiles];
-        long[] tileExtra = new long[tiles];
-        long[][] compOffset = new long[tiles][4];
-        long[][] bandSize = new long[tiles][4];
-        boolean[][] partial = new boolean[tiles][4];
-        int[][] rounded = new int[tiles][4];
         long offset = 0;
-        for (int t = 0; t < tiles; t++) {
+        for (int t = 0; t < tiles.length; t++) {
+            Tile tile = new Tile();
+            tiles[t] = tile;
+            boolean lastCol = (t + 1) % cols == 0;
+            tile.width = lastCol ? pw - tw * (cols - 1) : tw;
+            if (cols > 1) tile.flag = lastCol ? LEFT : RIGHT | (t % cols != 0 ? LEFT : 0);
+            boolean lastRow = t >= tiles.length - cols;
+            tile.height = lastRow ? ph - th * (rows - 1) : th;
+            if (rows > 1) tile.flag |= lastRow ? TOP : BOTTOM | (t >= cols ? TOP : 0);
             if (p + 12 > hdrEnd) throw new IOException("The file is damaged.");
             int sign = u16(d, p);
             int hs = u16(d, p + 2);
             if ((sign != 0xFF01 || hs != 8) && (sign != 0xFF11 || hs != 8 && hs != 16)) throw new IOException("The file is damaged.");
             if (u16(d, p + 8) != t) throw new IOException("The file is damaged.");
             long tileSize = s32(d, p + 4) & 0xFFFFFFFFL;
-            tileOffset[t] = offset;
-            if (hs == 16) tileExtra[t] = (s32(d, p + 12) & 0xFFFFFFFFL) + u16(d, p + 16);
+            tile.offset = offset;
+            if (hs == 16) {
+                tile.qpSize = s32(d, p + 12) & 0xFFFFFFFFL;
+                tile.extra = u16(d, p + 16);
+            }
             p += hs + 4;
             offset += tileSize;
             long comps = 0;
@@ -549,27 +1056,49 @@ final class Crx {
                 if (p + 12 > hdrEnd) throw new IOException("The file is damaged.");
                 int cs = u16(d, p);
                 if (cs != 0xFF02 && cs != 0xFF12 || u16(d, p + 2) != 8 || (d[p + 8] & 0xFF) >> 4 != c) throw new IOException("The file is damaged.");
-                long compSize = s32(d, p + 4) & 0xFFFFFFFFL;
+                Comp comp = new Comp();
+                tile.comps[c] = comp;
+                comp.size = s32(d, p + 4) & 0xFFFFFFFFL;
                 int roundedBits = (d[p + 8] >> 1) & 3;
-                partial[t][c] = (d[p + 8] & 8) != 0;
-                rounded[t][c] = roundedBits == 0 ? 0 : 1 << (roundedBits - 1);
-                compOffset[t][c] = comps;
-                comps += compSize;
+                comp.partial = (d[p + 8] & 8) != 0;
+                if (roundedBits != 0 && (levels > 0 || !comp.partial)) throw new IOException("The file is damaged.");
+                comp.rounded = roundedBits == 0 ? 0 : 1 << (roundedBits - 1);
+                comp.offset = comps;
+                comps += comp.size;
                 p += 12;
-                // das einzige Teilband ohne Wavelets
-                if (p + 12 > hdrEnd) throw new IOException("The file is damaged.");
-                int bs = u16(d, p);
-                int bh = u16(d, p + 2);
-                long bandTotal = s32(d, p + 4) & 0xFFFFFFFFL;
-                if (bs == 0xFF03 && bh == 8) {
-                    int bitData = s32(d, p + 8);
-                    bandSize[t][c] = bandTotal - (bitData & 0x7FFFF);
-                } else if (bs == 0xFF13 && bh == 16) {
-                    bandSize[t][c] = bandTotal - u16(d, p + 16);
-                } else {
-                    throw new IOException("The file is damaged.");
+                comp.subs = new Sub[subbands];
+                long subOffset = 0;
+                for (int s = 0; s < subbands; s++) {
+                    Sub b = new Sub();
+                    comp.subs[s] = b;
+                    if (p + 4 > hdrEnd) throw new IOException("The file is damaged.");
+                    int bs = u16(d, p);
+                    int bh = u16(d, p + 2);
+                    if (p + bh + 4 > hdrEnd || (bs != 0xFF03 || bh != 8) && (bs != 0xFF13 || bh != 16)) throw new IOException("The file is damaged.");
+                    if (s != (d[p + 8] & 0xF0) >> 4) throw new IOException("The file is damaged.");
+                    long total = s32(d, p + 4) & 0xFFFFFFFFL;
+                    b.offset = subOffset;
+                    if (bs == 0xFF03) {
+                        int bitData = s32(d, p + 8);
+                        b.size = total - (bitData & 0x7FFFF);
+                        b.partial = (bitData & 0x8000000) != 0;
+                        b.qParam = (bitData >>> 19) & 0xFF;
+                    } else {
+                        if ((u16(d, p + 8) & 0xFFF) != 0 || u16(d, p + 18) != 0) throw new IOException("The file is damaged.");
+                        b.size = total - u16(d, p + 16);
+                        b.qStepBase = s32(d, p + 12);
+                        b.qStepMult = u16(d, p + 10);
+                        b.qParam = 0;
+                    }
+                    subOffset += total;
+                    p += bh + 4;
                 }
-                p += bh + 4;
+                processSubbands(h, tile, comp, levels);
+            }
+        }
+        if (h.version() == 0x200 && levels > 0) {
+            for (Tile tile : tiles) {
+                if (tile.qpSize > 0) tile.qStep = qSteps(d, data + tile.offset, Math.min(tile.qpSize, d.length - data - tile.offset), tile, levels);
             }
         }
 
@@ -587,26 +1116,46 @@ final class Crx {
             int y0 = 0;
             for (int tr = 0; tr < rows; tr++) {
                 int x0 = 0;
-                int height = tr < rows - 1 ? th : ph - th * (rows - 1);
                 for (int tc = 0; tc < cols; tc++) {
-                    int t = tr * cols + tc;
-                    int width = tc < cols - 1 ? tw : pw - tw * (cols - 1);
-                    long from = data + tileOffset[t] + tileExtra[t] + compOffset[t][plane];
-                    long length = bandSize[t][plane];
-                    if (length > 0) {
-                        Band band = new Band(new Bits(d, from, Math.min(length, d.length - from)), width, height, partial[t][plane], rounded[t][plane]);
-                        int[] line = new int[width];
-                        for (int y = 0; y < height; y++) {
-                            band.next(line);
-                            int row = base[plane] + 4 * pw * (y0 + y) + 2 * x0;
-                            for (int x = 0; x < width; x++) out[row + 2 * x] = (short) Math.max(0, Math.min(max, median + line[x]));
+                    Tile tile = tiles[tr * cols + tc];
+                    Comp comp = tile.comps[plane];
+                    long from = data + tile.offset + tile.qpSize + tile.extra + comp.offset;
+                    for (int s = 0; s < subbands; s++) {
+                        Sub b = comp.subs[s];
+                        b.buf = new int[Math.max(1, b.width) + 2];
+                        if (b.size > 0) {
+                            long start = from + b.offset;
+                            boolean partial = comp.partial && s == 0;
+                            b.param = new Band(new Bits(d, start, Math.max(0, Math.min(b.size, d.length - start))), b.width, b.height, partial,
+                                    partial ? comp.rounded : 0);
                         }
                     }
-                    x0 += width;
+                    int[] line;
+                    if (levels > 0) {
+                        Planes planes = new Planes(comp, tile.flag, tile, levels, tile.qStep);
+                        planes.initialize(levels);
+                        for (int y = 0; y < tile.height; y++) {
+                            planes.decode(levels - 1);
+                            planes.transform(levels - 1);
+                            line = planes.getLine(levels - 1);
+                            put(out, base[plane] + 4 * pw * (y0 + y) + 2 * x0, line, tile.width, median, max);
+                        }
+                    } else if (comp.subs[0].size > 0) {
+                        line = new int[tile.width + 2];
+                        for (int y = 0; y < tile.height; y++) {
+                            comp.subs[0].param.next(line);
+                            put(out, base[plane] + 4 * pw * (y0 + y) + 2 * x0, line, tile.width, median, max);
+                        }
+                    }
+                    x0 += tile.width;
                 }
-                y0 += height;
+                y0 += tiles[tr * cols].height;
             }
         }
         return out;
+    }
+
+    private static void put(short[] out, int row, int[] line, int width, int median, int max) {
+        for (int x = 0; x < width; x++) out[row + 2 * x] = (short) Math.max(0, Math.min(max, median + line[x]));
     }
 }
