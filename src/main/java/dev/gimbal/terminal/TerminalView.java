@@ -927,8 +927,8 @@ public final class TerminalView extends Region {
 
     public void paste(String text) {
         if (session == null || text.isEmpty()) return;
-        String clean = sanitizePaste(text);
-        boolean multiline = clean.stripTrailing().indexOf('\r') >= 0;
+        String clean = pasted(text);
+        boolean multiline = clean.indexOf('\r') >= 0;
         if (multiline && !display.bracketedPaste && settings.terminal.warnOnMultilinePaste
                 && !confirmPaste.test(text)) return;
         setScrollOffset(0);
@@ -937,6 +937,16 @@ public final class TerminalView extends Region {
         } else {
             session.send(clean);
         }
+    }
+
+    /**
+     * Was beim Einfuegen ankommt. Eine einzelne Zeile verliert ihr Ende samt Umbruch, wie mit "trimPaste" in Windows
+     * Terminal: Von einer Webseite kopiert, liefe der Befehl sonst schon beim Einfuegen los, ohne jede Rueckfrage.
+     */
+    static String pasted(String text) {
+        String clean = sanitizePaste(text);
+        String trimmed = clean.stripTrailing();
+        return trimmed.indexOf('\r') >= 0 ? clean : trimmed;
     }
 
     /** Ohne Steuerzeichen: Sonst koennte eingefuegter Text den Einfuegemodus beenden und Befehle ausloesen. */

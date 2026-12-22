@@ -61,6 +61,14 @@ class TerminalTest {
         assertEquals("tab\tok äöü", TerminalView.sanitizePaste("tab\tok äöü"));
     }
 
+    /** Eine Zeile von einer Webseite, mit Umbruch am Ende: Sie darf nicht schon beim Einfuegen loslaufen. */
+    @Test
+    void aSinglePastedLineDoesNotRunByItself() {
+        assertEquals("npm install foo", TerminalView.pasted("npm install foo\r\n"));
+        assertEquals("ls", TerminalView.pasted("ls  \n\n"));
+        assertEquals("a\rb\r", TerminalView.pasted("a\nb\n"), "mehrere Zeilen bleiben, wie sie sind; dafuer gibt es die Rueckfrage");
+    }
+
     @Test
     void encodesKeys() {
         assertArrayEquals(new byte[]{3}, KeyEncoder.encode(KeyCode.C, true, false, false));
