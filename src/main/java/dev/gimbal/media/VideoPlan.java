@@ -208,6 +208,16 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
      * passt; ohne Ton ist es dort still.
      */
     static VideoPlan join(List<Info> infos, List<Path> sources, Output out, Path target) {
+        return join(infos, sources, out, target, 0);
+    }
+
+    /**
+     * Wie oben, mit einem Uebergang zwischen den Clips: Bild und Ton blenden so viele Sekunden ineinander. Laenger als die
+     * Haelfte des kuerzesten Clips wird er nicht, sonst ueberlappten sich zwei Uebergaenge.
+     *
+     * @param blend Sekunden; 0 = harter Schnitt
+     */
+    static VideoPlan join(List<Info> infos, List<Path> sources, Output out, Path target, double blend) {
         Info first = infos.get(0);
         Size size = size(first, State.of(CutList.whole(1)), out);
         List<String> a = new ArrayList<>();
@@ -227,7 +237,28 @@ record VideoPlan(List<String> arguments, Map<String, Content> files) {
                     .append("[a").append(i).append("];");
             all.append("[v").append(i).append("][a").append(i).append(']');
         }
-        f.append(all).append("concat=n=").append(infos.size()).append(":v=1:a=1[v][a]");
+        double shortest = infos.stream().mapToDouble(Info::seconds).min().orElse(0);
+        double d = Math.min(blend, shortest / 2);
+        if (infos.size() < 2 || d < 0.04) {
+            f.append(all).append("concat=n=").append(infos.size()).append(":v=1:a=1[v][a]");
+        } else {
+            // Je Uebergang ein xfade fuer das Bild und ein acrossfade fuer den Ton; der Film wird um ihre Laenge kuerzer
+            String v = "v0";
+            String s = "a0";
+            double at = infos.get(0).seconds();
+            for (int i = 1; i < infos.size(); i++) {
+                String nv = i == infos.size() - 1 ? "v" : "x" + i;
+                String ns = i == infos.size() - 1 ? "a" : "y" + i;
+                f.append('[').append(v).append("][v").append(i).append("]xfade=transition=fade:duration=").append(number(d))
+                        .append(":offset=").append(number(at - d)).append('[').append(nv).append("];");
+                f.append('[').append(s).append("][a").append(i).append("]acrossfade=d=").append(number(d)).append('[').append(ns).append(']')
+                        .append(i == infos.size() - 1 ? "" : ";");
+                at += infos.get(i).seconds() - d;
+                v = nv;
+                s = ns;
+            }
+            seconds = at;
+        }
         a.addAll(List.of("-filter_complex", f.toString(), "-map", "[v]", "-map", "[a]"));
         a.addAll(out.format().pictureCodec(bits(size, first.fps(), seconds, out, true)));
         a.addAll(out.format().soundCodec());

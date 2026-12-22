@@ -52,6 +52,11 @@ final class Converter {
 
     /** Haengt Videos aneinander, in dieser Reihenfolge. */
     static Path join(List<Path> sources, Output out, Ffmpeg.Job job, DoubleConsumer progress) throws IOException {
+        return join(sources, out, 0, job, progress);
+    }
+
+    /** @param blend Sekunden Ueberblendung zwischen zwei Videos, 0 = harter Schnitt */
+    static Path join(List<Path> sources, Output out, double blend, Ffmpeg.Job job, DoubleConsumer progress) throws IOException {
         List<Info> infos = new ArrayList<>();
         for (Path p : sources) {
             Info info = Ffmpeg.probe(p);
@@ -59,7 +64,7 @@ final class Converter {
             infos.add(info);
         }
         Path target = ImageFiles.freeName(sources.get(0), "-joined", out.format().extension);
-        run(target, temp -> VideoPlan.join(infos, sources, out, temp), infos.stream().mapToDouble(Info::seconds).sum(), job, progress);
+        run(target, temp -> VideoPlan.join(infos, sources, out, temp, blend), infos.stream().mapToDouble(Info::seconds).sum(), job, progress);
         return target;
     }
 

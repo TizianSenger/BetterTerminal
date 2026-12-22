@@ -163,7 +163,7 @@ Wer nur Anfang oder Ende kürzt, bekommt das in Sekunden und ohne Verlust, der S
 - **Videos:** MP4, MOV, MKV, WebM, AVI, WMV, GIF oder nur der Ton. Passen Bild und Ton unverändert in das neue Format, etwa von MP4 nach MOV, dauert es Sekunden und verliert nichts. Untertitel fallen weg.
 - **Bilder und Ton:** alle Formate, die Gimbal speichern kann.
 - **Mehrere Dateien:** mit **Add files** dazunehmen. Bilder und Videos bekommen auf Wunsch alle denselben Look, Videos auch 4K und 60 Bilder je Sekunde.
-- **Videos zusammenfügen:** bei mehreren Videos **Join them into one video** ankreuzen. Alle bekommen die Größe des ersten.
+- **Videos zusammenfügen:** bei mehreren Videos **Join them into one video** ankreuzen. Alle bekommen die Größe des ersten. Unter **Transition** lässt sich ein Übergang wählen: Bild und Ton blenden 0,5, 1 oder 2 Sekunden ineinander, der fertige Film wird um jede Blende so viel kürzer.
 
 **Media: stop converting** bricht ab.
 

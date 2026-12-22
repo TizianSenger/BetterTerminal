@@ -185,6 +185,19 @@ class VideoEditorTest {
         assertEquals("240x240, 2 s, silent", Films.describe(file));
     }
 
+    /** "Keep only" behaelt die Auswahl; ohne Auswahl bleibt nichts uebrig, das sagt der Editor. Abspielen endet am Ende. */
+    @Test
+    void keepsOnlyTheSelectionAndPlaysToTheEnd() throws Exception {
+        select(0.25, 0.5);
+        click("Keep only");
+        assertShows("/ 0:01.0");
+        Fx.run(() -> test.app.commands.run("media.adjust"));
+        Fx.run(() -> test.app.commands.run("media.adjust"));
+        select(0.8, 0.8);
+        press(KeyCode.SPACE);
+        Fx.await("am Ende angehalten", 10, () -> TestApp.text(find(".media-bar")).contains("0:01.0 / 0:01.0"));
+    }
+
     /** Mit Auswahl gilt das Tempo nur fuer sie: zwei Sekunden in Zeitlupe machen aus vier Sekunden sechs. */
     @Test
     void slowMotionForTheSelection() throws Exception {

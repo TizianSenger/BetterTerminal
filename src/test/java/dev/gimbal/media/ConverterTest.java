@@ -123,6 +123,20 @@ class ConverterTest {
         assertThrows(IOException.class, () -> Converter.join(List.of(first, song), Output.STANDARD, new Ffmpeg.Job(), p -> { }));
     }
 
+    /** Mit Uebergang: Bild und Ton blenden ineinander, und der Film wird um jede Blende kuerzer. */
+    @Test
+    void joinsWithACrossfade() throws Exception {
+        Path first = copy("eins.mp4");
+        Path made = Converter.join(List.of(first, first, first), new Output(MediaFormat.MP4, 0, 0, false), 1, new Ffmpeg.Job(), p -> { });
+        assertEquals("320x240, 10 s, sound", Films.describe(made), "3 mal 4 s, zwei Uebergaenge zu je 1 s");
+        String args = String.join(" ", VideoPlan.join(List.of(Ffmpeg.probe(first), Ffmpeg.probe(first)), List.of(first, first),
+                Output.STANDARD, dir.resolve("x.mp4"), 9).arguments());
+        assertTrue(args.contains("xfade=transition=fade:duration=2"), "hoechstens die Haelfte des kuerzesten: " + args);
+        assertTrue(args.contains("acrossfade=d=2"), args);
+        assertFalse(String.join(" ", VideoPlan.join(List.of(Ffmpeg.probe(first)), List.of(first), Output.STANDARD, dir.resolve("y.mp4"), 1).arguments()).contains("xfade"),
+                "ein einzelnes Video braucht keinen Uebergang");
+    }
+
     @Test
     void saysWhatIsMissing() throws Exception {
         Path song = Wavs.write(dir.resolve("lied.wav"), 8000, 16, 1, 1, t -> 0.1);

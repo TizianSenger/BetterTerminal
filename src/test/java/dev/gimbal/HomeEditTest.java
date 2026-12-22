@@ -103,4 +103,29 @@ class HomeEditTest {
         Fx.run(() -> button("Done").fire());
         TestApp.assertNoErrors();
     }
+    /** Das Widget mit den Repositorys: zuletzt besuchte Ordner mit Branch und offener Arbeit; ein Klick oeffnet das Projekt. */
+    @Test
+    void repositoriesWidget() throws Exception {
+        Path repo = java.nio.file.Files.createDirectories(dir.toRealPath().resolve("lager"));
+        for (String[] c : new String[][]{{"init", "-q", "-b", "main"}, {"config", "user.email", "t@example.invalid"}, {"config", "user.name", "T"}}) {
+            new ProcessBuilder(java.util.stream.Stream.concat(java.util.stream.Stream.of("git"), java.util.Arrays.stream(c)).toList())
+                    .directory(repo.toFile()).start().waitFor();
+        }
+        java.nio.file.Files.writeString(repo.resolve("neu.txt"), "x");
+        Fx.run(() -> {
+            app.app.history.visit(repo);
+            app.app.settings.update(s -> s.home.tiles = new java.util.ArrayList<>(List.of(new dev.gimbal.core.Settings.Tile("repos", 4, 2))));
+            dev.gimbal.ui.GimbalTab old = app.active();
+            app.app.commands.run("settings.open");
+            app.window.closeTab(old);
+            app.app.commands.run("home.open");
+        });
+        Fx.await("Repository gezeigt", 20, () -> TestApp.text(app.active().content()).contains("lager"));
+        assertTrue(Fx.get(() -> TestApp.text(app.active().content())).contains("main"));
+        Fx.run(() -> app.active().content().lookupAll(".button").stream().filter(b -> TestApp.text(b).contains("lager")).findFirst()
+                .map(Button.class::cast).orElseThrow().fire());
+        Fx.await("Projekt offen", 10, () -> repo.equals(app.window.directoryProperty().get()) || app.window.isProjectOpen(repo));
+        Fx.run(() -> app.app.settings.update(s -> s.home.tiles = null));
+        TestApp.assertNoErrors();
+    }
 }

@@ -107,10 +107,13 @@ class ConvertDialogTest {
             choose("Resolution", "480");
             assertFalse(box("Look").isVisible());
             assertTrue(d.lookupAll(".check-box").stream().noneMatch(c -> ((CheckBox) c).getText().contains("4K") && c.isVisible()), "beim Zusammenfuegen nicht");
+            assertTrue(box("Transition").isVisible(), "beim Zusammenfuegen ein Uebergang zur Wahl");
+            box("Transition").setValue(1.0);
+            assertEquals("Crossfade, 1 s", box("Transition").getConverter().toString(1.0));
         }, "Convert");
         Path joined = dir.resolve("zweiter-joined.webm");
         Fx.await("ein Video", 60, () -> test.active() instanceof MediaTab t && t.file().equals(joined));
-        assertEquals("320x240, 8 s, sound", Films.describe(joined));
+        assertEquals("320x240, 7 s, sound", Films.describe(joined), "zwei mal 4 s, 1 s Ueberblendung");
     }
 
     @Test
