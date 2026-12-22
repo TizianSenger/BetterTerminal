@@ -44,6 +44,10 @@ class DebugSessionTest {
                     Farbe farbe = Farbe.ROT;
                     Integer box = 5;
                     String leer = null;
+                    boolean an = true;
+                    char zeichen = 'x';
+                    float wenig = 1.5f;
+                    double viel = 2.5;
                     Probe probe = new Probe();
                     int ergebnis = probe.rechne(20);
                     Runnable r = () -> {
@@ -196,7 +200,7 @@ class DebugSessionTest {
         session.setBreakpoints(List.of(new Lines("demo/Probe.java", java.util.Map.of(
                 line("int innen"), "1 == 2",
                 line("return b"), "a == 19 || b > 100",
-                line("Runnable r"), "ergebnis == 41 && leer == null && box == 5 && zahlen[1] == 4 && gaeste.size() == 2 && farbe.name() == \"ROT\"",
+                line("Runnable r"), "ergebnis == 41 && leer == null && box == 5 && zahlen[1] == 4 && gaeste.size() == 2 && farbe.name() == \"ROT\" && an == true && zeichen == 'x' && wenig > 1 && viel == 2.5",
                 line("System.out.println(\"fertig"), "gibtsNicht > 3"))));
         session.resume();
         Stop s = stop();

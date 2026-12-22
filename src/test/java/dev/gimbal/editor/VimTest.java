@@ -196,6 +196,22 @@ class VimTest {
                 () -> assertEquals(c[2], after(c[0], c[1]))));
     }
 
+    /** Jeder Befehl nach dem Doppelpunkt, den Gimbal kennt, einmal. */
+    @Test
+    void everyColonCommand() {
+        FakeHost host = new FakeHost("|eins\nzwei eins\ndrei");
+        Vim vim = new Vim(host);
+        press(vim, host, ":x<CR>:wa<CR>:bn<CR>:bp<CR>:sp<CR>:only<CR>:term<CR>:noh<CR>:e<CR>");
+        assertEquals(List.of("save", "close false", "file.saveAll", "tab.next", "tab.previous", "view.split", "view.split", "tab.new", "file.find"), host.ran);
+        press(vim, host, ":w other.txt<CR>");
+        assertEquals("Saving under another name is not supported", vim.commandLine());
+        press(vim, host, ":y<CR>");
+        press(vim, host, ":s/eins/EINS/<CR>j&");
+        assertTrue(host.text.contains("EINS"), host.text);
+        press(vim, host, ":d<CR>:u<CR>:red<CR>");
+        assertFalse(host.text.isEmpty());
+    }
+
     @Test
     void blockModeShowsItself() {
         FakeHost host = new FakeHost("|abc\ndef");

@@ -192,4 +192,29 @@ class EditorEdgesTest {
         app.reset();
         TestApp.assertNoErrors();
     }
+    /** Suchen im Editor: Enter vor, Umschalt+Enter zurueck (auch ueber den Anfang hinweg), leeres Feld, Esc schliesst. */
+    @Test
+    void findBarWithTheKeyboard() throws Exception {
+        app.reset();
+        Path file = Files.writeString(dir.resolve("suche.txt"), "Apfel eins\nBirne\nApfel zwei\nApfel drei\n");
+        EditorTab tab = open(file);
+        Fx.run(() -> tab.command("find"));
+        javafx.scene.control.TextField query = Fx.get(() -> (javafx.scene.control.TextField) app.active().content().lookup(".find-bar .text-field"));
+        Fx.run(() -> query.setText("Apfel"));
+        Fx.await("erster Treffer", 5, () -> "Apfel".equals(app.code().getSelectedText()));
+        Fx.run(() -> {
+            app.code().moveTo(0);
+            query.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER, true, false, false, false));
+        });
+        assertEquals(3, (int) Fx.get(() -> app.code().getCurrentParagraph()), "zurueck vom Anfang: der letzte Treffer");
+        Fx.run(() -> query.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER, true, false, false, false)));
+        assertEquals(2, (int) Fx.get(() -> app.code().getCurrentParagraph()), "davor");
+        Fx.run(() -> query.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER, false, false, false, false)));
+        Fx.run(() -> query.setText(""));
+        Fx.run(() -> app.active().content().lookup(".find-bar").fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                "", "", javafx.scene.input.KeyCode.ESCAPE, false, false, false, false)));
+        Fx.await("geschlossen", 5, () -> app.active().content().lookup(".find-bar") == null);
+        app.reset();
+        TestApp.assertNoErrors();
+    }
 }

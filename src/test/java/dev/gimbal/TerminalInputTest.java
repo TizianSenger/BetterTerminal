@@ -359,6 +359,21 @@ class TerminalInputTest {
         key(KeyCode.C, false, true); // Strg+C ohne Auswahl bricht ab
         key(KeyCode.ESCAPE, false, false);
         run("[Console]::Write(\"$([char]27)[?1003l$([char]27)[?1000l\")");
+        // Strg+Klick auf einen Ordner geht dorthin, auf "Datei.java:5" aus einem Stacktrace sucht Gimbal im Projekt
+        Files.createDirectories(dir.resolve("unterordner"));
+        Files.writeString(dir.resolve("Gesucht.java"), "class Gesucht {}\n");
+        run("\"unterordner\"; \"at x.Gesucht(Gesucht.java:1)\"; \"nicht:da\"");
+        click(cell(rowOf("unterordner"), colOf(rowOf("unterordner"), "unterordner") + 2), MouseButton.PRIMARY, 1, false, true);
+        int trace = rowOf("(Gesucht.java:1)");
+        click(cell(trace, colOf(trace, "Gesucht.java:1") + 2), MouseButton.PRIMARY, 1, false, true);
+        Fx.await("im Projekt gefunden", 10, () -> app.active() instanceof dev.gimbal.editor.EditorTab e && e.file().endsWith("Gesucht.java"));
+        Fx.run(() -> app.window.bringToFront(tab));
+
+        // Ein langer Befehl, waehrend niemand hinsieht: eine Meldung, wenn er fertig ist
+        Fx.run(() -> app.app.settings.update(s -> s.terminal.notifyAfterSeconds = 1));
+        run("Start-Sleep -Seconds 2");
+        Fx.run(() -> app.app.settings.update(s -> s.terminal.notifyAfterSeconds = 30));
+
         // Tasten ohne eigene Zeichen, etwa F5 und Pfeile, gehen kodiert an die Shell
         key(KeyCode.F5, false, false);
         key(KeyCode.UP, false, false);
