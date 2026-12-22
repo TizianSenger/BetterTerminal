@@ -30,7 +30,11 @@ class CameraSamplesTest {
         "xt2.raf, 0.95", // Fujifilm X-Trans, 16 Bit
         "m50.cr3, 0.95", // Canon CR3, verlustfrei mit CRX
         "eosr-craw.cr3, 0.95", // Canon C-RAW, Wavelets mit alter Quantisierung
-        "4659.cr3, 0.95"}) // Canon C-RAW, Version 2 mit Quantisierung je Stelle
+        "4659.cr3, 0.95", // Canon C-RAW, Version 2 mit Quantisierung je Stelle
+        // X-S10: Die Kamera schneidet enger und saettigt kraeftiger; dieselbe Zahl auch unkomprimiert, siehe unten
+        "xs10-plain.raf, 0.80",
+        "xs10-lossless.raf, 0.80", // Fujifilm X-Trans, verlustfrei komprimiert
+        "xs10-lossy.raf, 0.80"}) // Fujifilm X-Trans, verlustbehaftet komprimiert
     void developsLikeTheCamera(String name, double least) throws Exception {
         Path file = SAMPLES.resolve(name);
         Assumptions.assumeTrue(Files.isRegularFile(file), "Beispiel fehlt: " + name);
@@ -42,6 +46,20 @@ class CameraSamplesTest {
         assertNotNull(camera);
         double r = correlation(small(developed), small(camera));
         assertTrue(r >= least, name + ": Uebereinstimmung mit dem Bild der Kamera nur " + r);
+    }
+
+    /** Komprimiert entwickelt wie unkomprimiert: drei Aufnahmen derselben Tafel, kaum ein Unterschied. */
+    @Test
+    void compressedFujifilmLikeUncompressed() throws Exception {
+        Path plain = SAMPLES.resolve("xs10-plain.raf");
+        Assumptions.assumeTrue(Files.isRegularFile(plain) && Files.isRegularFile(SAMPLES.resolve("xs10-lossless.raf")));
+        BufferedImage reference = small(RawPhoto.read(Files.readAllBytes(plain)).develop(RawPhoto.Settings.NONE));
+        for (String name : new String[]{"xs10-lossless.raf", "xs10-lossy.raf"}) {
+            RawPhoto photo = RawPhoto.read(Files.readAllBytes(SAMPLES.resolve(name)));
+            assertTrue(photo.developed(), name + ": " + photo.problem());
+            double r = correlation(small(photo.develop(RawPhoto.Settings.NONE)), reference);
+            assertTrue(r >= 0.98, name + " gegen unkomprimiert nur " + r);
+        }
     }
 
     private static BufferedImage small(BufferedImage s) {

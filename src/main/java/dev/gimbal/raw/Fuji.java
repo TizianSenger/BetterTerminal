@@ -80,9 +80,20 @@ final class Fuji {
         int at = raw + f.whole(0xF007, 0);
         long length = f.whole(0xF008, 0) & 0xFFFFFFFFL;
         short[] values;
-        if (length >= 2L * w * h) values = sixteen(data, at, w, h, b.little());
-        else if (bits == 12 && length >= 3L * w * h / 2) values = twelve(data, at, w, h);
-        else throw new IOException("Compressed Fujifilm files are not supported yet.");
+        if (FujiCompressed.is(data, at)) {
+            // Komprimiert, verlustfrei oder verlustbehaftet: eigener Kopf mit Groesse und Tiefe
+            FujiCompressed.Header ch = FujiCompressed.header(data, at);
+            w = ch.width();
+            h = ch.height();
+            bits = ch.bits();
+            values = FujiCompressed.decode(data, at, ch, xtrans != null ? xtrans : Makers.RGGB);
+        } else if (length >= 2L * w * h) {
+            values = sixteen(data, at, w, h, b.little());
+        } else if (bits == 12 && length >= 3L * w * h / 2) {
+            values = twelve(data, at, w, h);
+        } else {
+            throw new IOException(Makers.UNSUPPORTED);
+        }
 
         double[] blacks = f.numbers(0xF00A);
         double black = blacks == null || blacks.length == 0 ? 0 : blacks[0];
