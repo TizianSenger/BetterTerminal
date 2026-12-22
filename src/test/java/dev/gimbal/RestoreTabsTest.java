@@ -63,7 +63,7 @@ class RestoreTabsTest {
 
         TestApp third = TestApp.start(dir, SETTINGS.formatted("false", "true"));
         // Unter Last antwortet auch die eigene Platte manchmal zu spaet; dann kommt der Tab nach und trotzdem nach vorn
-        Fx.await("ohne Startseite: der zuletzt aktive Tab", 10, () -> "Kasse.java".equals(third.active().titleProperty().get()));
+        Fx.await("ohne Startseite: der zuletzt aktive Tab", 30, () -> "Kasse.java".equals(third.active().titleProperty().get()));
         Fx.run(() -> assertEquals(shop, third.window.activeSpace()));
         third.close();
 

@@ -62,6 +62,9 @@ final class Cr3 {
     /** Eine Spur mit Messwerten: ihr Kopf und wo ihre Daten stehen. */
     record Track(Crx.Header header, long offset, long size) {}
 
+    /** Die Spur mit den zeitbezogenen Angaben (CTMD): dort steht bei CR3 der Weissabgleich. */
+    record Meta(long offset, long size) {}
+
     static Shot read(byte[] d) throws IOException {
         Box moov = null;
         for (Box b : boxes(d, 0, d.length)) if (b.type().equals("moov")) moov = b;
@@ -69,6 +72,7 @@ final class Cr3 {
         Tiff ifd0 = null;
         Tiff maker = null;
         Track best = null;
+        Meta meta = null;
         for (Box b : boxes(d, moov.body(), moov.end())) {
             if (b.type().equals("uuid") && b.body() + 16 <= b.end()) {
                 // Canon: 85c0b687-820f-11e0-8111-f4ce462b6a48, darin CMT1 bis CMT4
@@ -78,6 +82,8 @@ final class Cr3 {
                 }
             } else if (b.type().equals("trak")) {
                 Track t = track(d, b);
+                Meta m = meta(d, b);
+                if (m != null) meta = m;
                 if (t != null && (best == null || (long) t.header().width() * t.header().height() > (long) best.header().width() * best.header().height())) best = t;
             }
         }
@@ -89,6 +95,7 @@ final class Cr3 {
         int height = h.height();
 
         Folder note = maker == null ? new Folder() : maker.first();
+        Folder colors = meta == null ? null : colors(d, meta);
         int[] crop = {0, 0, w, height};
         double[] black = Makers.same(0);
         Entry info = note.get(SENSOR_INFO);
@@ -106,7 +113,7 @@ final class Cr3 {
             case 3 -> new int[]{2, 1, 1, 0};
             default -> Makers.RGGB;
         };
-        return new Shot(Sensor.of(w, height, 1, values, cfa, black, white, crop), Canon.balance(note.get(COLORS)), c.matrix(), ifd0.first().whole(0x112, 1));
+        return new Shot(Sensor.of(w, height, 1, values, cfa, black, white, crop), Canon.balance(colors != null ? colors.get(COLORS) : note.get(COLORS)), c.matrix(), ifd0.first().whole(0x112, 1));
     }
 
     /** Die Spur, wenn sie Messwerte von CRX hat: trak/mdia/minf/stbl mit stsd (CRAW mit CMP1), stsz und co64. */
@@ -134,6 +141,71 @@ final class Cr3 {
             }
         }
         return header == null || offset < 0 || size <= 0 ? null : new Track(header, offset, size);
+    }
+
+    /** Die Spur, wenn ihr Inhalt CTMD ist. */
+    private static Meta meta(byte[] d, Box trak) throws IOException {
+        Box mdia = child(d, trak, "mdia");
+        Box minf = mdia == null ? null : child(d, mdia, "minf");
+        Box stbl = minf == null ? null : child(d, minf, "stbl");
+        if (stbl == null) return null;
+        boolean ctmd = false;
+        long offset = -1;
+        long size = -1;
+        for (Box b : boxes(d, stbl.body(), stbl.end())) {
+            switch (b.type()) {
+                case "stsd" -> ctmd = find(d, b.body(), b.end(), "CTMD") >= 0;
+                case "stsz" -> {
+                    long fixed = Crx.s32(d, b.body() + 4) & 0xFFFFFFFFL;
+                    size = fixed != 0 ? fixed : Crx.s32(d, b.body() + 12) & 0xFFFFFFFFL;
+                }
+                case "co64" -> offset = (Crx.s32(d, b.body() + 8) & 0xFFFFFFFFL) << 32 | Crx.s32(d, b.body() + 12) & 0xFFFFFFFFL;
+                case "stco" -> offset = Crx.s32(d, b.body() + 8) & 0xFFFFFFFFL;
+                default -> { }
+            }
+        }
+        return ctmd && offset >= 0 && size > 0 && offset + size <= d.length ? new Meta(offset, size) : null;
+    }
+
+    /**
+     * Die Makernote mit den Farbdaten aus der CTMD-Spur: Datensaetze aus Laenge (4 Byte) und Art (2 Byte), alles in
+     * Little Endian; in den Arten 7 und 8 stehen ab Byte 12 Eintraege aus Laenge und Tag, und Tag 0x927c ist eine
+     * Makernote als eigenes TIFF. null, wenn keine darin ist.
+     */
+    static Folder colors(byte[] d, Meta m) {
+        long end = m.offset() + m.size();
+        long at = m.offset();
+        try {
+            while (at + 6 < end) {
+                long size = le32(d, at);
+                int type = (d[(int) at + 4] & 0xFF) | (d[(int) at + 5] & 0xFF) << 8;
+                if (size < 1 || at + size > end) return null;
+                if (type == 7 || type == 8) {
+                    for (long p = at + 12; p + 8 < at + size; ) {
+                        long length = le32(d, p);
+                        long tag = le32(d, p + 4);
+                        if (length < 8 || p + length > at + size) return null;
+                        if (tag == 0x927C) {
+                            // nur das erste Verzeichnis: dahinter verweist die Kette ins Leere
+                            byte[] note = Arrays.copyOfRange(d, (int) p + 8, (int) (p + length));
+                            Tiff.Bytes bytes = new Tiff.Bytes(note, note[0] == 'I');
+                            Folder first = Tiff.folder(bytes, bytes.u32(4), 0);
+                            if (first.get(COLORS) != null) return first;
+                        }
+                        p += length;
+                    }
+                }
+                at += size;
+            }
+        } catch (IOException | RuntimeException e) {
+            return null; // dann eben ohne Weissabgleich der Kamera
+        }
+        return null;
+    }
+
+    private static long le32(byte[] d, long at) {
+        int i = (int) at;
+        return (d[i] & 0xFFL) | (d[i + 1] & 0xFFL) << 8 | (d[i + 2] & 0xFFL) << 16 | (d[i + 3] & 0xFFL) << 24;
     }
 
     private static int find(byte[] d, int from, int to, String type) {

@@ -78,7 +78,10 @@ final class Canon {
         int at = switch (colors.count()) {
             case 582 -> 0x19;
             case 653 -> 0x22;
-            case 5120, 1816, 1820, 1824, 2024, 3656 -> 0x47;
+            case 5120, 1816, 1820, 1824 -> 0x47;
+            // nur in CR3: 1D X Mark III, R5, R6 (Version 10) und R3, R6 Mark II, R7, R8, R10, R50 (Version 11), wie in LibRaw
+            case 1770, 2024, 3656 -> 0x55;
+            case 3973, 3778 -> 0x69;
             default -> 0x3F;
         };
         if (colors.count() < 2 * at) return null;
