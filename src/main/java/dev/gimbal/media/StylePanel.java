@@ -68,6 +68,8 @@ final class StylePanel implements AreaHandles.Subject {
     private static final double SNAP = 0.02;
     private static final long TOGETHER_NANOS = 900_000_000L;
     private static final String ALL = "All";
+    /** Laengere Seite der roten Vorschau von Kreisen und Verlaeufen. */
+    private static final int TINT = 480;
 
     private final AppContext app;
     private final Subject subject;
@@ -92,6 +94,15 @@ final class StylePanel implements AreaHandles.Subject {
     private final VBox areaFields = new VBox(12);
     private final Map<Param, Slider> areaSliders = new EnumMap<>(Param.class);
     private final CheckBox inverted = new CheckBox("Everywhere else instead");
+    private final CheckBox overlay = new CheckBox("Show the area in red");
+    /** Der Bereich, ueber dessen Zeile die Maus steht; -1 = keiner. */
+    private int hovered = -1;
+    /** Der Editor zeigt Bereiche rot; beim Video nicht. */
+    private boolean red;
+    /** Die rote Vorschau des zuletzt gezeigten Bereichs, er ist unveraenderlich. */
+    private Area tinted;
+    private javafx.scene.image.Image tint;
+    private final FlowPane ideas = new FlowPane(6, 6);
     private int area = -1;
     /** Zieht die Griffe auf dem Bild nach. */
     private Runnable areasMoved = () -> { };
@@ -270,7 +281,6 @@ final class StylePanel implements AreaHandles.Subject {
     }
 
     private Node areasPage() {
-        FlowPane ideas = new FlowPane(6, 6);
         for (Area.Idea idea : Area.IDEAS) {
             Button b = Ui.button(idea.name(), idea.icon(), () -> addArea(idea.area()));
             b.setTooltip(Ui.tooltip(idea.help()));
@@ -279,7 +289,13 @@ final class StylePanel implements AreaHandles.Subject {
         }
         areaFields.getChildren().addAll(MediaUi.line(), Ui.label("In this area", "section-title"));
         areaSliders.forEach((p, s) -> areaFields.getChildren().add(row(p, s)));
-        areaFields.getChildren().addAll(inverted, MediaUi.button("Delete area", "fth-trash-2", "Remove this area", this::deleteArea));
+        overlay.setSelected(true);
+        overlay.setFocusTraversable(false);
+        overlay.setTooltip(Ui.tooltip("Red shows where the area works; hidden while you drag a slider"));
+        overlay.selectedProperty().addListener((o, a, on) -> areasMoved.run());
+        // Beim Ziehen will man die Wirkung sehen, nicht das Rot
+        areaSliders.values().forEach(s -> s.valueChangingProperty().addListener((o, a, on) -> areasMoved.run()));
+        areaFields.getChildren().addAll(inverted, overlay);
         areaFields.managedProperty().bind(areaFields.visibleProperty());
         return Studio.sheet("Areas", Ui.label("Changes only a part of the picture. Add an area, then drag its dots into place.", "muted", "wrap"),
                 ideas, areaList, areaFields);
@@ -362,6 +378,56 @@ final class StylePanel implements AreaHandles.Subject {
         areasMoved = r;
     }
 
+    /**
+     * Bietet an, das Motiv oder den Hintergrund von der KI finden zu lassen, wie "Select Subject" in Lightroom.
+     *
+     * @param find bekommt true fuer den Hintergrund
+     */
+    void canFind(java.util.function.Consumer<Boolean> find) {
+        Button subjectButton = Ui.button("Subject", "fth-user", () -> find.accept(false), "ai-button");
+        subjectButton.setTooltip(Ui.tooltip("The AI finds the main person or thing"));
+        Button backgroundButton = Ui.button("Background", "fth-image", () -> find.accept(true), "ai-button");
+        backgroundButton.setTooltip(Ui.tooltip("The AI finds everything behind the subject"));
+        for (Button b : new Button[]{subjectButton, backgroundButton}) {
+            b.setFocusTraversable(false);
+            b.setDisable(!dev.gimbal.ai.Vision.available());
+        }
+        ideas.getChildren().addAll(0, List.of(subjectButton, backgroundButton));
+        red = true;
+    }
+
+    /**
+     * Rot, wo der Bereich wirkt, ueber den die Maus faehrt, sonst der ausgewaehlte. Waehrend ein Regler gezogen wird,
+     * keiner.
+     *
+     * @param width Breite und height Hoehe des Bildes, damit Kreise rund bleiben
+     * @return null = nichts zu zeigen
+     */
+    javafx.scene.image.Image highlighted(int width, int height) {
+        List<Area> all = areas();
+        int i = hovered >= 0 ? hovered : overlay.isSelected() && areaSliders.values().stream().noneMatch(Slider::isValueChanging) ? area : -1;
+        if (i < 0 || i >= all.size()) return null;
+        Area a = all.get(i);
+        if (a.kind() == Area.Kind.MASK && a.mask() != null) return a.mask().tint(a.inverted());
+        if (!a.equals(tinted)) {
+            // Klein gerechnet: Kreise und Verlaeufe sind weich, das reicht fuer die Vorschau
+            double s = Math.min(1, (double) TINT / Math.max(width, height));
+            int w = Math.max(1, (int) Math.round(width * s));
+            int h = Math.max(1, (int) Math.round(height * s));
+            int[] px = a.mask(w, h).getRGB(0, 0, w, h, null, 0, w);
+            byte[] levels = new byte[px.length];
+            for (int p = 0; p < px.length; p++) levels[p] = (byte) px[p];
+            tint = Selection.tint(levels, w, h, false);
+            tinted = a;
+        }
+        return tint;
+    }
+
+    private void hover(int index) {
+        hovered = index;
+        areasMoved.run();
+    }
+
     @Override
     public List<Area> areas() {
         return subject.style().areas();
@@ -413,9 +479,11 @@ final class StylePanel implements AreaHandles.Subject {
         change(area, a, false);
     }
 
-    private void deleteArea() {
-        int gone = area;
-        area = areas().size() > 1 ? Math.max(0, gone - 1) : -1;
+    private void deleteArea(int gone) {
+        hovered = -1;
+        // Ausgewaehlt bleibt derselbe Bereich, sonst der davor
+        if (areas().size() == 1) area = -1;
+        else if (area >= gone) area = Math.max(0, area - 1);
         change(gone, null, false);
     }
 
@@ -429,15 +497,22 @@ final class StylePanel implements AreaHandles.Subject {
             Button b = MediaUi.button((i + 1) + "   " + title(a),
                     a.kind() == Area.Kind.LINEAR ? "fth-sunset" : a.kind() == Area.Kind.MASK ? "fth-user" : "fth-circle", "Select this area", () -> select(index));
             b.setMaxWidth(Double.MAX_VALUE);
-            b.getStyleClass().add("area-row");
-            if (i == area) b.getStyleClass().add("active");
-            areaList.getChildren().add(b);
+            HBox.setHgrow(b, Priority.ALWAYS);
+            Button delete = Ui.iconButton("fth-trash-2", "Delete area " + (i + 1), () -> deleteArea(index));
+            HBox row = new HBox(2, b, delete);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("area-row");
+            if (i == area) row.getStyleClass().add("active");
+            row.setOnMouseEntered(e -> hover(index));
+            row.setOnMouseExited(e -> hover(-1));
+            areaList.getChildren().add(row);
         }
         areaFields.setVisible(area >= 0);
         if (area >= 0) {
             areaSliders.forEach((p, s) -> show(s, all.get(area).grade().get(p)));
             inverted.setSelected(all.get(area).inverted());
         }
+        overlay.setVisible(red && area >= 0);
         areasMoved.run();
     }
 

@@ -81,7 +81,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         BLACK("fth-eye-off", "Black out, e.g. a password", null, Redaction.BLACK),
         PIXELATE("fth-grid", "Pixelate", null, Redaction.PIXELATE),
         BLUR("fth-droplet", "Blur", null, Redaction.BLUR),
-        ERASE("fth-delete", "Remove: paint over what should disappear", null, null),
+        ERASE("fth-delete", "Brush: paint over what should be removed or selected, Alt takes away", null, null),
         PICK("fth-target", "Pick a color: a click copies it", null, null);
 
         final String icon;
@@ -141,6 +141,16 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private final HBox penOptions = new HBox(6);
     private final BusyPane busy = new BusyPane(this::stopThinking);
     private final CheckBox withAi = new CheckBox("Draw new details with AI");
+    /** Was die KI gleich aendert, rot ueber dem Bild; null = nichts ausgewaehlt. */
+    private Selection selection;
+    private final Label selectionHint = Ui.label("", "selection-hint");
+    private final Button selectionGo = Ui.button("Remove", "fth-check", () -> command("apply"), "primary");
+    private final HBox selectionBar = new HBox(10, Ui.icon("fth-target"), selectionHint, selectionGo,
+            MediaUi.button("Discard", "fth-x", "Forget the selection (Esc)", () -> command("cancel")));
+    /** Der Pinselstrich nimmt weg statt hinzuzufuegen (Alt). */
+    private boolean taking;
+    /** Wo die Maus ueber dem Bild ist, in Bildpunkten; null = woanders. */
+    private Point2D mouse;
     /** Was die KI gerade rechnet; null = nichts. */
     private Vision.Job thinking;
     /** Ein Look, der nur zum Ausprobieren zu sehen ist; null = keiner. */
@@ -161,6 +171,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private Point2D from;
     private final List<double[]> path = new ArrayList<>();
     private Step selected;
+    /** Die Markierung unter der Maus beim Werkzeug "Select"; null = keine. */
+    private Step underMouse;
     private TextField typing;
 
     /**
@@ -202,7 +214,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         saveAs = new SavePanel(edit, raw != null ? Format.JPEG : format == null ? Format.PNG : format);
         style.picture(edit.original());
         areas = new AreaHandles(this::frame, style);
-        style.onAreasMoved(areas::draw);
+        style.onAreasMoved(this::draw);
+        style.canFind(this::findSubject);
         studio = new Studio(this);
         if (raw != null && raw.developed()) {
             develop = new RawPanel(settings -> {
@@ -249,7 +262,13 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         thickness.setFocusTraversable(false);
         thickness.setAccessibleText("Thickness");
 
-        setCenter(new StackPane(stage, busy));
+        selectionBar.getStyleClass().add("selection-bar");
+        selectionBar.setAlignment(Pos.CENTER_LEFT);
+        selectionBar.setMaxSize(HBox.USE_PREF_SIZE, HBox.USE_PREF_SIZE);
+        selectionBar.setVisible(false);
+        StackPane.setAlignment(selectionBar, Pos.TOP_CENTER);
+        StackPane.setMargin(selectionBar, new javafx.geometry.Insets(12));
+        setCenter(new StackPane(stage, selectionBar, busy));
         setBottom(dock());
         top();
         stage.show(originalImage);
@@ -260,6 +279,11 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         stage.setOnMouseDragged(this::dragged);
         stage.setOnMouseReleased(this::released);
         stage.setOnMouseMoved(e -> hover(e.getX(), e.getY()));
+        stage.setOnMouseExited(e -> {
+            mouse = null;
+            underMouse = null;
+            draw();
+        });
         select(Tool.MOVE);
         changed();
         studio.show(develop == null ? StylePanel.LOOKS : RAW);
@@ -286,13 +310,11 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         withAi.setDisable(!Vision.available());
         Label note = Ui.label(Vision.available() ? "Everything runs on this computer, no picture leaves it." : Vision.MISSING, "muted", "wrap");
         VBox all = new VBox(16,
-                group("Remove", ai("Paint over something", "fth-delete", "Paint over what should disappear", () -> select(Tool.ERASE)),
-                        ai("Remove the subject", "fth-user-x", "Finds the main person or thing and removes it", () -> think("Removing the subject", Retouch.removeSubject(), false)),
-                        ai("Remove the background", "fth-scissors", "Keeps only the subject, on a transparent background", () -> think("Cutting out the subject", Retouch.removeBackground(), false))),
-                group("Subject and background", ai("Blur the background", "fth-aperture", "Sharp subject, soft background",
-                                () -> findSubject(true, Grade.NONE.with(Grade.Param.BLUR, 0.4))),
-                        ai("Brighten the subject", "fth-sun", "Lifts the subject out of the picture", () -> findSubject(false, Grade.NONE.with(Grade.Param.EXPOSURE, 0.18).with(Grade.Param.CLARITY, 0.15))),
-                        ai("Gray background", "fth-droplet", "Only the subject stays in color", () -> findSubject(true, Grade.NONE.with(Grade.Param.SATURATION, -1)))),
+                group("Select", ai("Select the subject", "fth-user", "Finds the main person or thing; then change it with every slider", () -> findSubject(false)),
+                        ai("Select the background", "fth-image", "Everything but the subject; then change it with every slider", () -> findSubject(true))),
+                group("Remove", ai("Paint over something", "fth-delete", "Paint over what should disappear", this::paintOver),
+                        ai("Remove the subject", "fth-user-x", "Finds the main person or thing and removes it", () -> find(Selection.Purpose.REMOVE, false)),
+                        ai("Remove the background", "fth-scissors", "Keeps only the subject, on a transparent background", () -> find(Selection.Purpose.CUT_OUT, true))),
                 group("Portrait", ai("Bright eyes", "fth-eye", "Makes the eyes a little brighter and clearer", () -> findFaces(Retouch::brightEyes)),
                         ai("Soft skin", "fth-smile", "Smooths the skin in every face", () -> findFaces(Retouch::softSkin))),
                 group("Repair", ai("Repair a pixelated picture", "fth-grid", "Draws blocky or very coarse pictures anew", this::repair)));
@@ -353,6 +375,11 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     /** Aendert das Bild selbst, unter Farben und Markierungen. @param geometry es wird dabei groesser */
     private void think(String what, Retouch.Work work, boolean geometry) {
+        think(what, work, geometry, () -> { });
+    }
+
+    /** @param after laeuft nur, wenn es geklappt hat */
+    private void think(String what, Retouch.Work work, boolean geometry, Runnable after) {
         Vision.Job job = new Vision.Job();
         think(what, () -> {
             BufferedImage in = geometry && !edit.canScale() ? edit.render() : edit.base();
@@ -365,21 +392,68 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
                     throw new UncheckedIOException(e);
                 }
             });
+            after.run();
             edit.insertBelow(step, geometry ? (double) t.out().getWidth() / t.in().getWidth() : 1);
             crop = null;
             changed();
         }, job);
     }
 
-    /** Legt einen Bereich genau auf das Motiv oder auf alles dahinter. */
-    private void findSubject(boolean background, Grade grade) {
+    // ---------------------------------------------------------------- Auswahl
+
+    /** Sucht das Motiv und zeigt rot, was die Aufgabe aendern wuerde. Erst nach dem Bestaetigen passiert etwas. */
+    private void find(Selection.Purpose purpose, boolean background) {
         Vision.Job job = new Vision.Job();
-        think("Looking for the subject", () -> Mask.of(Vision.subject(edit.base(), job, part -> Platform.runLater(() -> busy.progress(part)))), mask -> {
-            // Die Maske gehoert zum Bild, wie es jetzt ist; weiter gerade richten faengt von hier an
-            resetStraighten();
-            style.addAreas(List.of(Area.of(mask, background, grade)));
-            studio.show(StylePanel.AREAS);
-        }, job);
+        think("Looking for the subject", () -> Vision.subject(edit.base(), job, part -> Platform.runLater(() -> busy.progress(part))),
+                subject -> choose(Selection.found(subject, purpose, background)), job);
+    }
+
+    /** Wie in Lightroom: das Motiv oder alles dahinter auswaehlen, danach mit allen Reglern aendern. */
+    private void findSubject(boolean background) {
+        find(Selection.Purpose.AREA, background);
+    }
+
+    private void paintOver() {
+        choose(Selection.painted(shown.getWidth(), shown.getHeight()));
+    }
+
+    private void choose(Selection s) {
+        selection = s;
+        select(Tool.ERASE);
+        showSelection();
+    }
+
+    private void showSelection() {
+        selectionBar.setVisible(selection != null);
+        if (selection == null) return;
+        selectionHint.setText(selection.empty() ? "Paint over what should go." : selection.hint());
+        selectionGo.setText(selection.purpose.action);
+        selectionGo.setDisable(selection.empty());
+        draw();
+    }
+
+    private void dropSelection() {
+        selection = null;
+        showSelection();
+        draw();
+    }
+
+    /** Tut, wofuer ausgewaehlt wurde. */
+    private void useSelection() {
+        Selection s = selection;
+        if (s == null || s.empty()) return;
+        switch (s.purpose) {
+            case REMOVE -> think("Removing it", Retouch.remove(s.mask(), s.found), false, this::dropSelection);
+            case CUT_OUT -> think("Cutting out the subject", Retouch.cutOut(s.subject()), false, this::dropSelection);
+            case AREA -> {
+                dropSelection();
+                select(Tool.MOVE);
+                // Die Maske gehoert zum Bild, wie es jetzt ist; weiter gerade richten faengt von hier an
+                resetStraighten();
+                style.addAreas(List.of(Area.of(Mask.of(s.subject()), s.background, Grade.NONE)));
+                studio.show(StylePanel.AREAS);
+            }
+        }
     }
 
     @FunctionalInterface
@@ -507,6 +581,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     private void select(Tool t) {
         commitText();
+        if (t != Tool.ERASE && selection != null) dropSelection();
         tool = t;
         tools.get(t).setSelected(true);
         cropOptions.setVisible(t == Tool.CROP);
@@ -519,6 +594,8 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     }
 
     private void add(Step step) {
+        // Gedreht oder zugeschnitten passt die Auswahl nicht mehr
+        if (selection != null) dropSelection();
         edit.add(step);
         crop = null;
         changed();
@@ -621,14 +698,21 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         info.setText(crop == null ? size : size + "   ·   crop " + crop.toBox().width() + " × " + crop.toBox().height());
         overlay.clear();
         if (comparing) return;
+        if (selection != null) overlay.tint(selection.tint(), shown.getWidth(), shown.getHeight());
+        else if (areas.active()) {
+            javafx.scene.image.Image red = style.highlighted(shown.getWidth(), shown.getHeight());
+            if (red != null) overlay.tint(red, shown.getWidth(), shown.getHeight());
+        }
         if (crop != null) overlay.crop(crop, shown.getWidth(), shown.getHeight());
         if (selected != null) overlay.selection(ImageOps.bounds(selected.mark()));
+        if (underMouse != null && underMouse != selected && edit.steps().contains(underMouse)) overlay.hover(ImageOps.bounds(underMouse.mark()));
         if (!path.isEmpty()) {
             if (tool.redaction != null) overlay.selection(corners());
-            else if (tool == Tool.ERASE) overlay.mark(new Mark(Shape.PEN, path, ERASER, thickness.getValue() * BRUSH_SCALE, null));
+            else if (tool == Tool.ERASE) overlay.mark(new Mark(Shape.PEN, path, taking ? 0xFFFFFFFF : ERASER, thickness.getValue() * BRUSH_SCALE, null));
             else overlay.mark(mark(path, null));
         }
         if (typing != null) placeText();
+        if (tool == Tool.ERASE && mouse != null) overlay.brush(mouse.getX(), mouse.getY(), thickness.getValue() * BRUSH_SCALE / 2);
     }
 
     // ---------------------------------------------------------------- Maus
@@ -640,6 +724,21 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
     private void hover(double x, double y) {
         if (areas.active()) {
             stage.setCursor(areas.cursor(x, y));
+            return;
+        }
+        if (tool == Tool.ERASE) {
+            mouse = stage.toImage(x, y);
+            draw();
+            return;
+        }
+        if (tool == Tool.MOVE) {
+            Point2D p = stage.toImage(x, y);
+            Step at = edit.markAt(p.getX(), p.getY(), reach());
+            stage.setCursor(at == null ? Cursor.DEFAULT : Cursor.HAND);
+            if (at != underMouse) {
+                underMouse = at;
+                draw();
+            }
             return;
         }
         if (tool != Tool.CROP) return;
@@ -661,6 +760,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         }
         from = stage.toImage(e.getX(), e.getY());
         path.clear();
+        taking = e.isAltDown();
         switch (tool) {
             case MOVE -> {
                 selected = edit.markAt(from.getX(), from.getY(), reach());
@@ -696,6 +796,7 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
             return;
         }
         Point2D p = stage.toImage(e.getX(), e.getY());
+        mouse = p;
         if (tool == Tool.MOVE) {
             overlay.clear();
             overlay.selection(ImageOps.bounds(moved(p)));
@@ -747,7 +848,9 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
 
     private void finishShape() {
         if (tool == Tool.ERASE) {
-            think("Removing it", Retouch.remove(path, thickness.getValue() * BRUSH_SCALE), false);
+            if (selection == null) selection = Selection.painted(shown.getWidth(), shown.getHeight());
+            selection.paint(path, thickness.getValue() * BRUSH_SCALE, shown.getWidth(), shown.getHeight(), !taking);
+            showSelection();
             return;
         }
         double[] c = corners();
@@ -838,12 +941,23 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
         switch (command) {
             case "undo", "redo" -> {
                 commitText();
+                if (selection != null) {
+                    // Erst die Pinselstriche, dann die Auswahl selbst
+                    if (!"undo".equals(command)) return;
+                    if (selection.undo()) showSelection();
+                    else dropSelection();
+                    return;
+                }
                 if ("undo".equals(command)) edit.undo();
                 else edit.redo();
                 crop = null;
                 changed();
             }
             case "apply" -> {
+                if (selection != null) {
+                    useSelection();
+                    return;
+                }
                 if (crop == null) return;
                 ImageOps.Box box = crop.toBox();
                 int w = shown.getWidth();
@@ -852,6 +966,10 @@ public final class ImageEditor extends BorderPane implements MediaEditor {
                 select(Tool.MOVE);
             }
             case "cancel" -> {
+                if (selection != null) {
+                    dropSelection();
+                    return;
+                }
                 if (crop == null) select(Tool.MOVE);
                 crop = null;
                 draw();

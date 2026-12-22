@@ -46,8 +46,8 @@ public final class MediaCommands {
         add(app, active, "text", "text in the video", "fth-type", "T");
         add(app, active, "sound", "sound and effects", "fth-music", "M");
         add(app, active, "preview", "calculate a preview", "fth-film", "P");
-        add(app, active, "apply", "apply crop", "fth-check", "Enter");
-        add(app, active, "cancel", "leave the tool", "fth-x", "Esc");
+        add(app, active, "apply", "apply the crop or the selection", "fth-check", "Enter");
+        add(app, active, "cancel", "leave the tool or discard the selection", "fth-x", "Esc");
         add(app, active, "delete", "delete the selection", "fth-trash-2", "Delete");
         add(app, active, "play", "play or pause", "fth-play", "Space");
         add(app, active, "start", "selection starts here", "fth-chevrons-right", "I");

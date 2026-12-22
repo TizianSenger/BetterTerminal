@@ -1,6 +1,6 @@
 # Ideen: Was Gimbal noch besser machen würde
 
-Stand 21.12.2026. Das hier sind **keine Fehler**, sondern Lücken und Möglichkeiten. Was gebaut und repariert wurde, steht im Protokoll von [UMBAU.md](UMBAU.md).
+Stand 22.12.2026. Das hier sind **keine Fehler**, sondern Lücken und Möglichkeiten. Was gebaut und repariert wurde, steht in [UMBAU.md](UMBAU.md).
 
 Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eigenes Vorhaben.
 
@@ -10,6 +10,7 @@ Aufwand: **klein** = ein Schritt, **mittel** = mehrere Schritte, **groß** = eig
 - **18.12.:** Projekten vertrauen, auch für Git; einzelne Tests aus dem Editor starten; Debugger für Python, JavaScript, TypeScript und Go.
 - **20.12.:** Blöcke in echtem WSL; Tabs in der Windows-Titelleiste; Debugger für C, C++, Rust und C#; alle Ideen zu **Dateien und Betrachtern** (Handyfotos richtig herum, PDF und Bilder laden neu, verdecktes PDF-Passwort, SVG als Bild) und zur **Geschwindigkeit** (AppCDS, Netzlaufwerke im Hintergrund, Sprachserver im Hintergrund vorbereiten, Einstellungen gesammelt speichern, abgestürzte Sprachserver starten neu); die Leiste unten zeigt, was Gimbal von sich aus tut; **Projektgruppen** für Frontend und Backend in getrennten Repositorys; danach Merge-Konflikte auflösen, Blockauswahl im Vim-Modus (`Ctrl+V`), Git-Stand aller Repositorys einer Gruppe auf der Kachel, alle auf einmal pullen und ein Hinweis, wenn Git fehlt.
 - **21.12.:** Bilder, Videos und Ton bearbeiten (FFmpeg liegt bei), Bild aus der Zwischenablage, Protokoll der Bedienschritte, Hänger-Wächter; Looks und Farbregler, Text und Musik im Video, Klangregler, Umwandeln und Zusammenfügen; Bearbeitung wie im Studio mit Kurve, Farbrädern, Bereichen, 4K und Zwischenbildern; Filmstreifen im Bildbetrachter; Haltepunkte mit Bedingung; Bild-KI auf dem eigenen Rechner; RAW-Fotos (CR2, NEF, ARW, DNG); Konflikte im Editor, Rebase und Cherry-Pick; Git-Infos im Prompt von WSL.
+- **22.12.:** KI-Auswahl erst rot zeigen und mit dem Pinsel nachbessern, Motiv oder Hintergrund als Bereich mit allen Reglern, Hervorhebung beim Überfahren.
 
 ## Meine Empfehlungen
 
@@ -40,7 +41,7 @@ In dieser Reihenfolge würde ich weitermachen:
 
 | Idee | Aufwand | Was es bringt |
 |---|---|---|
-| Übergänge zwischen Clips, Bild im Bild, Tempo nur für Teile | groß | Dafür bräuchte die Zeitleiste mehrere Spuren, siehe [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md) |
+| Übergänge zwischen Clips, Bild im Bild, Tempo nur für Teile | groß | Dafür bräuchte die Zeitleiste mehrere Spuren; heute hat sie eine für Bild und eine für Ton |
 | Weitere RAW-Formate (CR3, RAF mit X-Trans, RW2, ORF) | mittel je Format | CR2, NEF, ARW und DNG entwickelt Gimbal selbst, bei den anderen zeigt es das Bild der Kamera |
 | Entrauschen und Objektivkorrektur für RAW | mittel | Lightroom gleicht Rauschen und Verzeichnung nach Kamera und Objektiv aus |
 | Videos mit KI vergrößern | groß | Für Bilder gibt es das. Ein Full-HD-Bild braucht einige Sekunden, eine Minute Video also Stunden; dafür müsste die Recheneinheit um ein Vielfaches schneller werden |

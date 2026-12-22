@@ -18,7 +18,7 @@ Die Oberfläche ist englisch. Diese Anleitung nennt Schaltflächen, Menüs und T
 | [Starten, bauen, testen](ausfuehren.md) | Projekte mit einem Klick starten, bauen und testen |
 | [Debugger](debugger.md) | Programme in Java, Python, JavaScript, TypeScript, Go, C, C++, Rust und C# anhalten und hineinsehen |
 | [Sprachen](sprachen.md) | Was für welche Programmiersprache geht |
-| [Dateien ansehen](dateien.md) | Explorer, Markdown, PDF, Bilder und SVG, Video |
+| [Dateien ansehen und bearbeiten](dateien.md) | Explorer, Markdown, PDF, Bilder und SVG; Bilder, RAW-Fotos, Video und Ton bearbeiten, Bild-KI, Umwandeln |
 | [Companion](companion.md) | Der Roboter auf dem Desktop |
 | [Startseite](startseite.md) | Widgets anordnen |
 | [Einstellungen und Tastenkürzel](einstellungen.md) | Aussehen, alle Kürzel, Ablageorte |

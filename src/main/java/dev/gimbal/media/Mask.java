@@ -16,6 +16,8 @@ final class Mask {
     private final byte[] levels;
     /** Woraus sie gerade gerichtet wurde; am Regler zaehlt immer der Stand davor. null = nie */
     private final Mask upright;
+    /** Die rote Vorschau, einmal berechnet; [0] normal, [1] umgekehrt. */
+    private final javafx.scene.image.Image[] tints = new javafx.scene.image.Image[2];
 
     private Mask(int width, int height, byte[] levels, Mask upright) {
         this.width = width;
@@ -60,6 +62,13 @@ final class Mask {
         BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         out.setRGB(0, 0, width, height, px, 0, width);
         return out;
+    }
+
+    /** Rot, wo sie wirkt, mit Umriss; siehe {@link Selection#tint}. */
+    javafx.scene.image.Image tint(boolean inverted) {
+        int i = inverted ? 1 : 0;
+        if (tints[i] == null) tints[i] = Selection.tint(levels, width, height, inverted);
+        return tints[i];
     }
 
     /** Gedreht oder gespiegelt wie das Bild. */

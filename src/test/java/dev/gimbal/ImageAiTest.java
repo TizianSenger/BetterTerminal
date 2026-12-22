@@ -52,28 +52,68 @@ class ImageAiTest extends ImageEditing {
         return (p >> 16 & 0xFF) - (p & 0xFF);
     }
 
+    private static boolean selecting() throws Exception {
+        return Fx.get(() -> editor().lookup(".selection-bar").isVisible());
+    }
+
+    /** Der Regler auf der Seite, die offen ist; dieselben Namen gibt es auf mehreren Seiten. */
+    private static javafx.scene.control.Slider visibleSlider(String name) {
+        return editor().lookupAll(".slider").stream().map(javafx.scene.control.Slider.class::cast)
+                .filter(s -> name.equals(s.getAccessibleText()) && shown(s)).findFirst().orElseThrow();
+    }
+
     @Test
-    void grayBackgroundLeavesTheSubjectInColor() throws Exception {
+    void selectsTheBackgroundThenEverySliderWorks() throws Exception {
         openBall(1);
-        think("Gray background");
+        think("Select the background");
+        assertTrue(selecting(), "erst zeigen, was gefunden wurde");
+        assertTrue(Fx.get(() -> button("Undo").isDisabled()), "noch nichts geaendert");
+        assertFalse(Fx.get(() -> button("Select").isDisabled()));
+        command("apply");
+        assertFalse(selecting());
+        assertTrue(Fx.get(() -> button("Delete area").isVisible() && button("Show the area in red").isVisible()), "jetzt mit allen Reglern");
+        Fx.run(() -> visibleSlider("Saturation").setValue(-1));
+        settle();
         assertTrue(red(160, 120) > 60, "die Kugel bleibt rot");
         assertEquals(0, red(20, 20), 6, "der Himmel ist grau");
-        assertTrue(Fx.get(() -> button("Delete area").isVisible()), "danach laesst es sich nachstellen");
         shape("Flip horizontally");
         assertTrue(red(160, 120) > 60);
         command("undo");
         command("undo");
-        assertTrue(red(20, 20) < -30, "ein Schritt, einmal rueckgaengig");
+        command("undo");
+        assertTrue(red(20, 20) < -30, "einmal Regler, einmal Bereich");
     }
 
     @Test
     void paintsAwayWhatIsPaintedOver() throws Exception {
         openBall(1);
         click("Paint over something");
+        assertTrue(selecting());
+        assertTrue(Fx.get(() -> button("Remove").isDisabled()), "noch nichts uebermalt");
         Fx.run(() -> slider("Thickness").setValue(17));
         drag(145, 120, 175, 120);
+        assertTrue(red(160, 120) > 60, "erst nur rot markiert");
+        drag(100, 20, 110, 20);
+        command("undo");
+        assertTrue(selecting(), "Rueckgaengig nimmt erst den Strich zurueck");
+        command("apply");
         done();
         assertTrue(red(160, 120) < 0, "jetzt ist dort Himmel");
+        assertFalse(selecting());
+    }
+
+    @Test
+    void showsTheSubjectBeforeRemovingIt() throws Exception {
+        openBall(1);
+        think("Remove the subject");
+        assertTrue(selecting());
+        assertTrue(red(160, 120) > 60, "noch da");
+        command("cancel");
+        assertFalse(selecting(), "Esc verwirft die Auswahl");
+        think("Remove the subject");
+        command("apply");
+        done();
+        assertTrue(red(160, 120) < 0, "weg");
     }
 
     @Test

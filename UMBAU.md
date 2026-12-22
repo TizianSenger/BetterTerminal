@@ -1,165 +1,36 @@
-# UI-Umbau von Gimbal
+# Gimbal: Stand und Protokoll
 
-Arbeitsdokument für den Umbau der Oberfläche. Wird nach jedem Schritt aktualisiert.
+Was gebaut ist und wie es geprüft wurde, nach Tagen. Ideen für später stehen in [IDEEN.md](IDEEN.md), die Anleitung in [docs](docs/README.md).
 
-Zuletzt aktualisiert am 20.12.2026
+Zuletzt aktualisiert am 22.12.2026
 
----
+## Stand
 
-## 1. Plan und Stand
+**Alle Wünsche bis zum 22.12.2026 sind gebaut.** Letzter voller Prüfstand (21.12.2026): 737 Tests, 14 übersprungen, weil hier Werkzeuge fehlen, dazu `DapSessionTest#cSharp` ausgelassen; Zeilenabdeckung 85,1 %. Noch nie gelaufen: der Offline-Test vom USB-Stick, das Linux-Paket und die Skripte für zsh und fish.
 
-**Alle Wünsche bis zum 20.12.2026 sind gebaut**, auch die beiden Punkte unter „Danach, nicht dringend“. Was seit dem 18.12. dazukam, steht im [Protokoll](#7-protokoll). Ideen für später stehen in [IDEEN.md](IDEEN.md).
+## Offen, als Nächstes (Stand 22.12.2026, nachts)
 
-**Prüfstand (20.12.2026, abends):** 527 Tests, kein Fehler, 15 übersprungen, weil hier Werkzeuge fehlen (etwa die Sprachserver für Rust, C/C++ und C#; mit `scripts/test-alle-sprachen.sh` laufen sie mit). Die Debugger für alle Sprachen sind einmal mit den echten Werkzeugen gelaufen. Zeilenabdeckung zuletzt gemessen am 20.12. mittags: 81,6 %. Der Offline-Test vom USB-Stick steht noch aus.
+Vom Nutzer gemeldet, noch **nicht** behoben:
 
-### Auftrag vom 17.12.2026
+1. **Rückgängig und Wiederholen im Bildeditor sind unzuverlässig.** Der Test `ImageUndoTest` zeigt es und ist so lange mit `@Disabled` abgestellt. Gefunden, aber noch nicht umgebaut:
+   - `Ctrl+Z` wirkt nur, wenn der Tastaturfokus im Bild liegt. Knöpfe und Regler holen ihn sich nicht, nach einem Klick in den Explorer geht `Ctrl+Z` also ins Leere (`MainWindow.context` gibt dann keinen Bereich `MEDIA` zurück). Plan: Ein Mausklick irgendwo im Editor holt den Fokus in den Editor, außer auf Regler und Textfelder; dasselbe für Video und Ton.
+   - Der Regler **Straighten** springt bei Rückgängig und Wiederholen nicht mit. Nach einem Wiederholen steht er auf 0, und weiteres Ziehen dreht zusätzlich. Plan: sich zu jedem Schritt den Winkel merken und in `ImageEditor.changed()` den Regler und `straightened` danach setzen.
+   - `Ctrl+Shift+Z` als Wiederholen wie in Adobe fehlt, es gibt nur `Ctrl+Y`. Plan: einen zweiten Befehl in `ui/MediaCommands`.
+   - Absicherung: `History.amend` soll nur den Stand ändern, den die letzte Änderung angelegt hat, nach Rückgängig also einen neuen anlegen.
+   - Im Test scheitert zuerst „Schritt 1 ändert etwas“: Das Ziehen an **Exposure** auf der Seite Light hat im Test nichts geändert. Klären, ob das am Test liegt (falscher Regler gefunden) oder am Editor.
+2. **„Open to the side“ bei Bildern:** Das rechte Bild lässt sich nicht mehr schließen. Noch nicht angesehen.
+3. Voller Testlauf am 22.12. nachts: 729 Tests; alle zur Bildbearbeitung grün. Gescheitert sind vier, alle außerhalb davon und unter Last: `LanguageUiTest.debugsAMavenProject` (Zeitüberschreitung im Java-Debugger), `DebugSessionTest.stopsOnlyWhenTheConditionHolds` (Bedingung „a is unknown here“), `CommandBlocksShellTest` mit Git Bash (Zeitüberschreitung, bekannt wackelig). Einzeln wiederholen und klären, ob es nur die Last war.
 
-| # | Dein Wunsch | Stand |
-|---|---|---|
-| 15 | **Reset to defaults** in den Einstellungen | ✅ Knopf unten links in den Einstellungen, mit Rückfrage. Aufgaben, Startseite, Projektfarben, vertraute Projekte und Wetterort bleiben. Der alte Stand liegt danach als `settings.json.before-reset` daneben |
-| 16 | **Schöneres Rechtsklick-Menü** am Companion | ✅ eigenes Menü in den Farben des Themes |
-| 17 | **Vorschau bei Terminal und Editor** in den Einstellungen | ✅ im Editor-Beispiel kann man tippen |
-| 18 | **Markdown-Vorschau besser**, vor allem die Tabellenspalten | ✅ auf Bildern geprüft (breit, schmal, hell), mit Tests abgesichert |
-| 19 | **Wetter nach oben**, **Widgets frei platzieren** und einzeln in der Größe ziehen | ✅ fertig, deine gespeicherte Anordnung wird übernommen |
-| 20 | **„Git-Leiste“ ausblenden oder minimieren** | ✅ beides gelöst: Die untere Leiste klappt zu einem Streifen ein, das Git-Panel rechts hat einen Schließen-Knopf |
-| 21 | Abschluss | ✅ Tests, Qualitätsprüfung, Doku, Bilder, Paket |
-| 9 | **Kacheln aussagekräftiger:** Branch, letzter Lauf fehlgeschlagen | ✅ fertig |
-| – | **Repo aufräumen:** `gimbalModel3d` entfernt | ✅ fertig, `a058c8c` |
+## Was weiter gilt
 
-### Danach, nicht dringend
+- Ruhige, dichte Optik, nichts „Gevibecodetes“, wenig Lila, sparsam mit Karten und Symbolen.
+- Läuft offline und im Firmennetz, kein Konto, keine Cloud.
+- Oberfläche englisch; Code-Kommentare und Doku deutsch.
+- Kein VS-Code-Klon: Das Terminal ist die Hauptsache. Projekte werden von selbst erkannt und getrennt (Spaces), Befehle ohne Einrichtung als Blöcke gezeigt.
+- Ein Terminal gehört zu dem Projekt, in dem es geöffnet wurde; wechselt es per `cd` in ein anderes, zieht es in dessen Space um. Startseite, Einstellungen und Tabs ohne Ordner gelten in allen Spaces. Temp- und Benutzerordner gelten nie als Projekt.
+- Fremde Programme, die Gimbal herunterlädt, führt es nur aus, wenn sie zu einem Werkzeug gehören, das der Nutzer startet (Sprachserver, Debugger, FFmpeg). KI-Modelle und Kameraprofile sind reine Daten.
 
-| # | Schritt | Stand | Aufwand | Warum |
-|---|---|---|---|---|
-| 11 | **Blöcke in WSL** | ✅ am 20.12.2026 in echtem Ubuntu 26.04 geprüft: Blöcke, Exit-Codes, neue Breite, `clear`, mehrzeilige Befehle | mittel | – |
-| 12 | **Tabs in der Windows-Titelleiste** | ✅ am 20.12.2026: Gimbal hängt sich in die Fensterprozedur (wie Windows Terminal), Rand, Schatten, Aero Snap und Snap-Layouts bleiben; abschaltbar unter Appearance → Window | groß | – |
-
-### Erledigt
-
-| # | Schritt | Stand | Commit |
-|---|---|---|---|
-| 1 | Umbenennung zu Gimbal, englische Oberfläche, Qualitätsprüfung | ✅ fertig | `6c18ffa` |
-| 2 | Projektsuche, Starten/Bauen/Testen, geteilte Ansicht, eigene Kürzel | ✅ fertig | `0da1008` |
-| 3 | Feedback: Play-Knopf für Dateien, Python-Hinweis, Tabs ziehen, Kürzel-Abschnitte | ✅ fertig | `a4698e4` |
-| 4 | UI/UX-Review mit Konkurrenzvergleich (Abschnitt 3 und 4) | ✅ fertig | – |
-| 5 | Konzept (Abschnitt 5) | ✅ fertig | – |
-| 6a | Fundament: Theme **Gimbal Ink**, **Horizon-Leiste** unten, Run-Steuerung aus der Tab-Leiste | ✅ fertig | `ca25e44` |
-| 6b | **Spaces:** Tabs automatisch nach Projekt gruppiert, Space-Leiste links statt Icon-Leiste, Explorer/Suche als Umschalter | ✅ fertig | `0df7af4` |
-| 6c | **Command Blocks:** jeder Befehl im Terminal als Block mit Status, Dauer, Aktionen, Springen | ✅ fertig | `04a62d4` |
-| 6d | **Startseite** als Übersicht der Spaces statt Wetter-Dashboard | ✅ fertig | `155cb95` |
-| 6e | Feinschliff: eindeutige Tab-Namen, leere Zustände, helle Themes, Beschriftungen | ✅ fertig | `155cb95` |
-| 7 | Tests, Doku-Bilder, Paket, Commit und Push | ✅ fertig | `155cb95` |
-| 10 | Reste aus dem Review: kurzer Prompt, beschriftete Run-Knöpfe, Seitenleisten machen früher Platz | ✅ fertig | `b0c1d7a` |
-| 8 | Offene Tabs je Projekt nach dem Neustart wiederherstellen | ✅ fertig | `160538e` |
-| 13 | Neues App-Icon nach dem Gimbal-Roboter | ✅ fertig | `160538e` |
-| 14 | **Companion:** der Roboter lebt auf dem Desktop und spiegelt die Arbeit | ✅ fertig | `1bb1df7` |
-
-### Vorher und nachher
-
-| Vorher | Nachher |
-|---|---|
-| ![Startseite vorher](docs/bilder/umbau/vorher-startseite.png) | ![Startseite nachher](docs/bilder/startseite.png) |
-| ![Terminal vorher](docs/bilder/umbau/vorher-terminal.png) | ![Terminal nachher](docs/bilder/bloecke.png) |
-| ![Editor vorher](docs/bilder/umbau/vorher-editor.png) | ![Editor nachher](docs/bilder/editor.png) |
-
-## 2. Auftrag
-
-Aus deinen Nachrichten vom 16. und 17.12.2026:
-
-- Die Anwendung aus Sicht eines professionellen Human-Interface-Engineers prüfen: was gut ist, was nicht, und was man besser machen sollte.
-- Mit großen Konkurrenzprodukten vergleichen: Wie lösen die das, welche Probleme haben sie?
-- Die gefundenen Punkte angehen, ohne viele Hin-und-her-Runden.
-- Einen grundlegenden Umbau der Oberfläche: „Es muss viel besser und schöner werden.“ Es fehlt der Wow-Faktor.
-- Kein VS-Code-Klon. Gimbal braucht ein echtes Alleinstellungsmerkmal.
-- Transparenz: ein Plan mit Reihenfolge und Stand, und diese Datei.
-
-Rahmen aus früheren Wünschen, der weiter gilt:
-
-- ruhige, dichte Optik, nichts „Gevibecodetes“, wenig Lila, sparsam mit Karten und Symbolen
-- läuft offline und im Firmennetz, kein Konto, keine Cloud
-- Oberfläche englisch; Code-Kommentare und diese Doku deutsch
-
-## 3. Review: Was gut ist, was nicht
-
-Grundlage: alle Ansichten aus der automatischen UI-Tour (45 Bilder, dunkles und helles Theme, schmales Fenster) und dein Screenshot mit asdf.py.
-
-### Gut
-
-- **Befehlspalette, Projektsuche, Problemliste:** sauber und schnell, auf Augenhöhe mit VS Code.
-- **Git-Stand im Prompt** (`(main) ↑2 1 staged`): direkter als bei allen Konkurrenten, aber unauffällig.
-- **Git-Panel:** gut lesbar, klare Abschnitte.
-- **Theme-Auswahl mit Vorschau:** man sieht die Wirkung sofort.
-- **Fehlerstellen aus der Terminal-Ausgabe** sind anklickbar: stark, aber versteckt.
-
-### Nicht gut
-
-| Problem | Wo | Gewicht | Gelöst |
-|---|---|---|---|
-| **Kein eigenes Gesicht.** Icon-Leiste links, Explorer, Tabs oben, Panel rechts, graue Flächen, blaue Linie: Aufbau und Optik von VS Code. | überall | hoch | ✅ 6a, 6b |
-| **Das Terminal, der Kern, ist das unscheinbarste Element.** Befehle und Ausgaben laufen ineinander, Erfolg oder Fehler sieht man nicht, der lange Prompt bricht um. | Terminal | hoch | ✅ 6c, Prompt in 10 |
-| **Run-Leiste sieht aus wie ein weiterer Tab** („Main.java ▷“ direkt neben dem Tab „Main.java“). | Tab-Leiste | hoch | ✅ 6a |
-| **Kontext verstreut:** Statuszeile nur im Editor, Branch im Git-Panel, Projekt oben rechts, Ordner im Explorer. | überall | mittel | ✅ 6a |
-| **Startseite ist ein Wetter-Dashboard.** Große, leere Karten; die Uhr nimmt ein Viertel ein; Projekte stehen ganz unten. Wirkt wie eine Vorlage. | Home | mittel | ✅ 6d |
-| **Gleichnamige Tabs** (zweimal „demo“ oder „src“), im schmalen Fenster „demo-…“. | Tabs | mittel | ✅ 6e |
-| **Symbol-Leisten ohne Text** (6 Mini-Icons im Explorer) und **leere Formulare** (Commit-Knopf ohne Repository). | Panels | mittel | ✅ 6e, 10. Die Aktionen an den Blöcken bleiben Symbole mit Text unter der Maus, sonst verdecken sie die Ausgabe. |
-| **Helle Themes:** beige auf beige, zu wenig Tiefe. | Paper, Daylight | niedrig | ✅ 6e |
-| **Schmales Fenster:** die Seitenleisten bleiben, der Inhalt wird winzig. | Layout | niedrig | ✅ 10 |
-
-## 4. Konkurrenzvergleich
-
-Die erste Fassung hatte ich aus dem Gedächtnis geschrieben. Am 17.12.2026 habe ich die wichtigsten Aussagen nachgeprüft und korrigiert; die Quellen stehen unten. Was dort keine Quelle hat, ist meine Einschätzung.
-
-| Produkt | Was es gut löst | Wo es schwächelt | Was Gimbal daraus macht |
-|---|---|---|---|
-| **Windows Terminal** | schnell, Tabs und Panes; kann Befehle markieren und ihre Ausgabe auswählen [1] | Markierungen muss man in Einstellungen und Shell-Profil selbst einrichten [1]; kein Explorer, Editor oder Git | Blöcke ohne Einrichtung; Projekte, Git und Editor eingebaut |
-| **Warp** | Befehle als **Blöcke**, moderne Eingabe; seit Ende 2024 ohne Anmeldung nutzbar [2], Grundfunktionen auch offline [3] | Beim ersten Start ist Internet nötig; Agent, Drive und Teilen brauchen die Cloud [3] | Blöcke in der echten Shell, vom ersten Start an offline |
-| **VS Code** | Erweiterungen, Suche, Statusleiste; das Terminal zeigt Erfolg und Fehler je Befehl und hält den Befehl beim Scrollen oben fest [4] | Das Terminal ist ein Nebenpanel; mehrere Projekte gehen nur über Multi-Root-Workspaces, deren Tabs sich mischen | Terminal im Mittelpunkt, Tabs getrennt nach Projekt |
-| **IntelliJ IDEA** | Run-Widget, starke Java-Unterstützung; mehrere Projekte über Workspaces möglich [5] | Workspaces muss man anlegen [5]; schwer, langsamer Start | Run/Build/Test ohne Import, Spaces entstehen von selbst |
-| **Zed** | schnell, ruhige Typografie; seit Oktober 2025 stabil für Windows [6] | Terminal ist Nebensache | ruhige Optik als Vorbild, aber Terminal zuerst |
-| **Arc** (Browser, als Muster) | Arbeitsbereiche mit eigener Farbe | – | Spaces für Projekte, automatisch zugeordnet |
-
-**Was ich korrigiert habe**
-
-- „Warp will ein Konto“ stimmt seit Ende 2024 nicht mehr.
-- „VS Code und IntelliJ können nur ein Projekt pro Fenster“ war falsch.
-- Befehlsmarkierungen im Terminal gibt es auch in VS Code und Windows Terminal. Command Blocks allein sind also **kein** Alleinstellungsmerkmal.
-
-**Fazit:** Neu ist nicht ein einzelnes Merkmal, sondern die Verbindung: ein Terminal als Hauptsache, das Projekte **von selbst** erkennt und trennt, Befehle ohne Einrichtung als Blöcke zeigt und Editor, Git sowie Run/Build/Test gleich mitbringt, komplett offline. Am eigenständigsten sind die automatischen Spaces. Dort lohnt sich der weitere Ausbau am meisten.
-
-**Quellen**
-
-1. [Shell-Integration in Windows Terminal](https://learn.microsoft.com/en-us/windows/terminal/tutorials/shell-integration)
-2. [Warp: Lifting the login requirement](https://warp.dev/blog/lifting-login-requirement)
-3. [Warp offline verwenden](https://docs.warp.dev/support-and-community/troubleshooting-and-support/using-warp-offline/)
-4. [Shell-Integration in VS Code](https://code.visualstudio.com/docs/terminal/shell-integration)
-5. [Workspaces in IntelliJ IDEA](https://www.jetbrains.com/help/idea/workspaces.html)
-6. [Zed für Windows](https://zed.dev/blog/zed-for-windows-is-here)
-
-## 5. Konzept: „Gimbal hält die Orientierung“
-
-Ein Gimbal stabilisiert und hält den Horizont. Daraus folgen drei Merkmale:
-
-1. **Spaces:** Gimbal erkennt Projekte (Git-Repository oder Projektdatei) und ordnet Terminals und Dateien automatisch zu. Links steht eine farbige Kachel pro Projekt, mit dem Branch darunter und Punkten für „Befehl läuft“, „letzter Lauf fehlgeschlagen“ und „Ungespeichertes“. Die Tab-Leiste zeigt nur die Tabs des aktiven Projekts. Mehrere Repositories in einem Fenster, ohne Ordnungsarbeit.
-2. **Command Blocks:** Jeder Befehl im Terminal bekommt einen farbigen Rand (läuft / ✓ / ✗) und die Dauer. Dazu Aktionen (wiederholen, Ausgabe kopieren, zu den Fehlern) und Springen mit `Ctrl+↑/↓`. Die Shell bleibt die echte PowerShell oder Bash.
-3. **Horizon-Leiste:** unten eine Leiste für das ganze Fenster mit Ort, Branch, Projekt samt Run/Build/Test sowie Zeile und Spalte im Editor. Die Tab-Leiste ist nur noch für Tabs da.
-
-Optisch:
-
-- **Gimbal Ink** als neues Standard-Theme, abgeleitet vom Logo: tiefes Tintenblau, Mint-Grün aus dem `>_`-Prompt als Akzent, Ring-Blau als zweiter Akzent, kein Lila.
-- Die Fenster-Chrome ist **dunkler** als der Inhalt, damit Code und Terminal hervortreten.
-
-## 6. Entscheidungen und offene Fragen
-
-- Bisherige Nutzer von „Gimbal Dark“ werden einmalig auf „Gimbal Ink“ umgestellt. Gimbal Dark bleibt wählbar.
-- Ein Terminal gehört zu dem Projekt, in dem es geöffnet wurde. Wechselt es per `cd` in ein anderes Projekt, zieht es in dessen Space um. Ist es der aktive Tab, wechselt die Ansicht mit, es verschwindet also nie etwas vor deinen Augen.
-- Startseite, Einstellungen und andere Tabs ohne Ordner gelten in allen Spaces.
-- Der Temp-Ordner gilt nie als Projekt, genau wie der Benutzerordner.
-
-**Entschieden: der Ordner mit dem 3D-Modell**
-
-- `gimbalModel3d/` ist weg. Die App hatte alles Nötige schon übernommen; der Quelltext der Figur liegt jetzt in `scripts/companion`, 3D-Modell und Vorschau lassen sich daraus neu erzeugen.
-- In der Git-Historie bleibt der alte Ordner (rund 48 MB). Ihn auch dort zu entfernen, hieße die Historie umzuschreiben.
-
-## 7. Protokoll
+## Protokoll
 
 - **17.12.2026:** Review und Konzept fertig.
 - **17.12.2026, 6a:** Gimbal Ink ist neuer Standard (Gimbal Dark wird einmalig umgestellt, bleibt aber wählbar). Die Horizon-Leiste unten zeigt Ort, Branch, Projekttyp mit Run/Build/Test sowie Fehler, Zeile/Spalte, Kodierung und Sprache des Editors. Die Statuszeile im Editor entfällt; die Run-Steuerung steht nicht mehr in der Tab-Leiste.
@@ -235,10 +106,10 @@ Optisch:
 - **20.12.2026, Debugger für C, C++, Rust und C#:** `debug/CompiledLaunch` übersetzt erst (clang/gcc, cargo/rustc, `dotnet build`), dann läuft lldb-dap bzw. netcoredbg als Server im Terminal und startet das Programm. netcoredbg liegt im Paket. C ist mit echtem lldb-dap geprüft (Haltepunkte, Schritte, Variablen, Ausdrücke, Absturz). Dabei gefunden: Ausdrücke gingen als `hover` an den Adapter, lldb-dap rechnet dort nicht, jetzt `watch`. Nach einem Absturz in nativem Code führte „Weiterlaufen“ unter Windows endlos dieselbe Anweisung aus, jetzt endet das Programm. C#: Ist nur die .NET-Laufzeit ohne SDK installiert, scheiterte der Bau mit einer wirren Meldung, jetzt sagt Gimbal, dass das SDK fehlt. Mit SDK baut Gimbal und verbindet sich, aber netcoredbg 3.2.0 stürzt im Server-Modus (`--server`) unter Windows direkt nach dem Ereignis `initialized` ab, ohne Meldung (geprüft mit `--engineLogging` und einem eigenen Probe-Client). 3.1.3 stürzt genauso ab. Gelöst mit `debug/DapRelay`: Die Brücke läuft im Terminal, lauscht auf dem Port, spricht mit netcoredbg über stdin/stdout und schreibt die `output`-Ereignisse ins Terminal. C# ist damit echt geprüft (Haltepunkte, Variablen, Ausdrücke, Schritte, Ausnahme, Ausgabe). Einschränkung: `Console.ReadLine` geht beim Debuggen nicht, stdin gehört netcoredbg. Rust ist echt geprüft (rustc 1.100, lldb-dap): Windows-GNU nahm den mingw-gcc aus llvm-mingw ohne libgcc, Gimbal nimmt dort jetzt den eigenen Linker von Rust; Vec und String zeigt lldb erst mit `lldb_lookup.py` aus der Rust-Installation; der Halt beim `panic` heißt in lldb `std::panicking::rust_panic`. Linux und Mac: lldb-dap wird auch bei Xcode, Homebrew und `/usr/lib/llvm-*` gesucht, Installationshinweise je System. 478 Tests, kein Fehler.
 - **20.12.2026, Betrachter, Geschwindigkeit, Aktivität:** Die Leiste unten zeigt leise, was Gimbal von sich aus tut (`core/Activity`, `ui/ActivityView`; Erweiterungen melden über `app.activity`). PDF und Bilder laden neu, wenn sie sich ändern (`core/FileStamp` wartet, bis die Datei fertig geschrieben ist; sichtbare Tabs werden alle 2 s geprüft, im Hintergrund). Handyfotos stehen richtig herum (EXIF in `ui/Images`), SVG zeigt jsvg als Bild (externe Verweise gesperrt), das PDF-Passwort bleibt verdeckt (`Workspace.promptSecret`). Geschwindigkeit: AppCDS in beiden Build-Skripten (ungemessen, die Startzeit steht jetzt in der Leiste), Netzlaufwerke beim Öffnen und Wiederherstellen mit 300 ms Zeitlimit (`core/DiskCheck`, langsame Tabs kommen später), Sprachserver suchen Startbefehl und Projekt im Hintergrund (`Need.PREPARING`), Einstellungen werden gesammelt nach 300 ms geschrieben, abgestürzte Sprachserver starten bis zu dreimal in 5 Minuten von selbst neu.
 - **20.12.2026, Projektgruppen:** Mehrere Ordner (etwa ein Repository fürs Frontend und eins fürs Backend) als ein Projekt, beschrieben in `name.gimbal.json` mit relativen Pfaden (`core/ProjectGroup`, offene Gruppen in `core/ProjectGroups` und `settings.files.groups`). Eine Kachel (`Spaces.rootOf` fragt zuerst die offenen Gruppen), Explorer mit allen Ordnern oben (`FileExplorer.showGroup`), Suche über alle (`ProjectSearch.roots`), **Run all** je Teil im eigenen Terminal (`Runner.runAll`), Repo-Umschalter im Git-Panel, Befehle `group.*` (`ui/GroupCommands`). Von Hand geänderte Gruppendateien werden neu gelesen. Auf Wunsch, weil viele Kollegen Frontend und Backend in getrennten Repositorys haben.
-- **20.12.2026, Git und Vim aus IDEEN.md:** Merge-Konflikte in einer eigenen Ansicht auflösen (`git/Conflicts` liest die Marken samt `diff3`, `git/ConflictTab` zeigt je Konflikt beide Seiten, „Save and mark resolved“ speichert und ruft `git add`); geprüft mit einem echten `git merge`. Blockauswahl im Vim-Modus mit `Ctrl+V`/`Ctrl+Q` (`d y c r ~ u U I A $ o O`, `p` fügt Blöcke spaltenweise ein; angezeigt über zusätzliche Auswahlen von RichTextFX), auch im Zufallstest. Projektgruppen: Kachel mit dem Stand aller Repositorys, **Pull all** (ein Fehler hält die anderen nicht auf). Fehlt Git, sagt das Git-Panel das und bietet die Installation an. Medienbearbeitung als Konzept in [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md).
-- **21.12.2026, Medienbearbeitung begonnen:** Konzept freigegeben (FFmpeg mitliefern, Save überschreibt nach Rückfrage, keine Wiederherstellung, etwas professioneller). Erster Baustein `media/ImageOps` mit allen Bildfunktionen und Tests; dabei behoben, dass Verpixeln bei durchsichtigen Bildern das Original durchscheinen ließ. `ArchitectureTest` prüft jetzt auch voll ausgeschriebene Klassennamen, `viewer/ImageTab` nutzt dafür `Workspace.openAsText`. Stand und nächste Schritte: [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md#stand-der-umsetzung-und-nächste-schritte-21122026).
+- **20.12.2026, Git und Vim aus IDEEN.md:** Merge-Konflikte in einer eigenen Ansicht auflösen (`git/Conflicts` liest die Marken samt `diff3`, `git/ConflictTab` zeigt je Konflikt beide Seiten, „Save and mark resolved“ speichert und ruft `git add`); geprüft mit einem echten `git merge`. Blockauswahl im Vim-Modus mit `Ctrl+V`/`Ctrl+Q` (`d y c r ~ u U I A $ o O`, `p` fügt Blöcke spaltenweise ein; angezeigt über zusätzliche Auswahlen von RichTextFX), auch im Zufallstest. Projektgruppen: Kachel mit dem Stand aller Repositorys, **Pull all** (ein Fehler hält die anderen nicht auf). Fehlt Git, sagt das Git-Panel das und bietet die Installation an. Medienbearbeitung als Konzept (inzwischen umgesetzt).
+- **21.12.2026, Medienbearbeitung begonnen:** Konzept freigegeben (FFmpeg mitliefern, Save überschreibt nach Rückfrage, keine Wiederherstellung, etwas professioneller). Erster Baustein `media/ImageOps` mit allen Bildfunktionen und Tests; dabei behoben, dass Verpixeln bei durchsichtigen Bildern das Original durchscheinen ließ. `ArchitectureTest` prüft jetzt auch voll ausgeschriebene Klassennamen, `viewer/ImageTab` nutzt dafür `Workspace.openAsText`.
 - **21.12.2026, Hänger-Wächter:** Beim Debuggen von Gimbal in Gimbal meldete Windows „OpenJDK Platform binary antwortet nicht“. Im Protokoll stand nichts, denn ein hängendes Fenster schreibt nichts. Neu: `FreezeWatch` schreibt bei mehr als 5 s Stillstand einen vollständigen Thread-Auszug nach `.gimbal/logs/freeze-<Zeit>.txt` (JavaFX-Thread zuerst) und meldet den Hänger danach in der Leiste unten. Die Ursache des Hängers vom 21.12. ist damit noch nicht gefunden; beim nächsten Mal steht sie in dieser Datei.
-- **21.12.2026, Bild- und Audioeditor, Protokoll der Bedienschritte:** Bilder lassen sich im Betrachter bearbeiten (`media/ImageEditor`, Schritte mit Undo in `ImageEdit` und `History`), WAV-Aufnahmen ebenso (`media/AudioEditor`; `AudioEdit` merkt sich nur eine Schnittliste `CutList` und kopiert den Ton nicht). Zoom und Verschieben teilen sich Betrachter und Bearbeitung in `ui/ImageStage`. Neue Befehle `media.*` mit eigenem Bereich `Scope.MEDIA`. `core/ActionLog` schreibt nach `logs/actions.log`, was der Nutzer tut, abschaltbar und ohne Inhalte oder Befehlszeilen; der Hänger-Wächter stellt die letzten 50 Schritte über seinen Auszug. Beim Testen gefunden: JavaFX hält eine abgespielte Datei auch nach `dispose()` fest, bis die Speicherbereinigung läuft, und Windows ließ sie nicht ersetzen (`AudioEdit.release`); Ereignisse eines geschlossenen Players liefen ins Leere (NullPointerException in `MediaTab`); `MarkdownTest` lief nur, wenn vorher ein anderer Test JavaFX gestartet hatte. 586 Tests, kein Fehler, 14 übersprungen, dazu `DapSessionTest#cSharp` ausgelassen. Zeilenabdeckung 82,8 %, Zweige 66,7 %, im neuen Code 95 % der Zeilen. PMD und SpotBugs melden inzwischen wieder einiges in älterem Code (seit 17.12. dazugekommen), das ist noch offen. FFmpeg und damit Video fehlen noch, siehe [KONZEPT-MEDIEN.md](KONZEPT-MEDIEN.md).
+- **21.12.2026, Bild- und Audioeditor, Protokoll der Bedienschritte:** Bilder lassen sich im Betrachter bearbeiten (`media/ImageEditor`, Schritte mit Undo in `ImageEdit` und `History`), WAV-Aufnahmen ebenso (`media/AudioEditor`; `AudioEdit` merkt sich nur eine Schnittliste `CutList` und kopiert den Ton nicht). Zoom und Verschieben teilen sich Betrachter und Bearbeitung in `ui/ImageStage`. Neue Befehle `media.*` mit eigenem Bereich `Scope.MEDIA`. `core/ActionLog` schreibt nach `logs/actions.log`, was der Nutzer tut, abschaltbar und ohne Inhalte oder Befehlszeilen; der Hänger-Wächter stellt die letzten 50 Schritte über seinen Auszug. Beim Testen gefunden: JavaFX hält eine abgespielte Datei auch nach `dispose()` fest, bis die Speicherbereinigung läuft, und Windows ließ sie nicht ersetzen (`AudioEdit.release`); Ereignisse eines geschlossenen Players liefen ins Leere (NullPointerException in `MediaTab`); `MarkdownTest` lief nur, wenn vorher ein anderer Test JavaFX gestartet hatte. 586 Tests, kein Fehler, 14 übersprungen, dazu `DapSessionTest#cSharp` ausgelassen. Zeilenabdeckung 82,8 %, Zweige 66,7 %, im neuen Code 95 % der Zeilen. PMD und SpotBugs melden inzwischen wieder einiges in älterem Code (seit 17.12. dazugekommen), das ist noch offen. FFmpeg und damit Video fehlten noch.
 - **21.12.2026, Videoeditor und FFmpeg:** FFmpeg 9.1 (LGPL) liegt im Paket, rund 155 MB entpackt (`scripts/servers/ffmpeg.json`, `fetch-bundle.ps1`, `build-app.sh`). `media/VideoEdit` baut aus Schnittliste, Rahmen, Drehung, Tempo und Ton den FFmpeg-Aufruf, `VideoEditor` zeigt Vorschau und Zeitleiste (`WaveView` mit `VideoTrack`). Der Betrachter spielt jetzt auch MKV, MOV, WebM, AVI, OGG und FLAC über eine umgewandelte Vorschau. Der Audioeditor schreibt MP3, M4A, OGG und FLAC. 602 Tests, kein Fehler, 14 übersprungen, `DapSessionTest#cSharp` ausgelassen; Zeilenabdeckung 83,1 %, Zweige 67,1 %, Paket `media` 94 %.
 - **21.12.2026, Looks, Farben, Klang und Umwandeln:** Bilder und Videos teilen sich Looks und Farbregler (`media/Grade`, `Looks`, `StylePanel`); `Develop` rechnet sie in Bilder ein, `Lut` macht daraus die Farbtabelle für FFmpeg, und `VideoEditTest` prüft bei jedem Look, dass der Export aussieht wie die Vorschau. Videos bekommen Text, Blenden, Musik, ruhigeres Bild und eine gerechnete Vorschau (`VideoPlan` baut die Aufrufe), Ton bekommt Klangregler und Tempo (`SoundEffects`). `Converter` wandelt Bilder, Videos und Ton um und fügt Videos zusammen; der Explorer hat dafür den Erweiterungspunkt `app.fileActions`. Neu lesbar unter anderem HEIC, AVIF, TIFF, MTS, MPG und Opus. 634 Tests, kein Fehler, 14 übersprungen, `DapSessionTest#cSharp` ausgelassen; Zeilenabdeckung 84,0 %, Zweige 68,1 %, Paket `media` 95,5 %. HEIC ist nur mit einer selbst gebauten Datei geprüft. `dist\Gimbal` ist nicht neu gebaut.
 - **21.12.2026, Bearbeitung wie im Studio:** Statt langer Listen gibt es eine Leiste mit Themen und je eine Seite (`media/Studio`), größere Regler und Felder, die mit dem Fenster breiter werden. Neu für Bilder und Videos: Gradationskurve (`Curve`, `CurveView`), Farbräder, Histogramm zum Ziehen, Bereiche mit eigener Belichtung und Unschärfe (`Area`, `AreaHandles`), Leuchten, 28 Looks mit Vorschau beim Drüberfahren, Vorher/Nachher-Schieber. Videos: animierte Texte, im Bild und in der Zeitleiste zu ziehen, Pausen herausschneiden, 4K und Zwischenbilder. `Gpu` probiert aus, was die Karte kann; auf einer RTX 4070 Super dauern 15 auf 60 Bilder je Sekunde bei 3 s Video in 720p 1,2 s, mit dem Prozessor 18,8 s. Vergrößern geht ohne KI; Real-ESRGAN ist angesehen, aber weder ausgeführt noch eingebaut.
@@ -249,3 +120,4 @@ Optisch:
   - **Git:** Konflikte im Editor (`editor/ConflictBar`), Rebase und Cherry-Pick (`git/BranchWork`).
   - **WSL:** Git-Infos im Prompt, in echtem Ubuntu mit Bash geprüft. Die Skripte für zsh und fish (`terminal/ShellFolder`) sind noch nie gelaufen, weil beide hier nicht installiert sind.
   - 737 Tests, 14 übersprungen, `DapSessionTest#cSharp` ausgelassen; Zeilenabdeckung 85,1 %, Zweige 69,9 %, `raw` 95,5 %, `media` 96,1 %, `ai` 78,4 % (der eigene Prozess zählt nicht mit). Im letzten vollen Lauf scheiterten zwei Tests: einer am Fensterfokus (behoben), `CommandBlocksShellTest` mit Git Bash an einer Zeitüberschreitung unter Last, danach lief er viermal durch.
+- **22.12.2026, Auswahl wie in Photoshop und Lightroom:** Die KI tut nichts mehr auf gut Glück. **Remove the subject**, **Remove the background** und der Pinsel zeigen erst rot mit Umriss, was sich ändert (`media/Selection`); der Pinsel bessert nach, mit `Alt` nimmt er weg, `Ctrl+Z` nimmt Striche zurück, `Enter` führt aus, `Esc` verwirft. Statt der festen Knöpfe „Brighten the subject“, „Blur the background“ und „Gray background“ gibt es **Select the subject** und **Select the background**, auch als **Subject** und **Background** unter Areas: Daraus wird ein Bereich mit allen Reglern. Bereiche sind rot zu sehen, solange man sie bearbeitet (nicht beim Ziehen eines Reglers), und leuchten beim Überfahren ihrer Zeile auf; der Mülleimer steht jetzt in der Zeile. Markierungen bekommen unter der Maus einen Rahmen. Doku aufgeräumt: `KONZEPT-MEDIEN.md` ist umgesetzt und gelöscht, aus dieser Datei sind Review, Konkurrenzvergleich und Konzept des UI-Umbaus vom 17.12. herausgenommen (in der Git-Historie bleiben sie), ebenso die Bilder von vorher.

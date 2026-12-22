@@ -69,6 +69,17 @@ final class ImageOverlay {
         }
     }
 
+    /** Was man anklicken koennte: ein heller Rahmen ohne Striche. @param b links, oben, rechts, unten */
+    void hover(double[] b) {
+        Rectangle r = rectangle(b[0] - 3 / stage.zoomProperty().get(), b[1] - 3 / stage.zoomProperty().get(),
+                b[2] - b[0] + 6 / stage.zoomProperty().get(), b[3] - b[1] + 6 / stage.zoomProperty().get());
+        r.setFill(Color.color(1, 1, 1, 0.08));
+        r.setStroke(Color.color(1, 1, 1, 0.7));
+        r.setArcWidth(6);
+        r.setArcHeight(6);
+        layer.getChildren().add(r);
+    }
+
     /** Vorschau einer Form, solange die Maus gedrueckt ist. Die endgueltige zeichnet {@link ImageOps#draw}. */
     void mark(Mark m) {
         double[] box = ImageOps.bounds(m);
@@ -98,6 +109,30 @@ final class ImageOverlay {
         shape.setStrokeWidth(Math.max(1, m.width() * stage.zoomProperty().get()));
         shape.setStrokeLineCap(StrokeLineCap.ROUND);
         layer.getChildren().add(shape);
+    }
+
+    /** Ein Bild, ueber das ganze Bild gestreckt, etwa die rote Vorschau einer Auswahl. */
+    void tint(javafx.scene.image.Image image, double width, double height) {
+        Rectangle r = rectangle(0, 0, width, height);
+        javafx.scene.image.ImageView view = new javafx.scene.image.ImageView(image);
+        view.setX(r.getX());
+        view.setY(r.getY());
+        view.setFitWidth(r.getWidth());
+        view.setFitHeight(r.getHeight());
+        view.setSmooth(true);
+        layer.getChildren().add(view);
+    }
+
+    /** Wie gross der Pinsel ist, um die Maus herum. @param radius in Bildpunkten */
+    void brush(double x, double y, double radius) {
+        Point2D p = stage.toStage(x, y);
+        double r = Math.max(2, radius * stage.zoomProperty().get());
+        for (Color c : new Color[]{Color.color(0, 0, 0, 0.6), Color.WHITE}) {
+            javafx.scene.shape.Circle circle = new javafx.scene.shape.Circle(p.getX(), p.getY(), c == Color.WHITE ? r : r + 1);
+            circle.setFill(null);
+            circle.setStroke(c);
+            layer.getChildren().add(circle);
+        }
     }
 
     private Rectangle rectangle(double x, double y, double w, double h) {

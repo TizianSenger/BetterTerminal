@@ -343,8 +343,13 @@
 .dot-red { -gimbal-dot: #ff5a5f; }
 .dot-green { -gimbal-dot: #3ecf8e; }
 .dot-blue { -gimbal-dot: #4c8dff; }
-.area-row { -fx-alignment: center-left; -fx-padding: 8 10 8 10; }
-.area-row.active { -fx-background-color: -gimbal-raised; -fx-text-fill: -gimbal-text; }
+.area-row { -fx-background-radius: 5; -fx-padding: 0 4 0 0; }
+.area-row > .button { -fx-alignment: center-left; -fx-padding: 8 10 8 10; -fx-background-color: transparent; }
+.area-row:hover { -fx-background-color: derive(-gimbal-raised, -20%); }
+.area-row.active { -fx-background-color: -gimbal-raised; -fx-border-color: #ff3b5c; -fx-border-width: 0 0 0 2; -fx-border-radius: 5; }
+.area-row.active > .button { -fx-text-fill: -gimbal-text; }
+.area-row > .icon-button { -fx-opacity: 0.55; }
+.area-row:hover > .icon-button, .area-row > .icon-button:hover { -fx-opacity: 1; }
 .title-card { -fx-background-color: -gimbal-bg; -fx-border-width: 2; -fx-text-fill: -gimbal-muted; -fx-font-size: 11.5px; -fx-padding: 3 3 6 3; -fx-graphic-text-gap: 4; }
 .title-card:hover { -fx-border-color: -gimbal-border; -fx-text-fill: -gimbal-text; }
 .title-card.active { -fx-border-color: -gimbal-accent; -fx-text-fill: -gimbal-text; }
@@ -358,6 +363,9 @@
 .ai-button { -fx-alignment: center-left; -fx-padding: 9 12 9 12; -fx-graphic-text-gap: 10; }
 .busy-pane { -fx-background-color: rgba(8,10,16,0.55); }
 .busy-box { -fx-background-color: -gimbal-surface; -fx-background-radius: 6; -fx-border-color: -gimbal-border; -fx-border-radius: 6; -fx-padding: 22 26 20 26; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 18, 0, 0, 5); }
+.selection-bar { -fx-background-color: -gimbal-surface; -fx-background-radius: 6; -fx-border-color: -gimbal-border; -fx-border-radius: 6; -fx-padding: 6 8 6 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 14, 0, 0, 4); }
+.selection-bar > .ikonli-font-icon { -fx-icon-color: #ff3b5c; }
+.selection-hint { -fx-text-fill: -gimbal-text; }
 .filmstrip { -fx-background-color: -gimbal-surface; -fx-border-color: -gimbal-border transparent transparent transparent; -fx-padding: 2 6 0 6; }
 .filmstrip .list-cell { -fx-background-color: transparent; -fx-padding: 3; -fx-border-color: transparent; -fx-border-width: 2; -fx-border-radius: 5; -fx-opacity: 0.65; -fx-cursor: hand; }
 .filmstrip .list-cell:filled:hover { -fx-opacity: 1; -fx-background-color: transparent; }

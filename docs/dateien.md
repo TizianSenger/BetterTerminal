@@ -47,7 +47,7 @@ Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts, das beim Tippe
 | Geraderücken | beim Zuschneiden den Regler **Straighten** ziehen; leere Ecken schneidet Gimbal weg |
 | **Shape** | drehen, spiegeln, Farben umkehren, Größe ändern, Rand mit Schatten hinzufügen |
 | Markieren | Pfeil, Linie, Rahmen, Ellipse, Textmarker, Stift, Text, fortlaufende Nummern. Farbe und Strichstärke stehen rechts davon |
-| Markierung ändern | mit dem Pfeil links anklicken, ziehen oder mit `Entf` löschen. Nach dem Zuschneiden oder Drehen geht das nicht mehr, dann hilft Rückgängig |
+| Markierung ändern | mit dem Pfeil links anklicken (was sich anklicken lässt, bekommt unter der Maus einen hellen Rahmen), ziehen oder mit `Entf` löschen. Nach dem Zuschneiden oder Drehen geht das nicht mehr, dann hilft Rückgängig |
 | Unkenntlich machen | schwarzer Balken, verpixeln, weichzeichnen. **Für Passwörter den schwarzen Balken nehmen**, Verpixeltes lässt sich manchmal zurückrechnen |
 | Farbe aufnehmen | Klick ins Bild kopiert den Wert, etwa `#1E2A3B` |
 | Seiten rechts | [Looks und Farben](#looks-und-farben), **Size** (`6`) zum Vergrößern bis 4K und für jede andere Größe, [**AI**](#bilder-mit-ki-bearbeiten) (`7`) |
@@ -62,16 +62,20 @@ Passwortgeschützte PDFs öffnen sich nach Eingabe des Passworts, das beim Tippe
 
 Die Seite **AI** (`7`) rechnet ganz auf deinem Rechner. Kein Bild verlässt ihn, es geht auch ohne Internet.
 
+Erst zeigt Gimbal, was es gefunden hat, dann passiert etwas: **Rot ist, was sich ändert**, mit Umriss. Oben im Bild steht, was das Rot bedeutet.
+
 | Knopf | Was er macht |
 |---|---|
-| **Paint over something** | Mit dem Pinsel übermalen, was weg soll. Gimbal füllt die Stelle mit passendem Hintergrund |
-| **Remove the subject** | findet die Person oder das Ding im Mittelpunkt und entfernt es. Der Schatten bleibt, den übermalst du danach |
+| **Select the subject**, **Select the background** | wählt die Person oder das Ding im Mittelpunkt aus, oder alles dahinter. Danach ist es ein Bereich unter **Areas** mit allen Reglern, wie Masken in Lightroom |
+| **Paint over something** | mit dem Pinsel übermalen, was weg soll; Gimbal füllt die Stelle mit passendem Hintergrund |
+| **Remove the subject** | findet das Motiv und entfernt es. Der Schatten bleibt, den übermalst du danach |
 | **Remove the background** | stellt das Motiv frei. Als PNG speichern, sonst geht die Durchsichtigkeit verloren |
-| **Blur the background**, **Brighten the subject**, **Gray background** | legt einen Bereich genau auf das Motiv oder alles dahinter. Unter **Areas** lässt er sich nachstellen |
 | **Bright eyes**, **Soft skin** | findet Gesichter, macht Augen klarer oder Haut weicher |
 | **Repair a pixelated picture** | erkennt Klötzchen und zeichnet das Bild in derselben Größe neu |
 | **Size** > **Draw new details with AI** | zeichnet beim Vergrößern neue Einzelheiten, statt nur Kanten zu schärfen |
 
+- **Nachbessern:** Solange das Rot zu sehen ist, malt der Pinsel dazu, mit gedrückter `Alt`-Taste nimmt er weg. Der Kreis um die Maus zeigt seine Größe, der Regler daneben ändert sie. `Ctrl+Z` nimmt den letzten Strich zurück.
+- `Enter` oder der Knopf oben (**Select**, **Remove**, **Cut out**) führt es aus, `Esc` oder **Discard** verwirft die Auswahl.
 - Ein Balken zeigt, wie weit es ist, **Cancel** bricht ab. Danach geht es mit `Ctrl+Z` wie jeder andere Schritt zurück.
 - Mit einer Grafikkarte dauert das meiste einige Sekunden, ohne ein Mehrfaches. Das Motiv zu suchen braucht am meisten Speicher, rund 6 GB.
 - **Neu gezeichnet heißt erfunden.** Aus einem verpixelten Gesicht wird ein glaubwürdiges, nicht das echte. Als Beweis oder zum Erkennen einer Person taugt es nicht.
@@ -103,7 +107,7 @@ Gilt für Bilder und Videos gleich. Die Leiste rechts teilt alles in Seiten auf,
 - **Light** (`2`): Belichtung, Kontrast, Lichter, Schatten, Weiß und Schwarz, dazu eine Gradationskurve für alles zusammen oder je Farbe. **Auto** schlägt Werte vor. Am Histogramm kannst du direkt ziehen, jeder Abschnitt gehört zu einem Regler.
 - **Color** (`3`): Temperatur, Tönung, Dynamik, Sättigung, drei Farbräder für Schatten, Mitten und Lichter und Regler für einzelne Farben.
 - **Effects** (`4`): Klarheit, Leuchten, Vignette, Korn, Schärfe und Rauschen.
-- **Areas** (`5`): ändert nur einen Teil des Bildes, etwa einen zu hellen Himmel oder die Schärfe im Hintergrund. Vorlage anklicken, dann die Punkte im Bild an ihren Platz ziehen.
+- **Areas** (`5`): ändert nur einen Teil des Bildes, etwa einen zu hellen Himmel oder die Schärfe im Hintergrund. Vorlage anklicken, dann die Punkte im Bild an ihren Platz ziehen. Bei Bildern finden **Subject** und **Background** das Motiv mit der KI. Rot zeigt, wo der ausgewählte Bereich wirkt; beim Ziehen eines Reglers verschwindet es, damit du die Wirkung siehst, und **Show the area in red** schaltet es ab. Fährst du über eine Zeile der Liste, leuchtet ihr Bereich auf; der Mülleimer in der Zeile löscht ihn.
 - **Vergleichen:** **Compare** gedrückt halten zeigt das Original, `B` stellt Vorher und Nachher mit einem Schieber nebeneinander.
 - Doppelklick auf einen Regler oder seinen Namen stellt ihn zurück, **Reset all** alles. Mit den Pfeiltasten geht es in Einerschritten, mit `Shift` in Zehnerschritten.
 - **Save as look** hebt die jetzige Einstellung als eigenen Look auf. Er steht danach auch bei Videos und beim Umwandeln bereit; Rechtsklick löscht ihn. Eigene Looks liegen in `looks.json` im Profilordner.

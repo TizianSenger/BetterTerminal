@@ -48,21 +48,26 @@ final class Retouch {
         return Math.max(3, Math.max(image.getWidth(), image.getHeight()) / 250);
     }
 
-    static Work remove(List<double[]> path, double brush) {
-        List<double[]> painted = List.copyOf(path);
-        return (image, job, progress) -> Vision.remove(image, Mask.grown(Mask.painted(image.getWidth(), image.getHeight(), painted, brush), edge(image) / 2 + 1), job, progress);
-    }
-
-    /** Erst erkennen, dann entfernen; beides zaehlt in den Fortschritt. */
-    static Work removeSubject() {
+    /**
+     * Entfernt, was die Maske zeigt.
+     *
+     * @param found die KI hat es gefunden; dann bekommt der Rand mehr Platz, sonst malt sie die Person wieder hinein
+     */
+    static Work remove(BufferedImage mask, boolean found) {
         return (image, job, progress) -> {
-            BufferedImage mask = Vision.subject(image, job, p -> progress.accept(p * 0.7));
-            return Vision.remove(image, Mask.grown(mask, 2 * edge(image)), job, p -> progress.accept(0.7 + p * 0.3));
+            BufferedImage fitted = fit(mask, image);
+            return Vision.remove(image, Mask.grown(fitted, found ? 2 * edge(image) : edge(image) / 2 + 1), job, progress);
         };
     }
 
-    static Work removeBackground() {
-        return (image, job, progress) -> Mask.cutOut(image, Vision.subject(image, job, progress));
+    /** Macht durchsichtig, was die Maske nicht zeigt. */
+    static Work cutOut(BufferedImage subject) {
+        return (image, job, progress) -> Mask.cutOut(image, fit(subject, image));
+    }
+
+    /** Das Bild darunter kann inzwischen anders gross sein, etwa anders entwickelte Rohdaten. */
+    private static BufferedImage fit(BufferedImage mask, BufferedImage image) {
+        return mask.getWidth() == image.getWidth() && mask.getHeight() == image.getHeight() ? mask : ImageOps.resize(mask, image.getWidth(), image.getHeight());
     }
 
     /** Je Gesicht zwei kleine Bereiche: Augen etwas heller und klarer. */

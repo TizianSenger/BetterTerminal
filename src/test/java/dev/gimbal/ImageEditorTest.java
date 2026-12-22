@@ -294,11 +294,27 @@ class ImageEditorTest extends ImageEditing {
         Fx.run(() -> slider("Exposure").setValue(-0.9));
         settle();
         assertTrue((rgb(2, 50) & 0xFF) < 0x90);
-        click("1   Gradient");
-        click("Delete area");
-        click("Delete area");
+        // Rot zeigt, wo der ausgewaehlte Bereich wirkt; beim Ziehen eines Reglers nicht
+        assertTrue(Fx.get(() -> redShown()), "der Bereich ist rot zu sehen");
+        Fx.run(() -> slider("Exposure").setValueChanging(true));
+        assertFalse(Fx.get(() -> redShown()), "beim Ziehen sieht man die Wirkung");
+        Fx.run(() -> slider("Exposure").setValueChanging(false));
+        click("Show the area in red");
+        assertFalse(Fx.get(() -> redShown()));
+        Fx.run(() -> TestApp.mouse(button("1   Gradient").getParent(), javafx.scene.input.MouseEvent.MOUSE_ENTERED, 0, 0));
+        assertTrue(Fx.get(() -> redShown()), "ueber der Zeile zeigt sich der Bereich");
+        click("Delete area 2");
+        assertEquals(1, Fx.get(() -> editor().lookupAll(".area-row").size()));
+        assertTrue(Fx.get(() -> editor().lookupAll(".area-row").iterator().next().getStyleClass().contains("active")), "der davor ist ausgewaehlt");
+        click("Delete area 1");
         assertEquals(0xFFFFFF, rgb(10, 10));
-        assertFalse(Fx.get(() -> button("Delete area").getParent().isVisible()));
+        assertTrue(Fx.get(() -> editor().lookupAll(".area-row").isEmpty()));
+        assertFalse(Fx.get(() -> redShown()));
+    }
+
+    /** Liegt die rote Vorschau ueber dem Bild? */
+    private static boolean redShown() {
+        return stage().lookupAll(".image-view").stream().anyMatch(n -> n != stage().view() && shown(n) && n.getParent() != stage());
     }
 
     @Test
