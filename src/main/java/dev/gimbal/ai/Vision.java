@@ -103,7 +103,9 @@ public final class Vision {
             String failed = follow(job, new ProcessBuilder(command(task, folder)).redirectError(folder.resolve("errors.txt").toFile()), progress, faces);
             if (job.cancelled()) throw new CancellationException();
             if (failed != null) {
-                LOG.log(Level.WARNING, "KI-Aufgabe {0} gescheitert: {1}", new Object[]{task, Files.readString(folder.resolve("errors.txt"))});
+                // Die Fehlerausgabe kommt in der Kodierung von Windows; sie darf die eigentliche Meldung nicht verdecken
+                String errors = new String(Files.readAllBytes(folder.resolve("errors.txt")), java.nio.charset.Charset.defaultCharset());
+                LOG.log(Level.WARNING, "KI-Aufgabe {0} gescheitert: {1}", new Object[]{task, errors});
                 throw new IOException(failed);
             }
             File out = folder.resolve("out.png").toFile();

@@ -123,7 +123,7 @@ final class Network implements AutoCloseable {
     private List<Tensor> compute(Node n, Map<String, Tensor> values) {
         Tensor[] in = n.inputs().stream().map(values::get).toArray(Tensor[]::new);
         try {
-            if ("Split".equals(n.op())) return Shapes.split(in[0], (int) n.number("axis", 0), n.outputs().size(), in.length > 1 ? in[1].ints() : n.numbers("split"));
+            if ("Split".equals(n.op())) return Shapes.split(in[0], (int) n.number("axis", 0), n.outputs().size(), in.length > 1 && in[1] != null ? in[1].ints() : n.numbers("split"));
             Tensor fast = card == null ? null : onCard(n, in);
             return List.of(fast == null ? compute(n, in) : fast);
         } catch (IllegalArgumentException | IndexOutOfBoundsException | NullPointerException e) {
@@ -140,12 +140,12 @@ final class Network implements AutoCloseable {
                 float[] out = c.run(in[0].floats(), in[0].shape[2], in[0].shape[3], in[1].floats(), in.length > 2 && in[2] != null ? in[2].floats() : null);
                 yield Tensor.of(out, 1, c.outputs(), c.outHeight(in[0].shape[2]), c.outWidth(in[0].shape[3]));
             }
-            case "ConvTranspose" -> Convolution.of(n, in[1].shape).spread(in[0], in[1].floats(), in.length > 2 ? in[2].floats() : null, n.numbers("output_padding", 0, 0));
+            case "ConvTranspose" -> Convolution.of(n, in[1].shape).spread(in[0], in[1].floats(), in.length > 2 && in[2] != null ? in[2].floats() : null, n.numbers("output_padding", 0, 0));
             case "BatchNormalization" -> {
                 float[][] f = Numbers.normalization(in[1].floats(), in[2].floats(), in[3].floats(), in[4].floats(), n.fraction("epsilon", 1e-5f));
                 yield Numbers.shift(in[0], f[0], f[1]);
             }
-            case "LayerNormalization" -> Numbers.normalizeRows(in[0], in[1].floats(), in.length > 2 ? in[2].floats() : null, n.fraction("epsilon", 1e-5f));
+            case "LayerNormalization" -> Numbers.normalizeRows(in[0], in[1].floats(), in.length > 2 && in[2] != null ? in[2].floats() : null, n.fraction("epsilon", 1e-5f));
             case "MatMul", "Einsum" -> Numbers.multiply(in[0], in[1]);
             case "Softmax" -> Numbers.softmax(in[0]);
             case "MaxPool" -> Numbers.maxPool(in[0], n.numbers("kernel_shape")[0], n.numbers("strides", 1)[0]);
@@ -230,14 +230,14 @@ final class Network implements AutoCloseable {
             case "Shape" -> Tensor.of(Arrays.stream(in[0].shape).asLongStream().toArray(), in[0].shape.length);
             case "Reshape" -> Shapes.reshape(in[0], in[1].ints());
             case "Transpose" -> Shapes.transpose(in[0], n.numbers("perm"));
-            case "Unsqueeze" -> Shapes.unsqueeze(in[0], in.length > 1 ? in[1].ints() : n.numbers("axes"));
-            case "Squeeze" -> Shapes.squeeze(in[0], in.length > 1 ? in[1].ints() : n.numbers("axes"));
+            case "Unsqueeze" -> Shapes.unsqueeze(in[0], in.length > 1 && in[1] != null ? in[1].ints() : n.numbers("axes"));
+            case "Squeeze" -> Shapes.squeeze(in[0], in.length > 1 && in[1] != null ? in[1].ints() : n.numbers("axes"));
             case "Concat" -> Shapes.concat(List.of(in), axis);
             case "Gather" -> Shapes.gather(in[0], in[1], axis);
             case "GatherND" -> Shapes.gatherNd(in[0], in[1], (int) n.number("batch_dims", 0));
             case "ScatterND" -> Shapes.scatterNd(in[0], in[1], in[2]);
             case "Expand" -> Shapes.expand(in[0], Shapes.broadcast(in[0].shape, in[1].ints()));
-            case "Slice" -> Shapes.slice(in[0], in[1].ints(), in[2].longs(), in.length > 3 && in[3] != null ? in[3].ints() : null, in.length > 4 ? in[4].ints() : null);
+            case "Slice" -> Shapes.slice(in[0], in[1].ints(), in[2].longs(), in.length > 3 && in[3] != null ? in[3].ints() : null, in.length > 4 && in[4] != null ? in[4].ints() : null);
             case "Pad" -> Shapes.pad(in[0], "reflect".equals(n.text("mode", "constant")), in.length > 2 && in[2] != null ? in[2].floats()[0] : 0, in[1].ints());
             case "Range" -> {
                 boolean whole = in[0].whole();
