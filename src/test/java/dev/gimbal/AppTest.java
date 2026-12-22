@@ -306,8 +306,9 @@ class AppTest {
         Fx.run(() -> {
             stage.requestFocus();
             code().requestFocus();
-            assertEquals("VIM off", badge.getText());
+            assertFalse(badge.isVisible(), "wer Vim nie benutzt hat, sieht unten nichts davon");
             app.commands.run("view.vim");
+            assertTrue(badge.isVisible());
             assertEquals("VIM · NORMAL", badge.getText());
         });
         // Fokus in der Szene genuegt; den Windows-Fokus bekommt das Testfenster nicht, solange jemand anderes arbeitet
@@ -342,6 +343,7 @@ class AppTest {
         Fx.run(() -> {
             badge.fire();
             assertEquals("VIM off", badge.getText());
+            assertTrue(badge.isVisible(), "einmal benutzt, bleibt der Schalter unten");
             assertFalse(app.prefs().editor.vim);
         });
     }
@@ -942,6 +944,14 @@ class AppTest {
 
     @Test
     void narrowWindowHidesPanelsAndBringsThemBack() throws Exception {
+        // Ohne Repository tritt das Git-Panel zur Seite; hier geht es um die Breite, also in einem Repository
+        Path repo = Files.createDirectories(dir.resolve("breit"));
+        Files.createDirectories(repo.resolve(".git"));
+        Path loose = Files.createDirectories(dir.resolve("ohne-repo"));
+        Fx.run(() -> window.navigateTo(loose));
+        Fx.run(() -> app.settings.update(s -> s.files.gitPanelVisible = true));
+        Fx.await("ohne Repository kein Git-Panel", 5, () -> !width(".git-panel"));
+        Fx.run(() -> window.navigateTo(repo));
         Fx.run(() -> {
             app.settings.update(s -> {
                 s.files.explorerVisible = true;

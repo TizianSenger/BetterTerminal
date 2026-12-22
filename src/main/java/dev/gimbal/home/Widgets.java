@@ -333,7 +333,8 @@ public final class Widgets {
     private static Region notes(AppContext app) {
         Path file = app.dirs.root().resolve("notes.txt");
         TextArea area = new TextArea();
-        area.setPromptText("Notes …");
+        area.setPromptText("Anything you want to keep: ideas, commands, links. It is saved as you type and stays on this computer.");
+        area.setWrapText(true);
         area.setWrapText(true);
         area.getStyleClass().add("plain-area");
         VBox.setVgrow(area, Priority.ALWAYS);
@@ -379,6 +380,10 @@ public final class Widgets {
         Runnable[] render = new Runnable[1];
         render[0] = () -> {
             list.getChildren().clear();
+            if (app.prefs().home.todos.isEmpty()) {
+                // Sonst stuende hier nur eine grosse leere Flaeche
+                list.getChildren().add(Ui.label("Nothing to do. Type a task above and press Enter; tick it off when it is done.", "muted", "wrap"));
+            }
             for (dev.gimbal.core.Settings.Todo t : app.prefs().home.todos) {
                 CheckBox box = new CheckBox(t.text);
                 box.setMnemonicParsing(false);

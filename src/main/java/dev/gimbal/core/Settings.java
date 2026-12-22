@@ -99,6 +99,8 @@ public class Settings {
         public boolean trimTrailingWhitespace = false;
         /** Tasten wie in Vim: Normal-, Einfuege- und Auswahlmodus. */
         public boolean vim = false;
+        /** War Vim schon einmal an? Erst dann steht unten die Anzeige; fuer alle anderen waere "VIM off" nur ein Raetsel. */
+        public boolean vimUsed = false;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

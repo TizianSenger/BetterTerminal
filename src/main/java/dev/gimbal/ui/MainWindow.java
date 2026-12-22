@@ -169,6 +169,8 @@ public final class MainWindow extends StackPane implements Workspace {
     private final RunBar runBar;
     /** Zuletzt geoeffnete Seitenleiste; die andere weicht zuerst, wenn es eng wird. */
     private boolean gitOpenedLast;
+    /** Das Git-Panel bleibt auch ohne Repository offen, weil der Nutzer es hier ausdruecklich geoeffnet hat. */
+    private boolean gitWithoutRepository;
     private final QuickOpen quickOpen;
     private final Runner runner;
     private final GroupCommands groupCommands;
@@ -281,6 +283,8 @@ public final class MainWindow extends StackPane implements Workspace {
             saveTabsSoon();
             runner.refresh(now);
             horizon.show(active.get(), now);
+            gitWithoutRepository = false;
+            arrangePanels(true); // ohne Repository tritt das Git-Panel zur Seite
         });
         app.git.statusProperty().addListener((o, before, now) -> {
             refreshShown(); // Branch-Wechsel und Pull aendern auch die Datei, die gerade offen ist
@@ -321,7 +325,7 @@ public final class MainWindow extends StackPane implements Workspace {
         Settings.Files f = app.prefs().files;
         double width = middle.getWidth();
         boolean left = f.explorerVisible;
-        boolean right = f.gitPanelVisible;
+        boolean right = f.gitPanelVisible && (gitWithoutRepository || hasRepository());
         if (width > 0) {
             double room = width - MIN_CONTENT;
             if (left && right && room < explorerHolder.min() + gitHolder.min()) {
@@ -382,7 +386,17 @@ public final class MainWindow extends StackPane implements Workspace {
     private void toggleGit() {
         gitOpenedLast = true;
         wanted = gitHolder;
-        app.settings.update(s -> s.files.gitPanelVisible = !gitHolder.isOpen());
+        boolean show = !gitHolder.isOpen();
+        // Hier ohne Repository ausdruecklich geoeffnet, etwa um eins anzulegen: dann bleibt es da, bis der Ordner wechselt
+        gitWithoutRepository = show && !hasRepository();
+        if (app.prefs().files.gitPanelVisible == show) arrangePanels(true);
+        else app.settings.update(s -> s.files.gitPanelVisible = show);
+    }
+
+    /** Liegt der Ordner des aktiven Tabs in einem Git-Repository? Nur ein Blick ins Dateisystem, Git laeuft dafuer nicht. */
+    private boolean hasRepository() {
+        Path dir = directory.get();
+        return dir == null || GitService.findRoot(dir).isPresent();
     }
 
     /** Erst das Git-Panel zeigen: Dort geht das Menue auf, und dort steht danach das Ergebnis. */

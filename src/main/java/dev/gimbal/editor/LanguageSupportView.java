@@ -68,11 +68,20 @@ final class LanguageSupportView {
             showBanner("Error checking and completion for " + s.spec().name() + " are missing. Install with: "
                     + s.spec().installHint(), "Install in terminal", () -> installInTerminal(s.spec()));
         } else if (s.need() == Need.TRUST) {
-            showBanner("Trust the project “" + Texts.name(s.root()) + "”? Analyzing it may run its build scripts.",
-                    "Trust", () -> app.lsp.trust(s.root()));
+            Path project = trustedAs(s.root());
+            showBanner("Trust the project “" + Texts.name(project) + "”? Analyzing it may run its build scripts.",
+                    "Trust", () -> app.lsp.trust(project));
         } else {
             hideBanner();
         }
+    }
+
+    /**
+     * Wem man vertraut: dem Repository, in dem der Ordner liegt, denn danach fragt man sich als Mensch, und das Vertrauen
+     * gilt dann fuer alles darin. Ohne Repository, oder ist es etwa der ganze Benutzerordner, der Ordner selbst.
+     */
+    static Path trustedAs(Path root) {
+        return dev.gimbal.git.GitService.findRoot(root).filter(r -> !dev.gimbal.core.PathUtil.neverAProject(r)).orElse(root);
     }
 
     private static void show(Label l, String text) {

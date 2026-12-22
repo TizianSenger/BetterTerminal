@@ -31,6 +31,11 @@ final class VimBadge extends Button {
 
     private void update() {
         boolean on = app.prefs().editor.vim;
+        // Unten steht die Anzeige erst, wenn Vim einmal an war; einschalten geht ueber Einstellungen und Befehlspalette
+        if (on && !app.prefs().editor.vimUsed) app.settings.updateQuietly(s -> s.editor.vimUsed = true);
+        boolean wanted = on || app.prefs().editor.vimUsed;
+        setVisible(wanted);
+        setManaged(wanted);
         String now = state.get() == null ? "" : state.get();
         setText(!on ? "VIM off" : now.isEmpty() ? "VIM on" : "VIM · " + now);
         getStyleClass().removeAll("on", "insert", "visual");
