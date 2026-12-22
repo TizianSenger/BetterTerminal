@@ -461,6 +461,16 @@ public final class TerminalView extends Region {
             }
             // fish zeichnet eine lange Zeile beim Neuzeichnen mit Cursorbewegungen statt mit Umbruch am Rand; dann sind
             // die Zeilen nicht als umgebrochen markiert, und erst aneinandergehaengt steht der Befehl ganz da
+            // Mehrzeilig: Auf dem Bildschirm steht hinter dem Prompt nur die erste Zeile, der Rest in Folgezeilen
+            String firstLine = submitted.lines().findFirst().orElse("").strip();
+            for (long row = b.first(); !found && !firstLine.isEmpty() && !firstLine.equals(submitted) && row < next; row++) {
+                LogicalLine line = logicalLine(row);
+                if (line.firstRow != row || !line.text.stripTrailing().endsWith(firstLine)) continue;
+                text = line.text.stripTrailing();
+                command = submitted;
+                layer.blocks().correctInput(row, linesAbove(b.first(), row));
+                found = true;
+            }
             for (long row = b.first(); !found && row < next; row++) {
                 StringBuilder joined = new StringBuilder();
                 for (long r2 = row; r2 < next && r2 < row + 50; r2++) {

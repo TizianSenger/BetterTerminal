@@ -23,7 +23,7 @@ Programme wie `.exe` startet Gimbal nie per Klick.
 | Video | MP4, MOV, MKV, WebM, AVI, WMV, MPG, VOB, MTS, M2TS, FLV, 3GP, OGV, MXF und weitere | Leertaste startet und hält an, **Edit** [bearbeitet](#videos-bearbeiten) |
 | Audio | MP3, AAC, M4A, M4B, WAV, AIFF, OGG, Opus, FLAC, WMA, AMR, AC3, APE und weitere | wie Video, **Edit** [bearbeitet](#ton-bearbeiten) |
 
-Alles andere, etwa Word-Dateien, öffnet das dafür installierte Programm. Rohdaten von Kameras entwickelt Gimbal selbst: CR2, NEF, ARW, DNG, RW2, ORF und RAF (auch X-Trans). Bei CR3 und komprimierten RAF zeigt es das Bild, das die Kamera hineingeschrieben hat. `.ts` gilt immer als TypeScript, nie als Video.
+Alles andere, etwa Word-Dateien, öffnet das dafür installierte Programm. Rohdaten von Kameras entwickelt Gimbal selbst: CR2, CR3, NEF, ARW, DNG, RW2, ORF und RAF (auch X-Trans). Bei C-RAW (CR3 mit Wavelets) und komprimierten RAF zeigt es das Bild, das die Kamera hineingeschrieben hat. `.ts` gilt immer als TypeScript, nie als Video.
 
 MP4 mit H.264, MP3, AAC und WAV spielt Gimbal direkt. Für alles andere legt FFmpeg erst eine Vorschau an, das dauert bei langen Videos einen Moment. Die Datei selbst bleibt unberührt. FFmpeg liegt im Windows- und Linux-Paket bei; auf dem Mac nimmt Gimbal das installierte, etwa von Homebrew.
 

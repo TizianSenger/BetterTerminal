@@ -22,6 +22,7 @@ final class Makers {
     static Shot read(byte[] data) throws IOException {
         try {
             if (Fuji.is(data)) return Fuji.read(data);
+            if (Cr3.is(data)) return Cr3.read(data);
         } catch (IndexOutOfBoundsException | NegativeArraySizeException e) {
             throw new IOException("The file is damaged.", e);
         }

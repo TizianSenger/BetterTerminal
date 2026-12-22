@@ -6,7 +6,7 @@ import dev.gimbal.raw.Tiff.Folder;
 
 import java.io.IOException;
 
-/** CR2 von Canon. Das neuere CR3 ist ganz anders aufgebaut und wird nicht gelesen. */
+/** CR2 von Canon; das neuere CR3 liest {@link Cr3}. */
 final class Canon {
     private static final int SLICES = 0xC640;
     private static final int SENSOR_INFO = 0xE0;
@@ -54,7 +54,7 @@ final class Canon {
     }
 
     /** Links bekommt der Sensor kein Licht: Was dort steht, ist Schwarz. */
-    private static double[] darkBorder(short[] values, int w, int h, int left) {
+    static double[] darkBorder(short[] values, int w, int h, int left) {
         if (left < 12) return Makers.same(0);
         double[] out = new double[4];
         for (int i = 0; i < 4; i++) {
@@ -72,7 +72,7 @@ final class Canon {
     }
 
     /** Wo der Weissabgleich steht, haengt davon ab, wie viele Farbangaben die Kamera schreibt. */
-    private static double[] balance(Entry colors) throws IOException {
+    static double[] balance(Entry colors) throws IOException {
         if (colors == null) return null;
         // Manche geben die Laenge in Byte an, gemeint sind immer Zahlen mit 16 Bit
         int at = switch (colors.count()) {

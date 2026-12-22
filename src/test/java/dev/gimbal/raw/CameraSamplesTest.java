@@ -27,7 +27,8 @@ class CameraSamplesTest {
         "em5.orf, 0.75",
         "xa1.raf, 0.70", // Fujifilm Bayer, 12 Bit gepackt
         "xe1.raf, 0.85", // Fujifilm X-Trans, 12 Bit gepackt
-        "xt2.raf, 0.95"}) // Fujifilm X-Trans, 16 Bit
+        "xt2.raf, 0.95", // Fujifilm X-Trans, 16 Bit
+        "m50.cr3, 0.90"}) // Canon CR3, verlustfrei mit CRX
     void developsLikeTheCamera(String name, double least) throws Exception {
         Path file = SAMPLES.resolve(name);
         Assumptions.assumeTrue(Files.isRegularFile(file), "Beispiel fehlt: " + name);
@@ -41,12 +42,14 @@ class CameraSamplesTest {
         assertTrue(r >= least, name + ": Uebereinstimmung mit dem Bild der Kamera nur " + r);
     }
 
+    /** C-RAW mit Wavelets liest Gimbal noch nicht selbst; dann bleibt das Bild der Kamera und ein Hinweis, warum. */
     @Test
-    void canonCr3StillShowsTheCameraPicture() throws Exception {
-        Path file = SAMPLES.resolve("m50.cr3");
+    void canonCRawStillShowsTheCameraPicture() throws Exception {
+        Path file = SAMPLES.resolve("eosr-craw.cr3");
         Assumptions.assumeTrue(Files.isRegularFile(file));
         RawPhoto photo = RawPhoto.read(Files.readAllBytes(file));
         assertFalse(photo.developed());
+        assertTrue(photo.problem().contains("C-RAW"), photo.problem());
         assertNotNull(photo.develop(RawPhoto.Settings.NONE), "das Bild der Kamera");
     }
 
